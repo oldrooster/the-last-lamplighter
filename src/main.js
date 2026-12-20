@@ -33,6 +33,14 @@ const body = new Body();
 const touchStart = matchMedia('(pointer: coarse)').matches;
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
+/** Day or night, everywhere. Wren's lantern only lights things up at night. */
+function setTime(time) {
+  const day = time !== 'night', exposure = meadow.setTime(day);
+  wood.setTime(day);
+  renderer.toneMappingExposure = exposure;
+  wren.lightPower = day ? 0 : 3;
+}
+setTime(save.time);
 setEffects(save.effects);
 addEventListener('resize', () => { graphics.auto.reset(); graphics.resize(); });
 
@@ -508,6 +516,7 @@ function backToMeadow() {
 function settingsText() {
   $('p-music').textContent = `Music: ${save.music ? 'on' : 'off'}`;
   $('p-effects').textContent = `Effects: ${save.effects ? 'on' : 'off'}`;
+  $('p-time').textContent = `Time: ${save.time === 'night' ? 'Night' : 'Day'}`;
   $('p-graphics').textContent = `Graphics: ${graphics.quality === 'high' ? 'High (glowing lights)' : 'Low (faster)'}`;
 }
 function pause() {
@@ -528,6 +537,7 @@ $('b-pause').addEventListener('click', pause);
 $('p-resume').addEventListener('click', resume);
 $('p-music').addEventListener('click', () => { save.music = !save.music; setMusic(save.music); persist(); settingsText(); });
 $('p-effects').addEventListener('click', () => { save.effects = !save.effects; setEffects(save.effects); persist(); settingsText(); });
+$('p-time').addEventListener('click', () => { save.time = save.time === 'night' ? 'day' : 'night'; setTime(save.time); persist(); settingsText(); });
 $('p-graphics').addEventListener('click', () => { save.graphics = graphics.quality === 'high' ? 'low' : 'high'; graphics.set(save.graphics); persist(); settingsText(); });
 $('p-restart').addEventListener('click', () => { resume(); fade(startRun); });
 $('p-leave').addEventListener('click', () => { resume(); state = 'panel'; fade(backToMeadow); });

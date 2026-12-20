@@ -26,6 +26,7 @@ export const freshSave = () => ({
   music: true,
   effects: true,
   graphics: null, // 'high', 'low', or null to choose automatically
+  time: 'day', // 'day' or 'night'
 });
 
 export function loadSave(storage) {

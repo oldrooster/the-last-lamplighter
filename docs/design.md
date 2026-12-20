@@ -15,7 +15,7 @@ All she left behind was her lantern, still burning.
 Now only the meadow around the last lit lantern is safe, and her granddaughter
 **Wren** is the last Lamplighter.
 
-The mood is **mysterious and a bit spooky**: night, fog, glowing lanterns, things moving
+The mood is **mysterious and a bit spooky**: a misty grey day (or night, from the pause menu), fog, glowing lanterns, things moving
 at the edge of the light. It's spooky but not frightening, so it suits the ages above.
 
 ### Wren

@@ -21,7 +21,8 @@ export function buildWood(course) {
   scene.background = new THREE.Color(WOOD_FOG);
   const rand = seeded(11), b = new Batch(), updates = [];
 
-  scene.add(new THREE.HemisphereLight('#5a6c98', '#151a18', 0.7));
+  const hemi = new THREE.HemisphereLight('#5a6c98', '#151a18', 0.7);
+  scene.add(hemi);
   const moon = new THREE.DirectionalLight('#9fb2e2', 0.5);
   moon.position.set(20, 40, 10);
   scene.add(moon);
@@ -57,16 +58,16 @@ export function buildWood(course) {
   const box = { x0: Math.min(...xs) - 60, x1: Math.max(...xs) + 60, z0: Math.min(...zs) - 60, z1: Math.max(...zs) + 60 };
   const mist = new THREE.Mesh(new THREE.PlaneGeometry(box.x1 - box.x0, box.z1 - box.z0).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false,
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, color: { value: new THREE.Color('#29303e') } },
     vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float time; varying vec2 vP;
+    fragmentShader: `uniform float time; uniform vec3 color; varying vec2 vP;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       void main(){
         vec2 p = vP * 0.08 + vec2(time * 0.02, time * 0.01);
         float n = noise(p) * 0.6 + noise(p * 2.3 - time * 0.03) * 0.4;
-        gl_FragColor = vec4(vec3(0.022, 0.03, 0.05) * (0.6 + n * 0.9), 0.9);
+        gl_FragColor = vec4(color * (0.6 + n * 0.9), 0.9);
       }`,
   }));
   mist.position.set((box.x0 + box.x1) / 2, course.killY + 3, (box.z0 + box.z1) / 2);
@@ -275,6 +276,22 @@ export function buildWood(course) {
       cpLight.intensity = this.cpOn ? 16 * (0.9 + Math.sin(t * 9) * 0.05) : 0;
     },
     cpOn: false,
+    /** Day or night: changes the light and the fog. */
+    setTime(day) {
+      const p = day
+        ? { fog: '#a3aeb8', density: 0.03, hemi: ['#dfe8ef', '#4a5640', 1.4], sun: ['#fff1d6', 2.0], mist: '#8d99a4', exposure: 1.0 }
+        : { fog: WOOD_FOG, density: 0.04, hemi: ['#5a6c98', '#151a18', 0.7], sun: ['#9fb2e2', 0.5], mist: '#29303e', exposure: 1.15 };
+      scene.fog.color.set(p.fog);
+      scene.fog.density = p.density;
+      scene.background.set(p.fog);
+      hemi.color.set(p.hemi[0]);
+      hemi.groundColor.set(p.hemi[1]);
+      hemi.intensity = p.hemi[2];
+      moon.color.set(p.sun[0]);
+      moon.intensity = p.sun[1];
+      mist.material.uniforms.color.value.set(p.mist);
+      return p.exposure;
+    },
     lightCheckpoint(i) {
       const g = checkpoints[i];
       if (!g) return;

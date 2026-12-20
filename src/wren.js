@@ -88,17 +88,17 @@ export class Wren {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
       lantern.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.26, 4).translate(Math.cos(a) * 0.1, 0, Math.sin(a) * 0.1), brass));
     }
-    this.flame = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8).scale(1, 1.4, 1), glow('#ffb04a', 2.2));
+    this.flame = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8).scale(1, 1.4, 1), glow('#ffb04a', 1.3));
     lantern.add(this.flame);
     lantern.add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.22, 10),
       new THREE.MeshBasicMaterial({ color: '#ffcf7a', transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending })));
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(255,180,90,0.8)', 'rgba(255,120,40,0)'), depthWrite: false, blending: THREE.AdditiveBlending }));
-    this.halo.scale.setScalar(0.75);
+    this.halo.scale.setScalar(0.45);
     lantern.add(this.halo);
     body.add(lantern);
 
     // The lantern's light. It lives in the scene, following the lantern.
-    this.light = new THREE.PointLight('#ffa95a', 8, 14, 1.6);
+    this.light = new THREE.PointLight('#ffa95a', 3, 10, 1.6);
 
     // A soft shadow under her, which makes it much easier to judge jumps.
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20).rotateX(-Math.PI / 2),
@@ -166,7 +166,7 @@ export class Wren {
     // The flame flickers.
     const f = 0.85 + Math.sin(this.time * 13) * 0.06 + Math.sin(this.time * 7.7) * 0.06 + Math.sin(this.time * 23) * 0.03;
     this.flame.scale.set(1, f, 1);
-    this.halo.material.opacity = 0.3 + f * 0.2;
+    this.halo.material.opacity = 0.15 + f * 0.1;
     this.root.updateMatrixWorld(true);
     this.lantern.getWorldPosition(this.light.position);
     this.light.position.y += 0.15;
@@ -182,7 +182,7 @@ export class Wren {
     this.#scarf(dt);
   }
 
-  lightPower = 8;
+  lightPower = 3; // set lower by day
 
   #scarf(dt) {
     const anchor = new THREE.Vector3(0, 1.17, -0.13).applyMatrix4(this.root.matrixWorld);

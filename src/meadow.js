@@ -57,9 +57,10 @@ export function buildMeadow() {
   const world = { solids, groundAt: groundHeight };
   const updates = [];
 
-  sky(scene);
+  const heavens = sky(scene);
 
-  scene.add(new THREE.HemisphereLight('#6d80ad', '#1b2120', 0.75));
+  const hemi = new THREE.HemisphereLight('#6d80ad', '#1b2120', 0.75);
+  scene.add(hemi);
   const moon = new THREE.DirectionalLight('#a9bde8', 0.55);
   moon.position.set(-30, 40, -20);
   scene.add(moon);
@@ -214,7 +215,8 @@ export function buildMeadow() {
   updates.push((t) => { fog.update(t); fog2.update(t); puffs(t); });
 
   // Fireflies drift about.
-  updates.push(fireflies(scene, rand));
+  const flies = fireflies(scene, rand);
+  updates.push(flies);
 
   // --- Coins -----------------------------------------------------------------
   for (const coin of coins) {
@@ -229,6 +231,23 @@ export function buildMeadow() {
     coins,
     gate,
     update(t, dt) { for (const u of updates) u(t, dt); for (const c of coins) if (c.mesh.visible) { c.mesh.rotation.y = t * 2.4 + c.x; c.mesh.position.y = c.y + Math.sin(t * 2 + c.z) * 0.08; } },
+    /** Day or night: changes the sky, the light and the fog. */
+    setTime(day) {
+      const p = day ? DAY : NIGHT;
+      scene.fog.color.set(p.fog);
+      scene.fog.density = p.density;
+      scene.background.set(p.fog);
+      hemi.color.set(p.hemi[0]);
+      hemi.groundColor.set(p.hemi[1]);
+      hemi.intensity = p.hemi[2];
+      moon.color.set(p.sun[0]);
+      moon.intensity = p.sun[1];
+      moon.position.set(...p.sunAt);
+      heavens.set(p);
+      for (const f of [fog, fog2]) f.mesh.material.uniforms.color.value.set(p.wall);
+      flies.points.visible = !day;
+      return p.exposure;
+    },
     /** Keeps Wren inside the fog. */
     inside: (x, z) => Math.hypot(x, z) < RADIUS,
   };
@@ -252,6 +271,8 @@ function sky(scene) {
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
+  m.uniforms.stars = { value: 1 };
+  m.fragmentShader = m.fragmentShader.replace('uniform vec3 top, mid, bottom;', 'uniform vec3 top, mid, bottom; uniform float stars;').replace('* smoothstep(0.12, 0.4, h);', '* smoothstep(0.12, 0.4, h) * stars;');
   const dome = new THREE.Mesh(geo, m);
   dome.renderOrder = -1;
   scene.add(dome);
@@ -265,7 +286,25 @@ function sky(scene) {
   moon.position.set(-150, 170, -220);
   moon.scale.setScalar(90);
   scene.add(moon);
+  const sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(255,250,235,1)', 'rgba(255,240,210,0)'), fog: false, depthWrite: false, opacity: 0.55 }));
+  sun.position.set(160, 200, 120);
+  sun.scale.setScalar(140);
+  scene.add(sun);
+  return {
+    set(p) {
+      m.uniforms.top.value.set(p.sky[0]);
+      m.uniforms.mid.value.set(p.sky[1]);
+      m.uniforms.bottom.value.set(p.fog);
+      m.uniforms.stars.value = p.stars;
+      moon.visible = p.stars > 0;
+      sun.visible = !moon.visible;
+    },
+  };
 }
+
+/** How the Meadow looks by day and by night. */
+const NIGHT = { fog: FOG, density: 0.028, hemi: ['#6d80ad', '#1b2120', 0.75], sun: ['#a9bde8', 0.55], sunAt: [-30, 40, -20], sky: ['#070b18', '#1a2236'], stars: 1, wall: '#3a4356', exposure: 1.15 };
+const DAY = { fog: '#b9c3cc', density: 0.02, hemi: ['#e8eff5', '#5d6b4c', 1.5], sun: ['#fff1d6', 2.4], sunAt: [40, 60, 30], sky: ['#6f93bf', '#a9bccd'], stars: 0, wall: '#d3dae0', exposure: 1.0 };
 
 function cottage(b, solids) {
   const { x, z } = COTTAGE, y = groundHeight(x, z), w = 7, d = 5, h = 3;
@@ -527,7 +566,7 @@ function fireflies(scene, rand) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.22, map: softDot('rgba(255,240,160,1)', 'rgba(255,200,80,0)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#fff0a0' }));
   scene.add(pts);
-  return (t) => {
+  const update = (t) => {
     seeds.forEach((s, i) => {
       const x = s.x + Math.sin(t * 0.3 + s.p) * 2, z = s.z + Math.cos(t * 0.23 + s.p * 2) * 2;
       pos.set([x, groundHeight(x, z) + 0.8 + Math.sin(t * 0.9 + s.p) * 0.6, z], i * 3);
@@ -535,6 +574,8 @@ function fireflies(scene, rand) {
     geo.attributes.position.needsUpdate = true;
     pts.material.opacity = 0.7 + Math.sin(t * 2) * 0.2;
   };
+  update.points = pts;
+  return update;
 }
 
 /** Camera shots for the intro: where the camera starts and ends, and what it looks at. */
