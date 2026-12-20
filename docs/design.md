@@ -83,13 +83,13 @@ until it's found.
    It can be skipped, and replayed from the title screen.
 2. **The Meadow**: Hazel's cottage, the last great lantern, tree stumps to practise high and
    low jumps with flame coins on top, and a **sealed gate** in the north that needs **three embers**.
-   The Meadow is closed in by thick forest to the west, tall cliffs from the east round to
+   The Meadow is closed in by thick forest to the west, a sheer wall of cliffs (30 to 50 m) from the east round to
    behind the cottage, and the gate's wall to the north. At first fog sits well inside all
    that, leaving just enough room to reach each game. Each game has a stone **archway** with a
    sign showing the embers earned there, and a **lantern** beside it. Finishing a game the first
    time lights its lantern, and the fog rolls back from that side (and thins inside that game
    on replays). Finish all three Meadow games and the fog lifts completely.
-   The games: the **Whispering Wood** (west), the **Rumbling Cave** (south-west, in the cliffs)
+   The games: the **Whispering Wood** (west), the **Rumbling Cave** (south-west, a mine tunnel cut into the cliff face behind its archway)
    and the **Old Mill** (east, by the river: a placeholder, boarded up for now).
    A **river** winds across the meadow between the lantern and the gate. Wren can wade
    through it (slowly, leaving ripples), or cross by the wooden bridge on the gate path, or

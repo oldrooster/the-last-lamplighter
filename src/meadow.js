@@ -55,6 +55,8 @@ function riverAt(x) {
 const waterHeight = (x, z) => WATER_Y + Math.max(0, Math.hypot(x, z) - 40) * 0.25;
 
 /** Height of the ground. */
+const CAVE_AT = GAMES.find((g) => g.id === 'cave');
+
 export function groundHeight(x, z) {
   let h = 0.7 * Math.sin(x * 0.08) * Math.cos(z * 0.07) + 0.45 * Math.sin(x * 0.15 + 1) * Math.sin(z * 0.12 + 2);
   const dr = riverDistance(x, z);
@@ -63,7 +65,10 @@ export function groundHeight(x, z) {
   h += 1.4 * Math.exp(-((x - LANTERN.x) ** 2 + (z - LANTERN.z) ** 2) / 50);
   h -= 0.95 * (1 - smooth(RIVER_HALF * 0.5, RIVER_HALF + 0.8, dr)); // the river bed
   const r = Math.hypot(x, z);
-  h += Math.max(0, r - 40) * 0.25;
+  // The ground climbs towards the cliffs, except along the floor of the cave tunnel.
+  const ca = Math.atan2(CAVE_AT.z, CAVE_AT.x), along = x * Math.cos(ca) + z * Math.sin(ca), across = Math.abs(x * Math.sin(ca) - z * Math.cos(ca));
+  const tunnel = along > 30 ? 1 - smooth(3, 5, across) : 0;
+  h += Math.max(0, r - 40) * 0.25 * (1 - tunnel);
   return h;
 }
 
@@ -160,7 +165,8 @@ export function buildMeadow() {
   // --- Trees, rocks --------------------------------------------------------
   const trees = new Batch();
   const clear = (x, z) => Math.hypot(x - GATE.x, z - GATE.z) > 14 && Math.hypot(x - COTTAGE.x, z - COTTAGE.z) > 9 && riverDistance(x, z) > 5
-    && GAMES.every((g) => Math.hypot(x - g.x, z - g.z) > 7) && !inCliffs(x, z);
+    && GAMES.every((g) => Math.hypot(x - g.x, z - g.z) > 7) && !inCliffs(x, z)
+    && Math.hypot(x - CAVE_AT.x * 1.12, z - CAVE_AT.z * 1.12) > 10; // the cave mouth, in the cliff behind its archway
   for (let i = 0; i < 190; i++) {
     const a = rand() * Math.PI * 2;
     // The west is the forest's edge, so trees crowd in closer there.
@@ -276,10 +282,12 @@ export function buildMeadow() {
   updates.push((t) => wood.userData.update(t));
   const mill = oldMill(scene);
   updates.push(mill);
-  caveMouth(trees);
 
-  // --- Cliffs from the east round to behind the cottage -----------------------
-  cliffs(trees, rand);
+  // --- Cliffs from the east round to behind the cottage, with the cave in them ---
+  const rock = new Batch();
+  cliffs(rock, rand);
+  caveMouth(rock);
+  scene.add(rock.mesh());
 
   // --- The sealed gate ----------------------------------------------------
   const gate = buildGate(solids);
@@ -543,7 +551,7 @@ function swayingGrass(rand, skip) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), tip = new THREE.Color('#7d9a4c');
   for (let n = 0; n < grass.count;) {
     const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 41, x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (skip(x, z)) continue;
+    if (skip(x, z) || inCliffs(x, z, -0.6)) continue;
     e.set((rand() - 0.5) * 0.3, rand() * 6, (rand() - 0.5) * 0.3);
     const s = 0.6 + rand() * 0.8;
     m4.compose(new THREE.Vector3(x, groundHeight(x, z) - 0.04, z), q.setFromEuler(e), new THREE.Vector3(s, s * (0.7 + rand() * 0.8), s));
@@ -915,57 +923,107 @@ function oldMill(scene) {
   return (t) => { wheel.rotation.z = -t * 0.5; };
 }
 
-/** The mouth of the Rumbling Cave, a dark opening in the cliff behind its archway in the south-west. */
+// The cliffs are a sheer wall of rock just past where Wren has to stop, and the Rumbling
+// Cave is a tunnel cut straight into it, behind its archway.
+const CAVE = GAMES.find((g) => g.id === 'cave');
+const CAVE_A = Math.atan2(CAVE.z, CAVE.x); // the cave's direction (radians)
+const OPEN_W = 2.5, OPEN_H = 4.8, TUNNEL = 9; // the opening's half-width and height, and the tunnel's depth
+const faceAt = (a) => naturalEdge(a) + 1; // how far out the cliff face is, in direction `a` (degrees)
+const polar = (ang, r) => [Math.cos(ang) * r, Math.sin(ang) * r];
+const faceYaw = (ang) => -ang - Math.PI / 2; // turns a box's x along the face (its z then points in)
+
+/** The mouth of the Rumbling Cave: a dark tunnel into the cliff, framed in timber like an old mine. */
 function caveMouth(b) {
-  const g = GAMES.find((x) => x.id === 'cave'), d = Math.hypot(g.x, g.z), ux = g.x / d, uz = g.z / d;
-  const x = g.x + ux * 5.5, z = g.z + uz * 5.5, y = groundHeight(x, z), yaw = Math.atan2(-g.x, -g.z), was = b.kind;
-  const at = (lx, lz) => [x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
-  // A rocky hill with the opening in it.
-  b.as('stone');
-  for (const [lx, ly, lz, s] of [[-4.2, 2, -1, 3.2], [4.2, 2, -1, 3.2], [0, 6.2, -1.5, 3.8], [-2.8, 5, -2, 2.8], [2.8, 5, -2, 2.8], [0, 3, -5, 5]]) {
-    const [px, pz] = at(lx, lz);
-    b.add(new THREE.DodecahedronGeometry(s, 0).scale(1, 1.1, 0.9), '#6e6a64', px, y + ly, pz, lx);
-  }
-  // The dark way in, with a timber frame like an old mine.
-  const [dx, dz] = at(0, 0.6);
-  b.as('plain').add(new THREE.CircleGeometry(2.4, 16, 0, Math.PI).scale(1, 1.4, 1).rotateY(yaw), '#0b0908', dx, y + 0.02, dz);
+  const was = b.kind, r0 = faceAt(CAVE_A * 180 / Math.PI), yaw = faceYaw(CAVE_A);
+  const [fx, fz] = polar(CAVE_A, r0), y = Math.min(groundHeight(fx, fz), groundHeight(...polar(CAVE_A, r0 - 2)));
+  // A point `side` metres along the face and `deep` metres into the rock.
+  const at = (side, deep) => [fx - Math.sin(CAVE_A) * side + Math.cos(CAVE_A) * deep, fz + Math.cos(CAVE_A) * side + Math.sin(CAVE_A) * deep];
+  // Walls, roof and floor, darker the further in.
+  const shades = ['#2c2926', '#171513', '#0b0a09', '#050404'];
+  const part = TUNNEL / shades.length;
+  shades.forEach((c, i) => {
+    const d = part * (i + 0.5);
+    b.as('stone');
+    for (const side of [-1, 1]) {
+      const [wx, wz] = at(side * (OPEN_W + 0.6), d);
+      b.add(new THREE.BoxGeometry(1.2, OPEN_H + 0.4, part + 0.05).translate(0, (OPEN_H + 0.4) / 2 - 0.3, 0), c, wx, y, wz, yaw);
+    }
+    const [rx, rz] = at(0, d);
+    b.add(new THREE.BoxGeometry(OPEN_W * 2 + 2.4, 1.2, part + 0.05).translate(0, OPEN_H + 0.6, 0), c, rx, y, rz, yaw);
+    b.as('plain').add(new THREE.BoxGeometry(OPEN_W * 2 + 0.2, 0.3, part + 0.05).translate(0, -0.1, 0), c, rx, y, rz, yaw);
+  });
+  // Pitch black at the back.
+  const [bx, bz] = at(0, TUNNEL - 0.05);
+  b.as('plain').add(new THREE.PlaneGeometry(OPEN_W * 2 + 0.4, OPEN_H + 0.4).translate(0, OPEN_H / 2, 0).rotateY(yaw), '#050404', bx, y, bz);
+  // Timber frames: one at the mouth, two more inside.
   b.as('bark');
-  for (const side of [-1, 1]) { const [px, pz] = at(side * 2.2, 1); b.add(new THREE.BoxGeometry(0.35, 3.6, 0.35).translate(0, 1.8, 0), '#5b4330', px, y, pz, yaw); }
-  const [bx, bz] = at(0, 1);
-  b.add(new THREE.BoxGeometry(5.2, 0.4, 0.45).translate(0, 3.5, 0), '#5b4330', bx, y, bz, yaw);
+  for (const [d, c] of [[0.3, '#5b4330'], [3.2, '#3e2e21'], [6.2, '#271d15']]) {
+    for (const side of [-1, 1]) {
+      const [px, pz] = at(side * (OPEN_W - 0.25), d);
+      b.add(new THREE.BoxGeometry(0.4, OPEN_H - 0.3, 0.4).translate(0, (OPEN_H - 0.3) / 2, 0), c, px, y, pz, yaw);
+    }
+    const [px, pz] = at(0, d);
+    b.add(new THREE.BoxGeometry(OPEN_W * 2 + 0.3, 0.45, 0.5).translate(0, OPEN_H - 0.45, 0), c, px, y, pz, yaw);
+  }
+  // Rails running in.
+  for (const side of [-1, 1]) {
+    const [px, pz] = at(side * 0.7, TUNNEL / 2 - 1);
+    b.add(new THREE.BoxGeometry(0.12, 0.12, TUNNEL + 2).translate(0, 0.12, 0), '#4a4540', px, y, pz, yaw);
+  }
   b.as(was);
 }
 
-/** A wall of tall cliffs from the east round to the south-west, closing in the Meadow. */
+/** A sheer wall of cliffs from the east round to the south-west, closing in the Meadow. */
 function cliffs(b, rand) {
-  const was = b.kind, greys = ['#7b7670', '#6e6a64', '#857f76', '#736d66'];
-  for (const row of [0, 1]) {
-    for (let a = CLIFFS[0]; a <= CLIFFS[1]; a += row ? 3.6 : 2.4) {
-      const ang = (a + (rand() - 0.5) * 1.5) * Math.PI / 180, r = naturalEdge(a) + 2.6 + row * 4.5 + rand() * 1.5;
-      const x = Math.cos(ang) * r, z = Math.sin(ang) * r, y = groundHeight(x, z) - 1;
-      const top = 2.2 + rand() * 1.4, h = (row ? 28 : 18) + rand() * 12;
-      b.as('stone').add(new THREE.CylinderGeometry(top, top * 1.35, h, 6).translate(0, h / 2, 0), greys[Math.floor(rand() * 4)], x, y, z, rand() * 6);
-      for (let k = 0; k < 2; k++) {
-        const ly = h * (0.3 + rand() * 0.5);
-        b.add(new THREE.CylinderGeometry(top * 1.2, top * 1.25, 0.5, 6).translate(0, ly, 0), '#5f5b55', x, y, z, rand() * 6);
+  const was = b.kind, greys = ['#7b7670', '#6e6a64', '#857f76', '#736d66', '#68645e'];
+  const span = (CLIFFS[1] - CLIFFS[0]) * Math.PI / 180;
+  // Two rows: the face, and taller rock behind it, so the top edge is ragged.
+  for (const [out, deep, low, high, seg] of [[0, 7, 30, 40, 1.7], [6, 9, 40, 54, 2.6]]) {
+    let a = CLIFFS[0] * Math.PI / 180;
+    const end = CLIFFS[1] * Math.PI / 180;
+    while (a <= end) {
+      const r = faceAt(a * 180 / Math.PI) + out, step = seg / r, w = seg * 1.18;
+      const fromEnd = Math.min(a - CLIFFS[0] * Math.PI / 180, end - a) / span; // lower near the two ends
+      const h = (low + rand() * (high - low)) * Math.min(1, 0.45 + fromEnd * 6);
+      const inset = rand() * 0.45, [x, z] = polar(a, r + inset), y = groundHeight(x, z) - 1.5, yaw = faceYaw(a) + (rand() - 0.5) * 0.08;
+      // Over the cave the rock only starts above the opening.
+      const side = (a - CAVE_A) * r, overCave = Math.abs(side) < OPEN_W + w / 2 + 0.2;
+      const bottom = overCave ? groundHeight(...polar(CAVE_A, faceAt(CAVE_A * 180 / Math.PI))) - y + OPEN_H + 1.1 : 0;
+      const c = greys[Math.floor(rand() * greys.length)];
+      b.as('stone').add(new THREE.BoxGeometry(w, h - bottom, deep).translate(0, bottom + (h - bottom) / 2, -deep / 2), c, x, y, z, yaw);
+      // Layers in the rock: thin bands, barely sticking out, so the face stays straight up.
+      if (!out) {
+        for (let k = 0; k < 3; k++) {
+          const ly = Math.max(bottom + 0.5, h * (0.15 + k * 0.28 + rand() * 0.1));
+          b.add(new THREE.BoxGeometry(w + 0.02, 0.35 + rand() * 0.4, 0.3).translate(0, ly, 0.05), '#5f5b55', x, y, z, yaw);
+        }
       }
-      b.as('moss').add(new THREE.CylinderGeometry(top * 0.95, top, 0.5, 6).translate(0, h, 0), '#4d6a40', x, y, z, rand() * 6);
+      b.as('moss').add(new THREE.BoxGeometry(w, 0.5, deep).translate(0, h, -deep / 2), '#4d6a40', x, y, z, yaw);
+      a += step;
     }
   }
-  // Fallen boulders at the foot.
+  // Two solid pillars of rock either side of the cave mouth, so its edges are clean.
+  const r0 = faceAt(CAVE_A * 180 / Math.PI);
+  for (const sgn of [-1, 1]) {
+    const lat = sgn * (OPEN_W + 1.3), [x, z] = polar(CAVE_A, r0);
+    const px = x - Math.sin(CAVE_A) * lat, pz = z + Math.cos(CAVE_A) * lat;
+    b.as('stone').add(new THREE.BoxGeometry(2.6, 30, 7).translate(0, 15, -3.5), '#6e6a64', px, groundHeight(px, pz) - 1.5, pz, faceYaw(CAVE_A));
+  }
+  // Fallen rocks at the foot (but not in front of the cave).
   b.as('stone');
-  for (let i = 0; i < 40; i++) {
-    const a = CLIFFS[0] + rand() * (CLIFFS[1] - CLIFFS[0]), ang = a * Math.PI / 180, r = naturalEdge(a) + 0.6 + rand() * 1.5, s = 0.6 + rand() * 1.1;
-    const x = Math.cos(ang) * r, z = Math.sin(ang) * r;
+  for (let i = 0; i < 46; i++) {
+    const a = CLIFFS[0] + rand() * (CLIFFS[1] - CLIFFS[0]), ang = a * Math.PI / 180, r = naturalEdge(a) + 0.2 + rand() * 0.8, s = 0.5 + rand() * 0.9;
+    const [x, z] = polar(ang, r);
+    if (Math.abs(ang - CAVE_A) * r < OPEN_W + 3) continue;
     b.add(new THREE.DodecahedronGeometry(s, 0).scale(1.2, 0.8, 1), greys[i % 4], x, groundHeight(x, z) + s * 0.3, z, rand() * 6);
   }
   b.as(was);
 }
 
-/** Whether (x, z) is out among the cliffs. */
-function inCliffs(x, z) {
+/** Whether (x, z) is `margin` metres or more past the cliff face. */
+function inCliffs(x, z, margin = 0.5) {
   const a = Math.atan2(z, x) * 180 / Math.PI;
-  return a > CLIFFS[0] - 3 && a < CLIFFS[1] + 3 && Math.hypot(x, z) > naturalEdge(a) + 1.5;
+  return a > CLIFFS[0] - 3 && a < CLIFFS[1] + 3 && Math.hypot(x, z) > naturalEdge(a) + 1 + margin;
 }
 
 /** Thick forest along the western edge, too dense to get through. */
