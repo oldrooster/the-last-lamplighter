@@ -2,75 +2,105 @@
 // can be finished (hazards aside), and to see how long a good run takes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCourse, CourseSim } from '../src/course.js';
-import { Body, floorBelow, topOf, MOVE } from '../src/physics.js';
+import { buildCourse, CourseSim, nearestOnPath } from '../src/course.js';
+import { Body, floorBelow, topOf, MOVE, toWorld, toLocal, turn } from '../src/physics.js';
 import wood from '../src/levels/whisperingWood.js';
 
 const DT = 1 / 120;
 
-/** The x of whatever there is to stand on near `z`, so the bot steers onto stepping stones. */
-function laneAt(course, z, y) {
-  let best = null;
-  for (const s of course.solids) {
-    if (s.off || s.look === 'pillar' || s.kind !== 'box') continue;
-    if (s.min[2] - 0.2 <= z && s.max[2] + 0.2 >= z && topOf(s) <= y + 2.2) {
-      if (!best || topOf(s) > topOf(best)) best = s;
-    }
-  }
-  return best ? (best.min[0] + best.max[0]) / 2 : null;
+/** The middle of a solid, in the world. */
+function centre(s) {
+  if (s.kind === 'cyl') return [s.x, s.z];
+  return toWorld({ x: s.o[0], z: s.o[1], yaw: s.yaw }, (s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2);
 }
+
+/** A point `d` metres further along the path than spine point `i`. */
+const along = (course, i, d) => course.spine[Math.min(course.spine.length - 1, Math.max(0, i + Math.round(d * 2)))];
 
 export function botRun(level, limit = 300) {
   const course = buildCourse(level), sim = new CourseSim(course), body = new Body();
   const start = course.checkpoints[0];
   body.place(start.x, start.y, start.z);
-  let t = 0, waiting = 0, hold = 0, target = null;
+  let t = 0, waiting = 0, hold = 0, target = null, at = 0;
+  const steps = course.solids.filter((s) => s.kind === 'box');
+
+  /** What to stand on near the path, d metres ahead: the solid nearest the middle there. */
+  const footAt = (d, y) => {
+    const sp = along(course, at, d);
+    let best = null, bd = 2.6;
+    for (const s of steps) {
+      if (s.off || topOf(s) > y + 2.2) continue;
+      if (s.kind === 'box' && toLocal({ x: s.o[0], z: s.o[1], yaw: s.yaw }, sp.x, sp.z).every((v, k) => v >= [s.min[0], s.min[2]][k] - 0.3 && v <= [s.max[0], s.max[2]][k] + 0.3)) return s;
+      const [cx, cz] = centre(s), dd = Math.hypot(cx - sp.x, cz - sp.z);
+      if (dd < bd) { bd = dd; best = s; }
+    }
+    return best;
+  };
+
   while (t < limit) {
     sim.update(DT, body);
     const p = body.pos;
-    if (p.y < course.killY) return { finished: false, fell: true, z: p.z, t };
-    if (p.z < course.finish.z + 3) return { finished: true, t };
+    if (p.y < course.killY) return { finished: false, fell: true, dist: course.spine[at].dist, t };
+    at = nearestOnPath(course, p.x, p.z, at);
+    const here = course.spine[at];
+    if (here.dist >= course.finish.dist) return { finished: true, t };
 
-    // Steer towards the next thing to stand on.
-    const lane = laneAt(course, p.z - 2.2, p.y) ?? laneAt(course, p.z - 0.8, p.y) ?? p.x;
-    const wish = { x: Math.max(-1, Math.min(1, ((target?.x ?? lane) - p.x) * 2)), z: -1 };
+    // Head for the next thing to stand on, in the path's frame.
+    const yaw = along(course, at, 2).yaw, frame = { x: p.x, z: p.z, yaw };
+    const next = footAt(2.2, p.y) ?? footAt(0.8, p.y);
+    const aim = target ?? (next ? centre(next) : [here.x, here.z]);
+    const [ax] = toLocal(frame, aim[0], aim[1]);
+    const local = { x: Math.max(-1, Math.min(1, ax * 2)), z: -1 };
 
     if (body.grounded) {
       target = null;
-      const ahead = floorBelow(course, lane, p.z - 0.3, p.y + MOVE.step, 0.2);
-      const edge = !(ahead.y > p.y - 1);
-      const wall = floorBelow(course, lane, p.z - 0.6, p.y + 2, 0.2).y > p.y + MOVE.step;
+      const [ox, oz] = turn(yaw, 0, -0.3), [wx, wz] = turn(yaw, 0, -0.6);
+      const edge = !(floorBelow(course, p.x + ox, p.z + oz, p.y + MOVE.step, 0.2).y > p.y - 1);
+      const [fx, fz] = turn(yaw, 0, -1.1);
+      const edgeSoon = !(floorBelow(course, p.x + fx, p.z + fz, p.y + MOVE.step, 0.2).y > p.y - 1);
+      const wall = floorBelow(course, p.x + wx, p.z + wz, p.y + 2, 0.2).y > p.y + MOVE.step;
       // What is there to land on further on?
       let land = null;
-      for (let d = 0.8; d <= 4.2 && edge; d += 0.1) {
-        const f = floorBelow(course, laneAt(course, p.z - d, p.y) ?? lane, p.z - d, p.y + 1.9, 0.2);
-        if (f.y > p.y - 1.2 && f.on) { land = f.on; break; }
+      for (let d = 0.8; d <= 4.2 && edgeSoon; d += 0.1) {
+        const s = footAt(d, p.y);
+        if (s && topOf(s) > p.y - 1.2 && topOf(s) <= p.y + 1.9 && !s.crumble?.state?.startsWith('f')) {
+          const [cx, cz] = centre(s);
+          if (Math.hypot(cx - p.x, cz - p.z) > 1) { land = s; break; }
+        }
       }
-      if (land) {
-        // Aim for the middle of it: a short hop for something close, a long jump for far.
-        const cz = Math.max(land.min[2] + 0.6, Math.min(land.max[2] - 0.6, p.z - 2.4)), d = p.z - cz;
-        target = { x: (land.min[0] + land.max[0]) / 2, z: cz };
-        hold = d < 1.2 ? 0.1 : 0.5;
+      if (wall) {
+        hold = 0.5;
+        body.pressJump();
+      } else if (land && !edge) {
+        // Run on to the edge, then jump.
+      } else if (land) {
+        target = centre(land);
+        hold = 0.5;
         body.pressJump();
         waiting = 0;
       } else if (wall) {
         hold = 0.5;
         body.pressJump();
-      } else if (edge) {
-        wish.z = 0; // wait for a platform to come
+      } else if (edgeSoon && !land) {
+        local.z = 0; // wait for a platform to come
         waiting += DT;
-        if (waiting > 15) return { finished: false, stuck: true, z: p.z, t };
+        if (waiting > 15) return { finished: false, stuck: true, dist: here.dist, t };
       }
     } else {
       hold -= DT;
       if (hold <= 0) body.releaseJump();
-      // Steer in the air: ease off if about to overshoot.
-      if (target) wish.z = Math.max(-1, Math.min(1, (target.z - p.z) * 1.5));
+      // Steer in the air towards the middle of where it means to land.
+      if (target) {
+        const [tx, tz] = toLocal(frame, target[0], target[1]);
+        local.x = Math.max(-1, Math.min(1, tx * 1.5));
+        local.z = Math.max(-1, Math.min(1, tz * 1.5));
+      }
     }
-    body.step(DT, wish, course);
+    const [wx, wz] = turn(yaw, local.x, local.z), len = Math.max(1, Math.hypot(wx, wz));
+    body.step(DT, { x: wx / len, z: wz / len }, course);
     t += DT;
   }
-  return { finished: false, timeout: true, z: body.pos.z, t };
+  return { finished: false, timeout: true, dist: course.spine[at].dist, t };
 }
 
 test('a simple bot can run the whole Whispering Wood', () => {

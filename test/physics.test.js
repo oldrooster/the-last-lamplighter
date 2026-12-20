@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Body, MOVE, jumpHeight, floorBelow } from '../src/physics.js';
+import { Body, MOVE, jumpHeight, floorBelow, toLocal } from '../src/physics.js';
 
 const flat = (solids = []) => ({ solids, groundAt: () => 0 });
 const still = { x: 0, z: 0 };
@@ -95,4 +95,18 @@ test('off solids are ignored', () => {
   assert.equal(floorBelow({ solids: [s] }, 0, 0, 2).y, 1);
   s.off = true;
   assert.equal(floorBelow({ solids: [s] }, 0, 0, 2).y, -Infinity);
+});
+
+test('turned boxes stop her and hold her up', () => {
+  // A wall 1 m thick, turned 45 degrees.
+  const wall = { kind: 'box', min: [-50, -3, -0.5], max: [50, 3, 0.5], o: [0, -4], yaw: Math.PI / 4 };
+  const w = flat([wall]), b = new Body(0, 0, 0);
+  run(b, w, 2, { x: 0, z: -1 });
+  // She slides along it, but never gets through it.
+  const [, lz] = toLocal({ x: 0, z: -4, yaw: Math.PI / 4 }, b.pos.x, b.pos.z);
+  assert.ok(lz > 0.5 + MOVE.radius - 0.01, `in the wall at ${lz}`);
+  const floor = { ...wall, min: [-5, -3, -5], max: [5, 1, 5] };
+  const c = new Body(2, 1.2, -4);
+  run(c, { solids: [floor] }, 0.5);
+  assert.ok(c.grounded && Math.abs(c.pos.y - 1) < 1e-9);
 });

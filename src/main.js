@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Body, floorBelow } from './physics.js';
+import { Body, floorBelow, turn, toLocal } from './physics.js';
 import { buildMeadow, groundHeight, INTRO, START, WOOD, GATE } from './meadow.js';
-import { buildCourse, CourseSim } from './course.js';
+import { buildCourse, CourseSim, nearestOnPath } from './course.js';
 import { buildWood } from './wood.js';
 import { Wren } from './wren.js';
 import { Input } from './input.js';
@@ -40,7 +40,7 @@ addEventListener('resize', () => { graphics.auto.reset(); graphics.resize(); });
 // state: 'title' | 'intro' | 'meadow' | 'run' | 'panel'
 let state = 'title', paused = false, place = 'meadow', time = 0;
 const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vector3(), look: new THREE.Vector3() };
-const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false };
+const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearWood = false, gateHintAt = -99, signAt = -99;
 
 const scene = () => (place === 'meadow' ? meadow.scene : wood.scene);
@@ -360,9 +360,11 @@ function startRun() {
 function respawn() {
   const cp = course.checkpoints[run.checkpoint];
   body.place(cp.x, cp.y + 0.05, cp.z);
-  wren.heading = Math.PI;
+  wren.heading = cp.yaw + Math.PI;
   wren.tailReady = false;
   sim.reset();
+  run.at = nearestOnPath(course, cp.x, cp.z);
+  run.yaw = cp.yaw;
   cam.target.set(cp.x, cp.y, cp.z);
 }
 
@@ -371,8 +373,11 @@ function playRun(dt) {
   if (!run.started && (m.x || m.y || body.held)) run.started = true;
   if (run.started && !run.over) run.time += dt;
 
-  stepBody(dt, { x: m.x, z: -m.y }, course, (s) => sim.update(s, body));
-  if (!run.started) sim.update(0, body);
+  // Forwards is along the path, however it bends.
+  const [wx, wz] = turn(run.yaw, m.x, -m.y);
+  stepBody(dt, { x: wx, z: wz }, course, (s) => sim.update(s, body));
+  run.at = nearestOnPath(course, body.pos.x, body.pos.z, run.at);
+  const here = course.spine[run.at];
 
   // Coins
   course.coins.forEach((c, i) => {
@@ -387,7 +392,7 @@ function playRun(dt) {
 
   // Checkpoints: she relights each lantern as she passes it.
   for (let i = run.checkpoint + 1; i < course.checkpoints.length; i++) {
-    if (body.pos.z < course.checkpoints[i].z && body.grounded) {
+    if (here.dist > course.checkpoints[i].dist && body.grounded) {
       run.checkpoint = i;
       wood.lightCheckpoint(i);
       sfx.checkpoint();
@@ -420,15 +425,22 @@ function playRun(dt) {
   }
 
   // The finish line.
-  if (body.pos.z < course.finish.z + 3 && !run.over) finishRun();
+  if (here.dist >= course.finish.dist && !run.over) finishRun();
 
-  // Camera: behind and above, looking down the path.
-  const want = new THREE.Vector3(body.pos.x * 0.6, body.grounded || body.pos.y > cam.target.y ? body.pos.y : cam.target.y, body.pos.z);
-  cam.target.x += (want.x - cam.target.x) * (1 - Math.exp(-dt * 6));
-  cam.target.y += (want.y - cam.target.y) * (1 - Math.exp(-dt * (body.grounded ? 5 : 2)));
-  cam.target.z = body.pos.z;
-  camera.position.set(cam.target.x, cam.target.y + 4.3, cam.target.z + 7.8);
-  camera.lookAt(cam.target.x * 0.9, cam.target.y + 1, cam.target.z - 5);
+  // Camera: behind and above, turning gently to follow the bends just ahead.
+  const ahead = course.spine[Math.min(course.spine.length - 1, run.at + 6)];
+  run.yaw += Math.atan2(Math.sin(ahead.yaw - run.yaw), Math.cos(ahead.yaw - run.yaw)) * (1 - Math.exp(-dt * 2.5));
+  // Keep the path mostly in the middle of the view, while following Wren left and right.
+  const [side] = toLocal({ x: here.x, z: here.z, yaw: run.yaw }, body.pos.x, body.pos.z);
+  const [rx, rz] = turn(run.yaw, 1, 0), lean = side * 0.6;
+  const wantY = body.grounded || body.pos.y > cam.target.y ? body.pos.y : cam.target.y;
+  const k = 1 - Math.exp(-dt * 8);
+  cam.target.x += (here.x + rx * lean + (body.pos.x - here.x - rx * side) - cam.target.x) * k;
+  cam.target.z += (here.z + rz * lean + (body.pos.z - here.z - rz * side) - cam.target.z) * k;
+  cam.target.y += (wantY - cam.target.y) * (1 - Math.exp(-dt * (body.grounded ? 5 : 2)));
+  const [bx, bz] = turn(run.yaw, 0, 7.8), [fx, fz] = turn(run.yaw, 0, -5);
+  camera.position.set(cam.target.x + bx, cam.target.y + 4.3, cam.target.z + bz);
+  camera.lookAt(cam.target.x + fx, cam.target.y + 1, cam.target.z + fz);
 }
 
 function hurt(dir) {
@@ -437,17 +449,25 @@ function hurt(dir) {
   flash();
   hud();
   if (run.hearts <= 0) return outOfHearts();
-  run.hurt = 1.6;
-  body.vel.x = dir.dx * 5;
-  body.vel.z = dir.dz * 7;
-  body.vel.y = 6;
+  run.hurt = 2;
+  // A gentle knock backwards along the path, never off the side.
+  body.vel.x = dir.dx * 4;
+  body.vel.z = dir.dz * 4;
+  body.vel.y = 5;
   body.grounded = false;
 }
 
+/** Out of hearts: back to the last lantern with full hearts. The clock keeps going. */
 function outOfHearts() {
   state = 'panel';
-  toast('<b>The fog closes in…</b>Back to the start of the wood.', 2.4);
-  setTimeout(() => fade(startRun), 1400);
+  toast('<b>The fog closes in…</b>Back to the last lantern.', 2.2);
+  setTimeout(() => fade(() => {
+    run.hearts = HEARTS;
+    run.hurt = 1;
+    respawn();
+    hud();
+    state = 'run';
+  }), 1200);
 }
 
 function finishRun() {

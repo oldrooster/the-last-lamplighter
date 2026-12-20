@@ -1,117 +1,167 @@
 // Turns a level's list of pieces into platforms, coins and hazards, and runs the
 // things that move. No three.js in here, so it can be unit tested.
 //
-// The path runs from z = 0 towards -z. x is left/right, y is up.
+// The path starts at the origin heading towards -z, and bends as the pieces say.
+// Each piece is built in its own frame (see physics.js): -z forwards, +x to the right.
 
-import { MOVE } from './physics.js';
+import { MOVE, toWorld, toLocal, turn } from './physics.js';
 
-const STONE = 1.7, MOVER = 2.4, FALLER = 1.9, FALLER_GAP = 0.7;
-export const LOG_RADIUS = 0.5;
-export const SWING = { length: 3.6, weight: 0.55, period: 2.6, amp: 1.05 };
-export const CRUMBLE = { shake: 0.55, fall: 1.6, back: 4 };
+const STONE = 2.2, MOVER = 2.8, FALLER = 2.3, FALLER_GAP = 0.5, SLICE = 1.6;
+export const LOG_RADIUS = 0.45;
+export const SWING = { length: 3.6, weight: 0.5, period: 3.4, amp: 0.95 };
+export const CRUMBLE = { shake: 1.0, fall: 1.6, back: 4 };
+const DEG = Math.PI / 180;
 
 export function buildCourse(level) {
-  const W = level.width ?? 4.6;
-  const c = { solids: [], coins: [], logs: [], swings: [], checkpoints: [], trees: [], secret: null, finish: null, length: 0 };
-  let z = 0, y = 0, lowest = 0;
-  const x = 0;
+  const W = level.width ?? 5.4;
+  const c = { solids: [], coins: [], logs: [], swings: [], checkpoints: [], trees: [], spine: [], secret: null, finish: null, length: 0, width: W };
+  const cur = { x: 0, z: 0, yaw: 0 }; // where the next piece starts, and which way it faces
+  let y = 0, dist = 0, lowest = 0;
 
-  const box = (x0, x1, top, z0, z1, extra = {}) => {
-    const s = { kind: 'box', min: [x0, top - 3, Math.min(z0, z1)], max: [x1, top, Math.max(z0, z1)], ...extra };
+  const frame = () => ({ ...cur });
+  const at = (f, lx, lz, ly = y) => { const [x, z] = toWorld(f, lx, lz); return { x, y: ly, z }; };
+  const box = (f, x0, x1, top, z0, z1, extra = {}) => {
+    const s = { kind: 'box', min: [x0, top - 3, Math.min(z0, z1)], max: [x1, top, Math.max(z0, z1)], o: [f.x, f.z], yaw: f.yaw, ...extra };
     c.solids.push(s);
     lowest = Math.min(lowest, top);
     return s;
   };
-  const ground = (len, w = W) => box(x - w / 2, x + w / 2, y, z, z - len, { look: 'path' });
-  const coinLine = (n, len) => {
-    for (let i = 0; i < n; i++) c.coins.push({ x, y: y + 1, z: z - ((i + 0.5) * len) / n });
+  /** Move the start of the next piece forwards, leaving a trail of points along the middle. */
+  const advance = (len, yaw = cur.yaw) => {
+    const f = { ...cur, yaw };
+    for (let d = 0; d < len; d += 0.5) c.spine.push({ ...at(f, 0, -d), yaw, dist: dist + d });
+    [cur.x, cur.z] = toWorld(f, 0, -len);
+    dist += len;
   };
-  const coinArc = (n, len, y0, y1) => {
+  const coinLine = (f, n, len) => {
+    for (let i = 0; i < n; i++) c.coins.push(at(f, 0, -((i + 0.5) * len) / n, y + 1));
+  };
+  const coinArc = (f, n, len, y0, y1) => {
     for (let i = 0; i < n; i++) {
       const t = (i + 1) / (n + 1);
-      c.coins.push({ x, y: y0 + (y1 - y0) * t + 1 + 1.6 * Math.sin(Math.PI * t), z: z - t * len });
-    }
-  };
-  const trees = (len) => {
-    // Big trees stand on rock columns either side of the path, every few metres.
-    for (let d = 2; d < len; d += 4.5) {
-      for (const side of [-1, 1]) c.trees.push({ x: side * (W / 2 + 4.5 + ((d * 7.3) % 2.5)), z: z - d, y: y - 1.5, seed: c.trees.length });
+      c.coins.push(at(f, 0, -t * len, y0 + (y1 - y0) * t + 1 + 1.6 * Math.sin(Math.PI * t)));
     }
   };
 
   for (const p of level.pieces) {
+    const f = frame();
     if ('start' in p) {
-      ground(p.start);
-      c.checkpoints.push({ x, y, z: z - 3, start: true });
-      trees(p.start);
-      z -= p.start;
+      box(f, -W / 2, W / 2, y, 0, -p.start, { look: 'path' });
+      c.checkpoints.push({ ...at(f, 0, -3), yaw: f.yaw, dist: dist + 3, start: true });
+      advance(p.start);
     } else if ('path' in p) {
       y += p.rise ?? 0;
-      ground(p.path, p.width);
-      if (p.coins) coinLine(p.coins, p.path);
-      if (p.logs) c.logs.push({ x, y, near: z, far: z - p.path, width: W - 0.2, every: p.logs.every, speed: p.logs.speed });
-      if (p.swings) {
-        for (let i = 0; i < p.swings; i++) {
-          c.swings.push({ x, y: y + SWING.length + 1.1, z: z - ((i + 0.5) * p.path) / p.swings, phase: i * 2.1 });
+      const bend = ((p.left ?? 0) - (p.right ?? 0)) * DEG, w = p.width ?? W;
+      if (!bend) {
+        box(f, -w / 2, w / 2, y, 0, -p.path, { look: 'path' });
+        if (p.coins) coinLine(f, p.coins, p.path);
+        if (p.logs) c.logs.push({ f, y, near: 0, far: -p.path, width: w - 0.2, every: p.logs.every, speed: p.logs.speed });
+        if (p.swings) {
+          for (let i = 0; i < p.swings; i++) c.swings.push({ f, lz: -((i + 0.5) * p.path) / p.swings, y: y + SWING.length + 1.1, phase: i * 2.1 });
+        }
+        advance(p.path);
+      } else {
+        // A bend: short slices, each turned a little more than the last.
+        const n = Math.max(2, Math.ceil(p.path / SLICE)), ds = p.path / n, step = bend / n;
+        const overlap = (w / 2) * Math.abs(Math.tan(step / 2)) + 0.05;
+        const coinsEvery = p.coins ? p.path / p.coins : Infinity;
+        let nextCoin = coinsEvery / 2;
+        for (let i = 0; i < n; i++) {
+          const mid = cur.yaw + step / 2, sf = { ...cur, yaw: mid };
+          box(sf, -w / 2, w / 2, y, overlap, -ds - overlap, { look: 'path' });
+          for (; nextCoin < (i + 1) * ds; nextCoin += coinsEvery) c.coins.push(at(sf, 0, -(nextCoin - i * ds), y + 1));
+          advance(ds, mid);
+          cur.yaw += step;
         }
       }
-      trees(p.path);
-      z -= p.path;
     } else if ('gap' in p && !('stones' in p)) {
       const y0 = y;
       y += p.rise ?? 0;
-      if (p.coins) coinArc(p.coins, p.gap, y0, y);
-      z -= p.gap;
+      if (p.coins) coinArc(f, p.coins, p.gap, y0, y);
+      advance(p.gap);
     } else if ('stones' in p) {
-      const gap = p.gap ?? 1.5;
+      const gap = p.gap ?? 1.2;
+      let z = 0;
       for (let i = 0; i < p.stones; i++) {
         z -= gap;
-        const sx = x + (i % 2 ? 1 : -1) * (p.zig ?? 0);
-        c.solids.push({ kind: 'box', min: [sx - STONE / 2, y - 3, z - STONE], max: [sx + STONE / 2, y, z], look: 'stone' });
-        if (p.coins && i < p.coins) c.coins.push({ x: sx, y: y + 1, z: z - STONE / 2 });
+        const sx = (i % 2 ? 1 : -1) * (p.zig ?? 0);
+        box(f, sx - STONE / 2, sx + STONE / 2, y, z, z - STONE, { look: 'stone' });
+        if (p.coins && i < p.coins) c.coins.push(at(f, sx, z - STONE / 2, y + 1));
         z -= STONE;
       }
-      z -= gap;
+      advance(-z + gap);
     } else if ('mover' in p) {
-      const near = z - MOVER / 2 - 0.3, far = z - p.mover + MOVER / 2 + 0.3;
-      c.solids.push(platform(x, y, near, MOVER, { from: [x, y, near], to: [x, y, far], period: p.period ?? 5.5 }));
-      if (p.coins) coinArc(p.coins, p.mover, y, y);
-      z -= p.mover;
+      const near = -MOVER / 2 - 0.3, far = -p.mover + MOVER / 2 + 0.3;
+      c.solids.push(platform(f, y, near, { from: [0, y, near], to: [0, y, far], period: p.period ?? 5.5 }));
+      if (p.coins) coinArc(f, p.coins, p.mover, y, y);
+      advance(p.mover);
     } else if ('lift' in p) {
-      const at = z - p.lift / 2;
-      c.solids.push(platform(x, y, at, MOVER, { from: [x, y - 0.2, at], to: [x, y + p.rise, at], period: p.period ?? 5 }));
-      z -= p.lift;
+      const mid = -p.lift / 2;
+      c.solids.push(platform(f, y, mid, { from: [0, y - 0.2, mid], to: [0, y + p.rise, mid], period: p.period ?? 5 }));
+      advance(p.lift);
       y += p.rise;
-      lowest = Math.min(lowest, y);
     } else if ('fallers' in p) {
+      let z = 0;
       for (let i = 0; i < p.fallers; i++) {
         z -= FALLER_GAP;
-        const s = { kind: 'box', min: [x - FALLER / 2, y - 0.6, z - FALLER], max: [x + FALLER / 2, y, z], look: 'faller', crumble: { state: 'still', t: 0, home: y } };
-        c.solids.push(s);
-        if (p.coins && i < p.coins) c.coins.push({ x, y: y + 1, z: z - FALLER / 2 });
+        const s = box(f, -FALLER / 2, FALLER / 2, y, z, z - FALLER, { look: 'faller', crumble: { state: 'still', t: 0, home: y } });
+        s.min[1] = y - 0.6;
+        if (p.coins && i < p.coins) c.coins.push(at(f, 0, z - FALLER / 2, y + 1));
         z -= FALLER;
       }
-      z -= FALLER_GAP;
+      advance(-z + FALLER_GAP);
     } else if ('checkpoint' in p) {
-      c.checkpoints.push({ x, y, z: z - 0.5 });
+      c.checkpoints.push({ ...at(f, 0, -0.5), yaw: f.yaw, dist: dist + 0.5 });
     } else if ('secret' in p) {
-      const side = p.secret.side ?? 5, top = y + (p.secret.height ?? 4.4);
-      c.solids.push({ kind: 'cyl', x: x + side, z: z + 2, r: 1.1, bottom: y - 12, top, look: 'pillar' });
-      c.secret = { x: x + side, y: top + 1, z: z + 2 };
+      const side = p.secret.side ?? 6, top = y + (p.secret.height ?? 4.4), spot = at(f, side, 2);
+      c.solids.push({ kind: 'cyl', x: spot.x, z: spot.z, r: 1.1, bottom: y - 12, top, look: 'pillar' });
+      c.secret = { x: spot.x, y: top + 1, z: spot.z };
     } else if ('finish' in p) {
-      ground(12, W + 3);
-      c.finish = { x, y, z: z - 6 };
-      trees(12);
-      z -= 12;
+      box(f, -W / 2 - 1.5, W / 2 + 1.5, y, 0, -12, { look: 'path' });
+      c.finish = { ...at(f, 0, -6), yaw: f.yaw, dist: dist + 3, f };
+      advance(12);
     }
   }
-  c.length = -z;
+  c.length = dist;
   c.killY = lowest - 7;
+  plantTrees(c, W);
   return c;
 }
 
-function platform(x, y, z, size, motion) {
-  return { kind: 'box', min: [x - size / 2, y - 0.5, z - size / 2], max: [x + size / 2, y, z + size / 2], look: 'mover', motion, delta: [0, 0, 0], size };
+function platform(f, y, z, motion) {
+  return { kind: 'box', min: [-MOVER / 2, y - 0.5, z - MOVER / 2], max: [MOVER / 2, y, z + MOVER / 2], o: [f.x, f.z], yaw: f.yaw, look: 'mover', motion, delta: [0, 0, 0], size: MOVER };
+}
+
+/** Big trees stand on rock columns either side of the path, never on it. */
+function plantTrees(c, W) {
+  let next = 2, i = 0;
+  for (const s of c.spine) {
+    if (s.dist < next) continue;
+    next = s.dist + 4.5;
+    for (const side of [-1, 1]) {
+      const off = side * (W / 2 + 4.5 + ((s.dist * 7.3) % 2.5)), [x, z] = toWorld(s, off, 0);
+      if (clearOfPath(c, x, z, W / 2 + 3.2) && !(c.secret && Math.hypot(x - c.secret.x, z - c.secret.z) < 3)) {
+        c.trees.push({ x, z, y: s.y - 1.5, seed: i++ });
+      }
+    }
+  }
+}
+
+/** Is (x, z) at least `gap` from the middle of the path everywhere? */
+export function clearOfPath(c, x, z, gap) {
+  for (const s of c.spine) if ((s.x - x) ** 2 + (s.z - z) ** 2 < gap * gap) return false;
+  return true;
+}
+
+/** The point along the middle of the path nearest to (x, z). Pass the last answer's index to search near it. */
+export function nearestOnPath(c, x, z, hint = -1) {
+  const sp = c.spine, from = hint < 0 ? 0 : Math.max(0, hint - 30), to = hint < 0 ? sp.length : Math.min(sp.length, hint + 30);
+  let best = from, bd = Infinity;
+  for (let i = from; i < to; i++) {
+    const d = (sp[i].x - x) ** 2 + (sp[i].z - z) ** 2;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
 }
 
 /** Runs everything on a course that moves, and says when Wren touches a hazard. */
@@ -136,11 +186,12 @@ export class CourseSim {
 
   #move(s) {
     const { from, to, period } = s.motion, k = (1 - Math.cos((this.t / period) * Math.PI * 2)) / 2, h = s.size / 2;
-    const at = [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * k);
+    const now = [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * k);
     const old = [(s.min[0] + s.max[0]) / 2, s.max[1], (s.min[2] + s.max[2]) / 2];
-    s.delta = [at[0] - old[0], at[1] - old[1], at[2] - old[2]];
-    s.min = [at[0] - h, at[1] - 0.5, at[2] - h];
-    s.max = [at[0] + h, at[1], at[2] + h];
+    const [dx, dz] = turn(s.yaw, now[0] - old[0], now[2] - old[2]);
+    s.delta = [dx, now[1] - old[1], dz];
+    s.min = [now[0] - h, now[1] - 0.5, now[2] - h];
+    s.max = [now[0] + h, now[1], now[2] + h];
   }
 
   #crumble(s, dt, body) {
@@ -167,7 +218,7 @@ export class CourseSim {
     Object.assign(c, { state: 'still', t: 0, speed: 0 });
   }
 
-  /** Where each rolling log is: [{ z, y, spin }] (only logs on the path). */
+  /** Where each rolling log is, in its stretch of path's frame: [{ z, y, spin }]. */
   logsOf(log) {
     const len = log.near - log.far, gap = log.every * log.speed, out = [];
     const n = Math.ceil(len / gap) + 1;
@@ -178,30 +229,41 @@ export class CourseSim {
     return out;
   }
 
-  /** Where a swinging lantern's weight is now. */
+  /** Where a swinging lantern's weight is now, in the world. */
   swingOf(sw) {
     const a = SWING.amp * Math.sin((this.t / SWING.period) * Math.PI * 2 + sw.phase);
-    return { angle: a, x: sw.x + SWING.length * Math.sin(a), y: sw.y - SWING.length * Math.cos(a), z: sw.z };
+    const [x, z] = toWorld(sw.f, SWING.length * Math.sin(a), sw.lz);
+    return { angle: a, x, y: sw.y - SWING.length * Math.cos(a), z };
   }
 
-  /** The hazard Wren is touching, if any, with the direction to knock her: { dx, dz }. */
+  /**
+   * The hazard Wren is touching, if any, with the direction to knock her: { dx, dz }.
+   * Hazards are a little smaller than they look, to be kind.
+   */
   hazardAt(body) {
-    const p = body.pos, r = MOVE.radius, c = this.course;
+    const p = body.pos, r = MOVE.radius * 0.7, c = this.course;
     for (const log of c.logs) {
-      if (Math.abs(p.x - log.x) > log.width / 2 + r) continue;
+      const [lx, lz] = toLocal(log.f, p.x, p.z);
+      if (Math.abs(lx) > log.width / 2 + r || lz > log.near + 1 || lz < log.far - 1) continue;
       for (const l of this.logsOf(log)) {
         // Seen from the side, the log is a circle: is she inside it, counting her width?
-        const dz = p.z - l.z, top = Math.max(p.y, Math.min(p.y + MOVE.height, l.y)), dy = top - l.y;
-        if (dz * dz + dy * dy < (LOG_RADIUS + r) ** 2) return { dx: 0, dz: 1 };
+        const dz = lz - l.z, top = Math.max(p.y, Math.min(p.y + MOVE.height, l.y)), dy = top - l.y;
+        if (dz * dz + dy * dy < (LOG_RADIUS * 0.9 + r) ** 2) return back(log.f.yaw);
       }
     }
     for (const sw of c.swings) {
       const w = this.swingOf(sw), cy = Math.max(p.y, Math.min(p.y + MOVE.height, w.y));
       const dx = p.x - w.x, dy = cy - w.y, dz = p.z - w.z;
-      if (dx * dx + dy * dy + dz * dz < (SWING.weight + r) ** 2) return { dx: Math.sign(dx) || 1, dz: 0.4 };
+      if (dx * dx + dy * dy + dz * dz < (SWING.weight * 0.9 + r) ** 2) return back(sw.f.yaw);
     }
     return null;
   }
+}
+
+/** Backwards along the path: the safe way to be knocked. */
+function back(yaw) {
+  const [dx, dz] = turn(yaw, 0, 1);
+  return { dx, dz };
 }
 
 /** The fastest a perfect run could be: the whole length at full speed. */

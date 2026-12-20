@@ -58,9 +58,10 @@ until it's found.
 ### Health
 
 - **Hearts, no lives, no game over.**
-- Wren has 3 hearts. Touching a hazard or falling costs one heart.
+- Wren has 4 hearts. Touching a hazard or falling costs one heart.
 - After a fall she reappears at the last lantern checkpoint she reached.
-- If all hearts run out, the run starts again from the beginning (nothing saved is lost).
+- If all hearts run out, she goes back to the last lantern with full hearts. The clock keeps
+  running, so it only costs time (and maybe the fast ember).
 
 ### Moves
 
@@ -83,7 +84,8 @@ until it's found.
 2. **The Meadow**: Hazel's cottage, the last great lantern, tree stumps to practise high and
    low jumps with flame coins on top, a forest edge in the west, and a **sealed gate** in the
    north that needs one ember.
-3. **Game 1: The Whispering Wood**, a running path in the classic style with the camera behind Wren:
+3. **Game 1: The Whispering Wood**, a winding running path in the classic style, with the camera behind Wren
+   following its bends:
    - gaps, stepping stones, platforms that move, a lift, crumbling platforms
    - logs rolling towards you, swinging lanterns to time your way past
    - stone lanterns as checkpoints, which light up as you pass

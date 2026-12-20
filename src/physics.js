@@ -3,6 +3,8 @@
 //
 // The world is a list of solids plus, optionally, a ground height function:
 //   { kind: 'box', min: [x, y, z], max: [x, y, z] }
+//   A box can be turned: with `o: [x, z]` and `yaw`, min and max are measured from o in a
+//   frame turned by yaw (radians, about y). That is how the path bends.
 //   { kind: 'cyl', x, z, r, bottom, top }        (an upright cylinder, like a tree stump)
 // A solid that moves sets `delta` ([dx, dy, dz] this frame) so Wren rides along on it.
 // A solid with `off: true` is ignored (a crumbled platform, an opened gate).
@@ -10,18 +12,37 @@
 export const MOVE = {
   speed: 6.5, // running speed
   groundAccel: 55, // how quickly she gets up to speed, and stops
-  airAccel: 24, // steering in the air
+  airAccel: 30, // steering in the air
   jump: 11, // take-off speed: a held jump rises about 2.2 m
   gravity: 28,
   fall: 1.7, // gravity is stronger on the way down, which makes jumps feel snappy
   cut: 0.4, // letting go of jump early keeps this much of the upward speed
-  coyote: 0.1, // a jump still works this long after running off an edge
-  buffer: 0.14, // a jump pressed this long before landing still happens
+  coyote: 0.15, // a jump still works this long after running off an edge
+  buffer: 0.18, // a jump pressed this long before landing still happens
   maxFall: 32,
   radius: 0.32,
   height: 1.45,
   step: 0.35, // walks up anything lower than this without jumping
 };
+
+/**
+ * A frame is a place and a direction: { x, z, yaw }. In a frame, -z is forwards and +x is
+ * to the right. yaw 0 faces -z in the world; a positive yaw turns to the left.
+ */
+export function toWorld(f, lx, lz) {
+  const c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+  return [f.x + lx * c + lz * s, f.z - lx * s + lz * c];
+}
+export function toLocal(f, x, z) {
+  const c = Math.cos(f.yaw), s = Math.sin(f.yaw), dx = x - f.x, dz = z - f.z;
+  return [dx * c - dz * s, dx * s + dz * c];
+}
+/** Turns a direction (not a place) from a frame into the world. */
+export function turn(yaw, lx, lz) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  return [lx * c + lz * s, -lx * s + lz * c];
+}
+const frameOf = (s) => ({ x: s.o[0], z: s.o[1], yaw: s.yaw });
 
 export const topOf = (s) => (s.kind === 'cyl' ? s.top : s.max[1]);
 export const bottomOf = (s) => (s.kind === 'cyl' ? s.bottom : s.min[1]);
@@ -29,6 +50,7 @@ export const bottomOf = (s) => (s.kind === 'cyl' ? s.bottom : s.min[1]);
 /** Does a circle of radius `r` at (x, z) overlap the solid seen from above? */
 export function overlaps(s, x, z, r) {
   if (s.kind === 'cyl') return Math.hypot(x - s.x, z - s.z) < s.r + r;
+  if (s.o) [x, z] = toLocal(frameOf(s), x, z);
   const dx = Math.max(s.min[0] - x, 0, x - s.max[0]), dz = Math.max(s.min[2] - z, 0, z - s.max[2]);
   return dx * dx + dz * dz < r * r;
 }
@@ -56,6 +78,14 @@ function pushOut(s, p, r, v) {
     nx = dx / d; nz = dz / d;
     p.x = s.x + nx * need;
     p.z = s.z + nz * need;
+  } else if (s.o) {
+    // Work in the box's own frame, then turn the answer back.
+    const f = frameOf(s), [lx, lz] = toLocal(f, p.x, p.z), [vx, vz] = turn(-s.yaw, v.x, v.z);
+    const lp = { x: lx, z: lz }, lv = { x: vx, z: vz };
+    pushOut({ ...s, o: null }, lp, r, lv);
+    [p.x, p.z] = toWorld(f, lp.x, lp.z);
+    [v.x, v.z] = turn(s.yaw, lv.x, lv.z);
+    return;
   } else {
     const cx = Math.min(Math.max(p.x, s.min[0]), s.max[0]), cz = Math.min(Math.max(p.z, s.min[2]), s.max[2]);
     const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;

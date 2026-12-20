@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCourse, CourseSim, fastestTime, CRUMBLE } from '../src/course.js';
-import { Body, jumpHeight, MOVE } from '../src/physics.js';
+import { Body, jumpHeight, MOVE, toWorld, overlaps } from '../src/physics.js';
 import wood from '../src/levels/whisperingWood.js';
 
 const course = buildCourse(wood);
@@ -17,8 +17,8 @@ test('the Whispering Wood has coins, checkpoints, a finish and a secret', () => 
 test('every gap and step can be jumped, and the secret cannot (yet)', () => {
   const high = jumpHeight(5);
   for (const p of wood.pieces) {
-    if ('gap' in p && !('stones' in p)) assert.ok(p.gap <= 3.5, `gap ${p.gap}`);
-    if ('stones' in p) assert.ok(p.gap <= 2.2, `stone gap ${p.gap}`);
+    if ('gap' in p && !('stones' in p)) assert.ok(p.gap <= 3, `gap ${p.gap}`);
+    if ('stones' in p) assert.ok(p.gap <= 1.8, `stone gap ${p.gap}`);
     if ('path' in p && p.rise) assert.ok(p.rise <= high - 0.6, `step up ${p.rise}`);
   }
   const pillar = course.solids.find((s) => s.look === 'pillar'), below = course.secret.y - 1 - wood.pieces.find((p) => p.secret).secret.height;
@@ -56,9 +56,10 @@ test('a crumbling platform falls after she stands on it, and comes back', () => 
 test('logs and swings hit her', () => {
   const c = buildCourse(wood), sim = new CourseSim(c), log = c.logs[0], b = new Body();
   const l = sim.logsOf(log)[0];
-  b.place(log.x, log.y, l.z);
+  const [x, z] = toWorld(log.f, 0, l.z);
+  b.place(x, log.y, z);
   assert.ok(sim.hazardAt(b));
-  b.place(log.x, log.y + 2, l.z);
+  b.place(x, log.y + 2, z);
   assert.equal(sim.hazardAt(b), null, 'jumping over is safe');
   const w = sim.swingOf(c.swings[0]);
   b.place(w.x, w.y - 0.5, w.z);
@@ -72,4 +73,21 @@ test('logs roll towards her and stay on their stretch of path', () => {
     for (const l of sim.logsOf(log)) assert.ok(l.z >= log.far - 1e-9 && l.z <= log.near + 1e-9);
   }
   assert.ok(MOVE.speed > log.speed, 'she can outrun nothing, but can keep ahead of the logs');
+});
+
+test('the path bends, and its bends have no holes', () => {
+  const yaws = course.spine.map((p) => p.yaw);
+  assert.ok(Math.max(...yaws) - Math.min(...yaws) > 0.8, 'it turns');
+  // Every point along the middle of solid path has ground under it.
+  const paths = course.solids.filter((s) => s.look === 'path');
+  for (const sp of course.spine) {
+    const onPath = paths.some((s) => overlaps(s, sp.x, sp.z, 0.01));
+    const inGapPiece = !onPath;
+    if (inGapPiece) continue;
+    // Points a little to either side are covered too (no cracks on the outside of bends).
+    for (const side of [-2.4, 2.4]) {
+      const [x, z] = toWorld(sp, side, 0);
+      assert.ok(paths.some((s) => overlaps(s, x, z, 0.01)), `crack at ${sp.dist.toFixed(1)} m`);
+    }
+  }
 });

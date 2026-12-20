@@ -2,10 +2,18 @@
 // A raised earthen trail through giant dark trees, over a misty drop.
 import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, flameCoin, emberMesh, spookyTree } from './build.js';
-import { LOG_RADIUS, SWING } from './course.js';
+import { LOG_RADIUS, SWING, clearOfPath } from './course.js';
+import { toWorld } from './physics.js';
 import { greatLantern } from './meadow.js';
 
 export const WOOD_FOG = '#151b28';
+
+const frameOf = (s) => ({ x: s.o[0], z: s.o[1], yaw: s.yaw });
+/** The middle of a (possibly turned) box, in the world. */
+function centreOf(s) {
+  const [x, z] = toWorld(frameOf(s), (s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2);
+  return { x, y: s.max[1], z };
+}
 
 export function buildWood(course) {
   const scene = new THREE.Scene();
@@ -33,16 +41,21 @@ export function buildWood(course) {
     spookyTree(b, rand, t.x, t.y, t.z, 1.1 + rand() * 0.5);
   }
   // A far wall of trees in the fog, so the wood feels endless.
-  for (let z = 10; z > -course.length - 30; z -= 5) {
+  let next = -10;
+  for (const sp of [{ ...course.spine[0], dist: -12 }, ...course.spine]) {
+    if (sp.dist < next) continue;
+    next = sp.dist + 5;
     for (const side of [-1, 1]) {
-      const x = side * (16 + rand() * 12);
-      spookyTree(b, rand, x, -4 + rand() * 3, z + rand() * 3, 1.6 + rand() * 0.8, ['#151d1e', '#18211f']);
+      const [x, z] = toWorld(sp, side * (16 + rand() * 12), rand() * 3);
+      if (clearOfPath(course, x, z, 13)) spookyTree(b, rand, x, sp.y - 4 + rand() * 3, z, 1.6 + rand() * 0.8, ['#151d1e', '#18211f']);
     }
   }
   scene.add(b.mesh());
 
   // --- Mist far below --------------------------------------------------------
-  const mist = new THREE.Mesh(new THREE.PlaneGeometry(120, course.length + 80).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  const xs = course.spine.map((p) => p.x), zs = course.spine.map((p) => p.z);
+  const box = { x0: Math.min(...xs) - 60, x1: Math.max(...xs) + 60, z0: Math.min(...zs) - 60, z1: Math.max(...zs) + 60 };
+  const mist = new THREE.Mesh(new THREE.PlaneGeometry(box.x1 - box.x0, box.z1 - box.z0).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false,
     uniforms: { time: { value: 0 } },
     vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -56,7 +69,7 @@ export function buildWood(course) {
         gl_FragColor = vec4(vec3(0.022, 0.03, 0.05) * (0.6 + n * 0.9), 0.9);
       }`,
   }));
-  mist.position.set(0, course.killY + 3, -course.length / 2);
+  mist.position.set((box.x0 + box.x1) / 2, course.killY + 3, (box.z0 + box.z1) / 2);
   scene.add(mist);
   updates.push((t) => { mist.material.uniforms.time.value = t; });
 
@@ -74,6 +87,7 @@ export function buildWood(course) {
       l.position.set(x * (s.size / 2 - 0.15), 0.05, z * (s.size / 2 - 0.15));
       m.add(l);
     }
+    m.rotation.y = s.yaw;
     scene.add(m);
     return { s, m };
   });
@@ -85,14 +99,19 @@ export function buildWood(course) {
     for (let i = 0; i < 3; i++) fb.add(new THREE.BoxGeometry(w * (0.3 + rand() * 0.5), 0.02, 0.05).translate((rand() - 0.5) * w * 0.4, 0.005, (rand() - 0.5) * d * 0.6), '#3a3630', 0, 0, 0, rand() * 3);
     const m = fb.mesh();
     scene.add(m);
-    return { s, m, x: (s.min[0] + s.max[0]) / 2, z: (s.min[2] + s.max[2]) / 2 };
+    m.rotation.y = s.yaw;
+    const c = centreOf(s);
+    return { s, m, x: c.x, z: c.z };
   });
 
   // Rolling logs: a pool for each stretch of path.
   const logGeo = new THREE.CylinderGeometry(LOG_RADIUS, LOG_RADIUS, 1, 10).rotateZ(Math.PI / 2);
   const endGeo = new THREE.CircleGeometry(LOG_RADIUS * 0.98, 10);
   const logs = course.logs.map((log) => {
-    const pool = [];
+    const pool = [], holder = new THREE.Group();
+    holder.position.set(log.f.x, 0, log.f.z);
+    holder.rotation.y = log.f.yaw;
+    scene.add(holder);
     for (let i = 0; i < 12; i++) {
       const g = new THREE.Group();
       const body = new THREE.Mesh(logGeo, mat('#7a5638'));
@@ -115,7 +134,7 @@ export function buildWood(course) {
         g.add(holder);
       }
       g.visible = false;
-      scene.add(g);
+      holder.add(g);
       pool.push(g);
     }
     return { log, pool };
@@ -123,12 +142,19 @@ export function buildWood(course) {
 
   // Swinging lanterns, hanging from beams across the path.
   const swings = course.swings.map((sw) => {
+    const [px, pz] = toWorld(sw.f, 0, sw.lz), span = course.width / 2 + 0.6;
     const bb = new Batch();
-    bb.add(new THREE.CylinderGeometry(0.2, 0.2, 7, 7).rotateZ(Math.PI / 2), '#3a2b20', sw.x, sw.y + 0.1, sw.z);
-    for (const side of [-1, 1]) bb.add(new THREE.CylinderGeometry(0.18, 0.24, SWING.length + 1.3, 7).translate(0, -(SWING.length + 1.3) / 2, 0), '#3a2b20', sw.x + side * 3.2, sw.y + 0.1, sw.z);
-    scene.add(bb.mesh());
+    bb.add(new THREE.CylinderGeometry(0.2, 0.2, span * 2 + 0.6, 7).rotateZ(Math.PI / 2), '#3a2b20', 0, 0.1, 0);
+    for (const side of [-1, 1]) bb.add(new THREE.CylinderGeometry(0.18, 0.24, SWING.length + 1.3, 7).translate(side * span, -(SWING.length + 1.3) / 2, 0), '#3a2b20', 0, 0.1, 0);
+    const beam = bb.mesh();
+    beam.position.set(px, sw.y, pz);
+    beam.rotation.y = sw.f.yaw;
+    scene.add(beam);
+    const pivot = new THREE.Group();
+    pivot.position.set(px, sw.y, pz);
+    pivot.rotation.y = sw.f.yaw;
+    scene.add(pivot);
     const arm = new THREE.Group();
-    arm.position.set(sw.x, sw.y, sw.z);
     const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, SWING.length, 4).translate(0, -SWING.length / 2, 0), mat('#555', { metalness: 0.6 }));
     arm.add(chain);
     const cage = new THREE.Group();
@@ -152,7 +178,7 @@ export function buildWood(course) {
     halo.scale.setScalar(1.6);
     cage.add(halo);
     arm.add(cage);
-    scene.add(arm);
+    pivot.add(arm);
     return { sw, arm };
   });
 
@@ -167,7 +193,9 @@ export function buildWood(course) {
   const checkpoints = course.checkpoints.map((cp, i) => {
     if (cp.start) return null;
     const g = stoneLantern();
-    g.position.set(cp.x + 1.9, cp.y, cp.z);
+    const [x, z] = toWorld(cp, course.width / 2 - 0.5, 0);
+    g.position.set(x, cp.y, z);
+    g.rotation.y = cp.yaw;
     scene.add(g);
     return g;
   });
@@ -175,14 +203,17 @@ export function buildWood(course) {
   scene.add(cpLight);
 
   const dead = greatLantern(false), lit = greatLantern(true);
-  for (const g of [dead, lit]) { g.position.set(course.finish.x + 2.6, course.finish.y, course.finish.z - 2); scene.add(g); }
+  const fin = course.finish, [lx, lz] = toWorld(fin.f, course.width / 2 + 0.4, -8);
+  for (const g of [dead, lit]) { g.position.set(lx, fin.y, lz); scene.add(g); }
   lit.visible = false;
   const finishLight = new THREE.PointLight('#ffb062', 0, 40, 1.3);
-  finishLight.position.set(course.finish.x + 2.6, course.finish.y + 6.4, course.finish.z - 2);
+  finishLight.position.set(lx, fin.y + 6.4, lz);
   scene.add(finishLight);
   // A glowing line on the ground marks the end.
   const line = new THREE.Mesh(new THREE.PlaneGeometry(7, 0.35).rotateX(-Math.PI / 2), glow('#ffb347', 1.5));
-  line.position.set(course.finish.x, course.finish.y + 0.02, course.finish.z + 3);
+  const [fx, fz] = toWorld(fin.f, 0, -3);
+  line.position.set(fx, fin.y + 0.02, fz);
+  line.rotation.y = fin.f.yaw;
   scene.add(line);
 
   const secret = emberMesh('#ff5a3a');
@@ -196,7 +227,8 @@ export function buildWood(course) {
   const m4 = new THREE.Matrix4(), col = new THREE.Color();
   for (let i = 0; i < caps.count; i++) {
     const s = paths[Math.floor(rand() * paths.length)], side = rand() < 0.5 ? -1 : 1;
-    const x = side * (s.max[0] - 0.25 - rand() * 0.3), z = s.min[2] + rand() * (s.max[2] - s.min[2]), sc = 0.6 + rand() * 1.1;
+    const lx = side * (s.max[0] - 0.25 - rand() * 0.3), lz = s.min[2] + rand() * (s.max[2] - s.min[2]), sc = 0.6 + rand() * 1.1;
+    const [x, z] = toWorld(frameOf(s), lx, lz);
     m4.compose(new THREE.Vector3(x, s.max[1] + 0.12 * sc, z), new THREE.Quaternion(), new THREE.Vector3(sc, sc, sc));
     caps.setMatrixAt(i, m4);
     caps.setColorAt(i, col.set(['#4fe0c8', '#8cc8ff', '#b48cff'][i % 3]));
@@ -209,10 +241,11 @@ export function buildWood(course) {
     const s = new THREE.Sprite(wispMat);
     s.scale.setScalar(0.4 + rand() * 0.3);
     scene.add(s);
-    wisps.push({ s, x: (rand() < 0.5 ? -1 : 1) * (4 + rand() * 7), z: -rand() * course.length, p: rand() * 10 });
+    const sp = course.spine[Math.floor(rand() * course.spine.length)], [x, z] = toWorld(sp, (rand() < 0.5 ? -1 : 1) * (4 + rand() * 7), 0);
+    wisps.push({ s, x, z, y: sp.y, p: rand() * 10 });
   }
   updates.push((t) => {
-    for (const w of wisps) w.s.position.set(w.x + Math.sin(t * 0.5 + w.p) * 1.5, 1.5 + Math.sin(t * 0.8 + w.p) * 1.2, w.z + Math.cos(t * 0.3 + w.p) * 2);
+    for (const w of wisps) w.s.position.set(w.x + Math.sin(t * 0.5 + w.p) * 1.5, w.y + 1.5 + Math.sin(t * 0.8 + w.p) * 1.2, w.z + Math.cos(t * 0.3 + w.p) * 2);
   });
 
   return {
@@ -221,7 +254,7 @@ export function buildWood(course) {
     /** Draw the moving things where the simulation says they are. */
     update(t, dt, sim) {
       for (const u of updates) u(t, dt);
-      for (const { s, m } of movers) m.position.set((s.min[0] + s.max[0]) / 2, s.max[1], (s.min[2] + s.max[2]) / 2);
+      for (const { s, m } of movers) { const c = centreOf(s); m.position.set(c.x, c.y, c.z); }
       for (const f of fallers) {
         const c = f.s.crumble, shake = c.state === 'shake' ? 0.05 : 0;
         f.m.visible = !f.s.off;
@@ -262,31 +295,36 @@ export function buildWood(course) {
   };
 }
 
+/** Adds a shape to a batch at a spot measured in a turned box's own frame. */
+function put(b, s, geo, color, lx, ly, lz, spin = 0) {
+  const [x, z] = toWorld(frameOf(s), lx, lz);
+  b.add(geo, color, x, ly, z, s.yaw + spin);
+}
+
 function trail(b, rand, s) {
   const w = s.max[0] - s.min[0], d = s.max[2] - s.min[2], cx = (s.min[0] + s.max[0]) / 2, cz = (s.min[2] + s.max[2]) / 2, y = s.max[1];
-  b.add(new THREE.BoxGeometry(w, 0.5, d).translate(0, -0.25, 0), '#5c4632', cx, y, cz);
-  b.add(new THREE.BoxGeometry(w - 0.3, 0.06, d - 0.1).translate(0, 0.0, 0), '#6d5a3c', cx, y, cz);
+  put(b, s, new THREE.BoxGeometry(w, 0.5, d).translate(0, -0.25, 0), '#5c4632', cx, y, cz);
+  put(b, s, new THREE.BoxGeometry(w - 0.3, 0.06, d - 0.1), '#6d5a3c', cx, y, cz);
   // Earth and rock underneath, tapering down into the mist.
-  b.add(new THREE.CylinderGeometry(1, 0.35, 8, 6).scale(w / 2, 1, d / 2).translate(0, -4.5, 0).rotateY(Math.PI / 6), '#3b3833', cx, y, cz);
+  put(b, s, new THREE.CylinderGeometry(1, 0.35, 8, 6).scale(w / 2, 1, d / 2).translate(0, -4.5, 0), '#3b3833', cx, y, cz);
   // Mossy edges and stones.
   for (const side of [-1, 1]) {
-    b.add(new THREE.BoxGeometry(0.35, 0.16, d).translate(side * (w / 2 - 0.17), 0.05, 0), '#3d5634', cx, y, cz);
+    put(b, s, new THREE.BoxGeometry(0.35, 0.16, d), '#3d5634', cx + side * (w / 2 - 0.17), y + 0.05, cz);
     for (let z = -d / 2 + 0.6; z < d / 2; z += 1.4 + rand() * 1.5) {
-      b.add(new THREE.DodecahedronGeometry(0.18 + rand() * 0.18, 0), ['#6e6e6c', '#5f615f'][Math.floor(rand() * 2)], cx + side * (w / 2 - 0.15), y + 0.05, cz + z, rand() * 6);
+      put(b, s, new THREE.DodecahedronGeometry(0.18 + rand() * 0.18, 0), ['#6e6e6c', '#5f615f'][Math.floor(rand() * 2)], cx + side * (w / 2 - 0.15), y + 0.05, cz + z, rand() * 6);
     }
   }
   // Roots across the path here and there (flat, just for looks).
   for (let z = -d / 2 + 2; z < d / 2 - 1; z += 4 + rand() * 4) {
-    b.add(new THREE.CylinderGeometry(0.07, 0.1, w * 0.8, 5).rotateZ(Math.PI / 2).rotateY((rand() - 0.5) * 0.5), '#3a2a1f', cx, y + 0.03, cz + z);
+    put(b, s, new THREE.CylinderGeometry(0.07, 0.1, w * 0.8, 5).rotateZ(Math.PI / 2), '#3a2a1f', cx, y + 0.03, cz + z, (rand() - 0.5) * 0.5);
   }
 }
 
 function stone(b, rand, s) {
-  const w = s.max[0] - s.min[0], d = s.max[2] - s.min[2], cx = (s.min[0] + s.max[0]) / 2, cz = (s.min[2] + s.max[2]) / 2, y = s.max[1];
-  b.add(new THREE.CylinderGeometry(w * 0.62, w * 0.5, 0.5, 7).translate(0, -0.25, 0), '#7d7a72', cx, y, cz, rand() * 6);
-  b.add(new THREE.CylinderGeometry(w * 0.5, 0.2, 7, 6).translate(0, -4, 0), '#4a4741', cx, y, cz, rand() * 6);
-  b.add(new THREE.CylinderGeometry(w * 0.45, w * 0.55, 0.06, 7), '#4a6a3e', cx, y + 0.01, cz, rand() * 6);
-  void d;
+  const w = s.max[0] - s.min[0], cx = (s.min[0] + s.max[0]) / 2, cz = (s.min[2] + s.max[2]) / 2, y = s.max[1];
+  put(b, s, new THREE.CylinderGeometry(w * 0.62, w * 0.5, 0.5, 7).translate(0, -0.25, 0), '#7d7a72', cx, y, cz, rand() * 6);
+  put(b, s, new THREE.CylinderGeometry(w * 0.5, 0.2, 7, 6).translate(0, -4, 0), '#4a4741', cx, y, cz, rand() * 6);
+  put(b, s, new THREE.CylinderGeometry(w * 0.45, w * 0.55, 0.06, 7), '#4a6a3e', cx, y + 0.01, cz, rand() * 6);
 }
 
 function pillar(b, rand, s) {
