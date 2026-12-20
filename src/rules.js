@@ -1,0 +1,67 @@
+// Embers, saving, and what opens what. No three.js in here, so it can be unit tested.
+
+export const HEARTS = 3;
+export const GATE_EMBERS = 1; // embers needed to open the Meadow gate
+
+/** The three embers a game shows, in order. The hidden ember is separate. */
+export const TASKS = ['finish', 'fast', 'coins'];
+
+/** Which embers one finished run earns. `run` is { time, coins } and `total` the coins on the course. */
+export function embersFor(level, total, run) {
+  return { finish: true, fast: run.time <= level.parTime, coins: run.coins >= total };
+}
+
+export function formatTime(seconds) {
+  const s = Math.max(0, seconds), m = Math.floor(s / 60), r = s - m * 60;
+  return `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}`;
+}
+
+const KEY = 'last-lamplighter-v1';
+export const freshSave = () => ({
+  seenIntro: false,
+  embers: {}, // embers[game] = { finish, fast, coins, secret }
+  best: {}, // best[game] = { time, coins }
+  meadowCoins: [], // ids of the Meadow's flame coins already picked up
+  gateOpen: false,
+  music: true,
+  effects: true,
+  graphics: null, // 'high', 'low', or null to choose automatically
+});
+
+export function loadSave(storage) {
+  const base = freshSave();
+  try {
+    const got = JSON.parse(storage.getItem(KEY)) ?? {};
+    return {
+      ...base,
+      ...got,
+      embers: typeof got.embers === 'object' && got.embers ? got.embers : {},
+      best: typeof got.best === 'object' && got.best ? got.best : {},
+      meadowCoins: Array.isArray(got.meadowCoins) ? got.meadowCoins : [],
+    };
+  } catch {
+    return base;
+  }
+}
+
+export function writeSave(storage, save) {
+  try { storage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode or full: carry on unsaved */ }
+}
+
+/** Adds a finished run to the save. Returns the embers that are new this time. */
+export function recordRun(save, level, total, run) {
+  const got = embersFor(level, total, run), had = (save.embers[level.id] ??= {}), fresh = [];
+  for (const k of TASKS) if (got[k] && !had[k]) { had[k] = true; fresh.push(k); }
+  const best = (save.best[level.id] ??= {});
+  best.time = Math.min(best.time ?? Infinity, run.time);
+  best.coins = Math.max(best.coins ?? 0, run.coins);
+  return { got, fresh };
+}
+
+export function emberCount(save) {
+  let n = 0;
+  for (const game of Object.values(save.embers)) for (const v of Object.values(game)) if (v) n++;
+  return n;
+}
+
+export const canOpenGate = (save) => emberCount(save) >= GATE_EMBERS;

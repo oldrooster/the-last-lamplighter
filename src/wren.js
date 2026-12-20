@@ -1,0 +1,209 @@
+// Wren: crimson hooded cloak, mustard scarf, chunky boots, and Grandma Hazel's
+// lantern glowing on her back. Built from simple shapes. She faces +z.
+import * as THREE from 'three';
+import { mat, glow, softDot } from './build.js';
+
+const CRIMSON = '#a31f2b', LINING = '#5e1018', SKIN = '#f1c9a5', HAIR = '#6a2c1c', SCARF = '#d9a23a';
+const BOOT = '#4d3220', TUNIC = '#3a3f52', BRASS = '#b8873a';
+const TAIL = 6, LINK = 0.13; // scarf pieces
+
+export class Wren {
+  constructor() {
+    const root = (this.root = new THREE.Group());
+    const body = (this.body = new THREE.Group()); // squashes and bobs
+    root.add(body);
+    const cloth = mat(CRIMSON, { side: THREE.DoubleSide, roughness: 0.9, emissive: '#5a0a12', emissiveIntensity: 0.35 });
+
+    // Legs, pivoting at the hips.
+    this.legs = [-1, 1].map((side) => {
+      const hip = new THREE.Group();
+      hip.position.set(side * 0.1, 0.6, 0);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.42, 8).translate(0, -0.21, 0), mat('#2d2626'));
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.24).translate(0, -0.5, 0.03), mat(BOOT));
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 10).translate(0, -0.4, 0), mat('#6b4a2e'));
+      hip.add(leg, boot, cuff);
+      body.add(hip);
+      return hip;
+    });
+
+    // Tunic under the cloak.
+    body.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.26, 0.5, 12).translate(0, 0.82, 0), mat(TUNIC)));
+
+    // The cloak: a flared cone, open at the front, that billows when she runs.
+    this.cloak = new THREE.Group();
+    this.cloak.position.y = 1.18;
+    const cone = new THREE.CylinderGeometry(0.19, 0.4, 0.78, 20, 3, true, Math.PI * 0.62, Math.PI * 1.76).translate(0, -0.39, 0);
+    this.cloak.add(new THREE.Mesh(cone, cloth));
+    const lining = new THREE.Mesh(cone.clone().scale(0.97, 1, 0.97), mat(LINING, { side: THREE.BackSide }));
+    this.cloak.add(lining);
+    body.add(this.cloak);
+    body.add(new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10).scale(1.05, 0.62, 0.9).translate(0, 1.15, 0), cloth)); // shoulders
+
+    // Arms, swinging from the shoulders.
+    this.arms = [-1, 1].map((side) => {
+      const sh = new THREE.Group();
+      sh.position.set(side * 0.2, 1.13, 0);
+      sh.add(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.42, 8).translate(0, -0.21, 0), cloth));
+      sh.add(new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6).translate(0, -0.45, 0), mat(SKIN)));
+      sh.rotation.z = side * 0.12;
+      body.add(sh);
+      return sh;
+    });
+
+    // Head, hair and hood.
+    const head = (this.head = new THREE.Group());
+    head.position.y = 1.31;
+    head.add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), mat(SKIN, { roughness: 0.7 })));
+    head.add(new THREE.Mesh(new THREE.SphereGeometry(0.158, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.42).translate(0, 0.012, -0.01), mat(HAIR)));
+    for (const side of [-1, 1]) {
+      head.add(new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6).translate(side * 0.055, 0.0, 0.138), mat('#1d1616', { roughness: 0.3 })));
+      head.add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6).scale(1, 0.6, 0.4).translate(side * 0.085, -0.05, 0.125), mat('#e9a08c'))); // cheeks
+      head.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.26, 6).translate(side * 0.13, -0.08, 0.02), mat(HAIR))); // locks of hair
+    }
+    // Hood: a shell around the head, open at the front, with a soft point at the back.
+    const hood = new THREE.SphereGeometry(0.2, 18, 12, Math.PI * 0.5 + 0.95, Math.PI * 2 - 1.9, 0, Math.PI * 0.68);
+    head.add(new THREE.Mesh(hood, cloth));
+    head.add(new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 8).rotateX(-2.1).translate(0, 0.08, -0.2), cloth));
+    body.add(head);
+
+    // Scarf: a wrap at the neck. The tail is simulated, so it lives in the scene.
+    body.add(new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.045, 8, 16).rotateX(Math.PI / 2).translate(0, 1.18, 0.01), mat(SCARF)));
+    this.tail = [];
+    this.tailGroup = new THREE.Group();
+    const link = new THREE.BoxGeometry(0.1, 0.03, LINK + 0.02).translate(0, 0, LINK / 2);
+    for (let i = 0; i < TAIL; i++) {
+      const m = new THREE.Mesh(link, mat(i === TAIL - 1 ? '#b9821f' : SCARF));
+      this.tailGroup.add(m);
+      this.tail.push({ mesh: m, p: new THREE.Vector3(), v: new THREE.Vector3() });
+    }
+
+    // Grandma Hazel's lantern, on her back.
+    const lantern = (this.lantern = new THREE.Group());
+    lantern.position.set(0, 1.0, -0.27);
+    const brass = mat(BRASS, { metalness: 0.7, roughness: 0.35 });
+    lantern.add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.05, 8).translate(0, -0.13, 0), brass));
+    lantern.add(new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.1, 8).translate(0, 0.16, 0), brass));
+    lantern.add(new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.01, 6, 12).translate(0, 0.23, 0), brass));
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      lantern.add(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.26, 4).translate(Math.cos(a) * 0.1, 0, Math.sin(a) * 0.1), brass));
+    }
+    this.flame = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8).scale(1, 1.4, 1), glow('#ffb04a', 2.2));
+    lantern.add(this.flame);
+    lantern.add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.22, 10),
+      new THREE.MeshBasicMaterial({ color: '#ffcf7a', transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending })));
+    this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(255,180,90,0.8)', 'rgba(255,120,40,0)'), depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.halo.scale.setScalar(0.75);
+    lantern.add(this.halo);
+    body.add(lantern);
+
+    // The lantern's light. It lives in the scene, following the lantern.
+    this.light = new THREE.PointLight('#ffa95a', 8, 14, 1.6);
+
+    // A soft shadow under her, which makes it much easier to judge jumps.
+    this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: softDot('rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }));
+
+    this.phase = 0;
+    this.squash = 0;
+    this.heading = 0;
+    this.time = 0;
+    this.tailReady = false;
+  }
+
+  /** Puts her (and her light, scarf and shadow) into a scene. */
+  addTo(scene) {
+    scene.add(this.root, this.light, this.tailGroup, this.shadow);
+    this.tailReady = false;
+  }
+
+  land(speed) { this.squash = Math.min(0.28, speed * 0.02); }
+
+  /**
+   * pos: where she stands. vel: her velocity. floorY: the ground under her (for the shadow).
+   * blink: true while she is hurt and flashing.
+   */
+  update(dt, pos, vel, grounded, floorY, blink = false) {
+    this.time += dt;
+    const speed = Math.hypot(vel.x, vel.z);
+    if (speed > 0.4) {
+      const want = Math.atan2(vel.x, vel.z);
+      let d = want - this.heading;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.heading += d * Math.min(1, dt * 14);
+    }
+    this.root.position.set(pos.x, pos.y, pos.z);
+    this.root.rotation.y = this.heading;
+    this.root.visible = !blink;
+
+    const run = Math.min(1, speed / 6.5);
+    this.phase += dt * (4 + speed * 1.7);
+    const s = Math.sin(this.phase);
+    if (grounded) {
+      this.legs[0].rotation.x = s * 0.9 * run;
+      this.legs[1].rotation.x = -s * 0.9 * run;
+      this.arms[0].rotation.x = -s * 0.8 * run;
+      this.arms[1].rotation.x = s * 0.8 * run;
+      this.body.position.y = Math.abs(Math.cos(this.phase)) * 0.05 * run;
+    } else {
+      const up = vel.y > 0 ? 1 : 0.6;
+      this.legs[0].rotation.x = -0.7 * up;
+      this.legs[1].rotation.x = 0.35;
+      this.arms[0].rotation.x = -2.2 * up;
+      this.arms[1].rotation.x = -1.6 * up;
+      this.body.position.y = 0;
+    }
+    this.body.rotation.x = run * 0.12 * (grounded ? 1 : 0.4);
+
+    this.squash = Math.max(0, this.squash - dt * 1.6);
+    const stretch = grounded ? 1 - this.squash : 1 + Math.min(0.12, Math.abs(vel.y) * 0.008);
+    this.body.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
+
+    this.cloak.scale.set(1 + run * 0.12, 1, 1 + run * 0.3);
+    this.cloak.rotation.x = -run * 0.3 - (grounded ? 0 : Math.max(-0.4, Math.min(0.4, vel.y * 0.04)));
+    this.lantern.rotation.x = Math.sin(this.phase * 2) * 0.12 * run - this.body.rotation.x;
+
+    // The flame flickers.
+    const f = 0.85 + Math.sin(this.time * 13) * 0.06 + Math.sin(this.time * 7.7) * 0.06 + Math.sin(this.time * 23) * 0.03;
+    this.flame.scale.set(1, f, 1);
+    this.halo.material.opacity = 0.3 + f * 0.2;
+    this.root.updateMatrixWorld(true);
+    this.lantern.getWorldPosition(this.light.position);
+    this.light.position.y += 0.15;
+    this.light.intensity = this.lightPower * f;
+
+    // Shadow on the ground below.
+    const gap = pos.y - floorY;
+    this.shadow.visible = Number.isFinite(floorY) && gap < 12;
+    this.shadow.position.set(pos.x, floorY + 0.03, pos.z);
+    this.shadow.scale.setScalar(Math.max(0.4, 1 - gap * 0.06));
+    this.shadow.material.opacity = Math.max(0.25, 1 - gap * 0.08);
+
+    this.#scarf(dt);
+  }
+
+  lightPower = 8;
+
+  #scarf(dt) {
+    const anchor = new THREE.Vector3(0, 1.17, -0.13).applyMatrix4(this.root.matrixWorld);
+    if (!this.tailReady) {
+      this.tail.forEach((l, i) => { l.p.copy(anchor).y -= i * LINK; l.v.set(0, 0, 0); });
+      this.tailReady = true;
+    }
+    const k = Math.min(dt, 1 / 30);
+    let prev = anchor;
+    for (const l of this.tail) {
+      l.v.y -= 9 * k;
+      l.v.multiplyScalar(Math.max(0, 1 - 6 * k));
+      l.p.addScaledVector(l.v, k);
+      // Keep each piece one link from the one before.
+      const dir = l.p.clone().sub(prev), len = dir.length() || 1;
+      const fixed = prev.clone().addScaledVector(dir, LINK / len);
+      l.v.addScaledVector(fixed.clone().sub(l.p), 1 / Math.max(k, 1e-3) * 0.5);
+      l.p.copy(fixed);
+      l.mesh.position.copy(prev);
+      l.mesh.lookAt(l.p);
+      prev = l.p;
+    }
+  }
+}

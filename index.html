@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#151b28">
+  <title>The Last Lamplighter</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2c3 5 9 8 9 16a9 9 0 0 1-18 0c0-5 3-7 4-10 1 3 2 4 3 4 0-4 1-7 2-10z' fill='%23ff8a3a'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="flame" viewBox="0 0 32 32"><path d="M16 2c3 5 9 8 9 16a9 9 0 0 1-18 0c0-5 3-7 4-10 1 3 2 4 3 4 0-4 1-7 2-10z"/><path d="M16 15c2 3 4 4 4 7a4 4 0 0 1-8 0c0-2 2-4 4-7z" fill="#ffe29a"/></symbol>
+    <symbol id="coin" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#f2b43c" stroke="#a5620f" stroke-width="2.5"/><path d="M16 7c2 3 6 5 6 10a6 6 0 0 1-12 0c0-3 2-4 3-6 0 2 1 3 2 3 0-3 0-5 1-7z" fill="#c4501a"/></symbol>
+    <symbol id="heart" viewBox="0 0 32 32"><path d="M16 28S3 20 3 11a6.5 6.5 0 0 1 13-2 6.5 6.5 0 0 1 13 2c0 9-13 17-13 17z"/></symbol>
+  </svg>
+
+  <canvas id="game" aria-label="The Last Lamplighter game view"></canvas>
+
+  <div id="hud" hidden>
+    <div id="chips">
+      <div class="chip" title="Embers"><svg class="i ember"><use href="#flame"/></svg><b id="embers">0</b><span class="sr"> embers</span></div>
+      <div class="chip" id="coin-chip" title="Flame coins"><svg class="i"><use href="#coin"/></svg><b id="coins">0</b></div>
+      <div class="chip" id="hearts" hidden aria-label="Hearts"></div>
+      <div class="chip" id="timer" hidden>0:00.0</div>
+    </div>
+    <button id="b-pause" class="chip round" aria-label="Pause">❚❚</button>
+    <p id="goal"></p>
+    <div id="toast" hidden role="status"></div>
+    <div id="stick"><i></i></div>
+    <button id="jump" aria-label="Jump">Jump</button>
+  </div>
+
+  <section id="title" class="screen">
+    <div class="title-block">
+      <p class="kicker">A tale of fog and fire</p>
+      <h1>The Last <span>Lamplighter</span></h1>
+    </div>
+    <div class="menu">
+      <button id="t-play" class="main">Begin</button>
+      <button id="t-story" class="plain" hidden>Watch the story again</button>
+      <button id="t-reset" class="plain small" hidden>Start over</button>
+    </div>
+    <p class="controls-hint" id="t-hint"></p>
+  </section>
+
+  <section id="intro" class="screen" hidden>
+    <p id="caption" aria-live="polite"></p>
+    <h1 id="intro-title" hidden>The Last <span>Lamplighter</span></h1>
+    <button id="i-skip" class="plain small">Skip</button>
+    <p id="i-next">Tap or press Space to continue</p>
+  </section>
+
+  <section id="card" class="panel" hidden role="dialog" aria-labelledby="c-title">
+    <p class="kicker">Game 1</p>
+    <h2 id="c-title"></h2>
+    <p id="c-blurb"></p>
+    <ul id="c-embers" class="embers"></ul>
+    <p id="c-best"></p>
+    <button id="c-go" class="main">Enter the wood</button>
+    <button id="c-back" class="plain">Not yet</button>
+  </section>
+
+  <section id="results" class="panel" hidden role="dialog" aria-labelledby="r-title">
+    <h2 id="r-title">The lantern is lit!</h2>
+    <ul id="r-embers" class="embers"></ul>
+    <p id="r-secret" hidden></p>
+    <dl id="r-facts"></dl>
+    <button id="r-again" class="main">Run it again</button>
+    <button id="r-back" class="plain">Back to the meadow</button>
+  </section>
+
+  <section id="pause" class="panel" hidden role="dialog" aria-labelledby="p-title">
+    <h2 id="p-title">Paused</h2>
+    <button id="p-resume" class="main">Carry on</button>
+    <div class="pair"><button id="p-music" class="plain">Music</button><button id="p-effects" class="plain">Effects</button></div>
+    <button id="p-graphics" class="plain">Graphics</button>
+    <button id="p-restart" class="plain">Start this run again</button>
+    <button id="p-leave" class="plain">Back to the meadow</button>
+    <button id="p-title-screen" class="plain">Title screen</button>
+  </section>
+
+  <div id="fade" aria-hidden="true"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

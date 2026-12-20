@@ -1,0 +1,113 @@
+# The Last Lamplighter: design
+
+A 3D adventure for players aged 9 to 14, played in a web browser on a PC or a tablet.
+Built with three.js and Vite. Everything is made in code; there are no imported models.
+
+## The story
+
+For a hundred years the great lanterns of the valley kept the fog away.
+**Grandma Hazel** was the Lamplighter. Every night she walked the hills and kept every flame alive.
+
+Then, one autumn, the lanterns began to go out, one by one, and the fog crept in.
+Hazel walked into the fog to relight them. She never came back.
+All she left behind was her lantern, still burning.
+
+Now only the meadow around the last lit lantern is safe, and her granddaughter
+**Wren** is the last Lamplighter.
+
+The mood is **mysterious and a bit spooky**: night, fog, glowing lanterns, things moving
+at the edge of the light. It's spooky but not frightening, so it suits the ages above.
+
+### Wren
+
+- 12 years old, Hazel's apprentice.
+- Crimson hooded cloak, mustard scarf that streams behind her when she runs, chunky boots.
+- Hazel's brass lantern on her back. It really lights the fog, the path and the coins around her.
+- The camera is mostly behind her, so her look from behind (hood, scarf, glowing lantern) matters most.
+- Scared but stubborn.
+
+### Mysteries to grow into
+
+- Hazel's notes, found in each area, get stranger the further you go. What did she find?
+- **Flicker**, a small ember spirit, joins Wren later (planned: after the first game).
+  Flicker is sarcastic and a bit cowardly, gives hints, and gets scared when the lantern dims.
+
+## How the world works
+
+- **An open world** that starts small: the **Meadow**, ringed by fog.
+- Areas hold **games**, and each game can be a **different style**.
+- **Embers** are the main token. Relighting lanterns with them pushes the fog back and opens new areas.
+- **Flame coins**: gold coins with a flame on them, scattered through the games.
+- **Two kinds of gate:**
+  1. **Ember gates** open new areas (the first one is the sealed gate out of the Meadow).
+  2. **Power-up gates** open secrets in places you've already been. For example, a ledge in the
+     first game that's too high until you have the **Boots** (planned for a later level).
+
+### Embers in each game
+
+| Ember | How to earn it |
+| --- | --- |
+| 1 | Reach the end |
+| 2 | Reach the end under the target time |
+| 3 | Collect every flame coin in one run |
+| Hidden | A secret ember the player isn't told about. It needs a power-up to reach |
+
+Embers can be earned on different runs. The hidden one doesn't appear on the score screen
+until it's found.
+
+### Health
+
+- **Hearts, no lives, no game over.**
+- Wren has 3 hearts. Touching a hazard or falling costs one heart.
+- After a fall she reappears at the last lantern checkpoint she reached.
+- If all hearts run out, the run starts again from the beginning (nothing saved is lost).
+
+### Moves
+
+- **Jump** only for now. Holding the button longer makes the jump higher.
+- Later moves and power-ups (Boots for a higher jump, and more) come as rewards.
+
+### Controls
+
+| | PC | Tablet |
+| --- | --- | --- |
+| Move | WASD or arrow keys | Thumbstick on the left of the screen |
+| Jump | Space (hold for higher) | Big button on the right (hold for higher) |
+| Camera (Meadow) | Mouse (click the game to capture it) | Drag on the right of the screen |
+| Pause | Escape or P | Pause button |
+
+## The first slice (version 0.1)
+
+1. **Title screen and intro**: a short story told over shots of the foggy Meadow at night.
+   It can be skipped, and replayed from the title screen.
+2. **The Meadow**: Hazel's cottage, the last great lantern, tree stumps to practise high and
+   low jumps with flame coins on top, a forest edge in the west, and a **sealed gate** in the
+   north that needs one ember.
+3. **Game 1: The Whispering Wood**, a running path in the classic style with the camera behind Wren:
+   - gaps, stepping stones, platforms that move, a lift, crumbling platforms
+   - logs rolling towards you, swinging lanterns to time your way past
+   - stone lanterns as checkpoints, which light up as you pass
+   - flame coins, a timer, hearts, and a great lantern at the end
+   - a hidden ember on a rock pillar too high to reach (for now)
+4. **Score screen** with the embers earned.
+5. **The gate** opens once Wren has an ember. Beyond it, for now, the fog is still too thick.
+6. **Saving** in the browser.
+
+No enemies yet.
+
+## Ideas for later
+
+- Flicker joins after the first game.
+- Hazel's notes as collectibles.
+- The Boots, and coming back for the hidden ember.
+- Each new area relights a lantern and visibly pushes the fog back.
+- More game styles (puzzle, chase, stealth, race, flying...).
+- Enemies.
+
+## Where things live
+
+- `src/levels/` holds each game's layout as plain data. It's easy to edit together and try changes.
+- `src/physics.js` handles movement and jumping. All the jump numbers are at the top.
+- `src/course.js` turns a level's layout into platforms, coins and hazards.
+- `src/rules.js` decides which embers a run earns.
+- `test/` holds the tests: run `npm test`.

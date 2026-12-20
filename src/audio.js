@@ -1,0 +1,153 @@
+// All the sound is made on the fly with the Web Audio API: no sound files yet.
+// Spooky ambience (wind, a low drone, far-off bell notes) and simple effects.
+
+let ctx, master, music, effects, echo, mood = null, moodNodes = [], bellTimer = 0;
+export const audio = { music: true, effects: true };
+
+export function wakeAudio() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    master = ctx.createGain();
+    master.gain.value = 0.8;
+    master.connect(ctx.destination);
+    music = ctx.createGain();
+    effects = ctx.createGain();
+    music.connect(master);
+    effects.connect(master);
+    // A long, dark echo gives everything a cavernous feel.
+    echo = ctx.createDelay(2);
+    echo.delayTime.value = 0.42;
+    const fb = ctx.createGain(), tone = ctx.createBiquadFilter();
+    fb.gain.value = 0.42;
+    tone.type = 'lowpass';
+    tone.frequency.value = 1800;
+    echo.connect(tone).connect(fb).connect(echo);
+    tone.connect(music);
+    applyVolumes();
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+}
+
+function applyVolumes() {
+  if (!ctx) return;
+  music.gain.setTargetAtTime(audio.music ? 0.5 : 0, ctx.currentTime, 0.1);
+  effects.gain.setTargetAtTime(audio.effects ? 0.6 : 0, ctx.currentTime, 0.05);
+}
+export function setMusic(on) { audio.music = on; applyVolumes(); }
+export function setEffects(on) { audio.effects = on; applyVolumes(); }
+
+function tone({ freq, to = freq, dur = 0.2, type = 'sine', vol = 0.2, at = 0, out = effects, attack = 0.005 }) {
+  if (!ctx) return;
+  const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (to !== freq) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(out);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+  return g;
+}
+
+let noiseBuffer;
+function noiseSource() {
+  if (!noiseBuffer) {
+    noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const s = ctx.createBufferSource();
+  s.buffer = noiseBuffer;
+  s.loop = true;
+  return s;
+}
+
+function burst({ dur = 0.2, vol = 0.3, freq = 800, to = freq, q = 1, type = 'lowpass' }) {
+  if (!ctx) return;
+  const t = ctx.currentTime, s = noiseSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  f.type = type;
+  f.Q.value = q;
+  f.frequency.setValueAtTime(freq, t);
+  f.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(effects);
+  s.start(t);
+  s.stop(t + dur + 0.05);
+}
+
+export const sfx = {
+  jump: () => { tone({ freq: 300, to: 620, dur: 0.16, type: 'triangle', vol: 0.12 }); burst({ dur: 0.08, vol: 0.06, freq: 2500, to: 1200 }); },
+  land: (speed) => burst({ dur: 0.12, vol: Math.min(0.35, 0.05 + speed * 0.02), freq: 500, to: 120 }),
+  coin: () => { tone({ freq: 1318, dur: 0.12, type: 'triangle', vol: 0.12 }); tone({ freq: 1976, dur: 0.3, type: 'triangle', vol: 0.1, at: 0.06 }); },
+  hurt: () => { tone({ freq: 220, to: 90, dur: 0.35, type: 'sawtooth', vol: 0.12 }); burst({ dur: 0.25, vol: 0.3, freq: 900, to: 150 }); },
+  fall: () => tone({ freq: 500, to: 80, dur: 0.9, type: 'sine', vol: 0.15 }),
+  checkpoint: () => [523, 659, 784].forEach((f, i) => tone({ freq: f, dur: 0.7, type: 'sine', vol: 0.1, at: i * 0.08 })),
+  ember: () => {
+    [392, 494, 587, 784, 988].forEach((f, i) => tone({ freq: f, dur: 1.4, type: 'triangle', vol: 0.1, at: i * 0.11 }));
+    burst({ dur: 1.2, vol: 0.12, freq: 3000, to: 600, type: 'bandpass', q: 2 });
+  },
+  gate: () => { burst({ dur: 2.5, vol: 0.35, freq: 200, to: 60 }); tone({ freq: 98, dur: 3, type: 'sine', vol: 0.25 }); [392, 587, 784].forEach((f, i) => tone({ freq: f, dur: 2, vol: 0.08, at: 0.8 + i * 0.25 })); },
+  click: () => tone({ freq: 880, dur: 0.06, type: 'triangle', vol: 0.06 }),
+  start: () => [262, 392, 523].forEach((f, i) => tone({ freq: f, dur: 1.2, type: 'sine', vol: 0.1, at: i * 0.15, out: music })),
+};
+
+// --- Ambience -------------------------------------------------------------
+const MOODS = {
+  meadow: { root: 55, notes: [0, 3, 7, 10, 12, 15], wind: 0.06, bells: 2.8 },
+  wood: { root: 49, notes: [0, 1, 5, 7, 8, 12], wind: 0.09, bells: 3.6 },
+  intro: { root: 55, notes: [0, 3, 7, 12, 15, 19], wind: 0.05, bells: 2.2 },
+};
+
+/** Change the background sound: 'meadow', 'wood', 'intro', or null for quiet. */
+export function setMood(name) {
+  if (!ctx || name === mood) return;
+  mood = name;
+  const t = ctx.currentTime;
+  for (const n of moodNodes) { n.gain.gain.setTargetAtTime(0, t, 0.8); setTimeout(() => n.stop(), 4000); }
+  moodNodes = [];
+  if (!name) return;
+  const m = MOODS[name];
+
+  // Wind: filtered noise that rises and falls.
+  const wind = noiseSource(), wf = ctx.createBiquadFilter(), wg = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+  wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = 0.7;
+  lfo.frequency.value = 0.07; lg.gain.value = 260;
+  lfo.connect(lg).connect(wf.frequency);
+  wg.gain.value = 0;
+  wg.gain.setTargetAtTime(m.wind, t, 2);
+  wind.connect(wf).connect(wg).connect(music);
+  wind.start(); lfo.start();
+  moodNodes.push({ gain: wg, stop: () => { wind.stop(); lfo.stop(); } });
+
+  // Drone: two slightly out-of-tune low notes.
+  for (const [mult, det] of [[1, -6], [1.5, 5], [2, 0]]) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    o.type = 'sawtooth';
+    o.frequency.value = m.root * mult;
+    o.detune.value = det;
+    f.type = 'lowpass'; f.frequency.value = 260;
+    g.gain.value = 0;
+    g.gain.setTargetAtTime(mult === 1 ? 0.05 : 0.025, t, 3);
+    o.connect(f).connect(g).connect(music);
+    o.start();
+    moodNodes.push({ gain: g, stop: () => o.stop() });
+  }
+}
+
+/** Call every frame: plays the occasional far-off bell note for the mood. */
+export function tickAudio(dt) {
+  if (!ctx || !mood) return;
+  bellTimer -= dt;
+  if (bellTimer > 0) return;
+  const m = MOODS[mood];
+  bellTimer = m.bells * (0.6 + Math.random() * 0.9);
+  const note = m.notes[Math.floor(Math.random() * m.notes.length)], f = m.root * 8 * 2 ** (note / 12);
+  const g = tone({ freq: f, dur: 3.5, type: 'sine', vol: 0.05, out: music, attack: 0.02 });
+  g?.connect(echo);
+  tone({ freq: f * 2.01, dur: 1.5, type: 'sine', vol: 0.012, out: music });
+}
