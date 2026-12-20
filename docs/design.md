@@ -60,8 +60,8 @@ until it's found.
 - **Hearts, no lives, no game over.**
 - Wren has 4 hearts. Touching a hazard or falling costs one heart.
 - After a fall she reappears at the last lantern checkpoint she reached.
-- If all hearts run out, she goes back to the last lantern with full hearts. The clock keeps
-  running, so it only costs time (and maybe the fast ember).
+- If all hearts run out, the run starts again from the beginning with full hearts and the
+  clock back at zero. There is no message, just a quick fade.
 
 ### Moves
 

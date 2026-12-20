@@ -527,17 +527,10 @@ function hurt(dir) {
   body.grounded = false;
 }
 
-/** Out of hearts: back to the last lantern with full hearts. The clock keeps going. */
+/** Out of hearts: a short beat, then the whole run starts again from the beginning. */
 function outOfHearts() {
   state = 'panel';
-  toast('<b>The fog closes in…</b>Back to the last lantern.', 2.2);
-  setTimeout(() => fade(() => {
-    run.hearts = HEARTS;
-    run.hurt = 1;
-    respawn();
-    hud();
-    state = 'run';
-  }), 1200);
+  setTimeout(() => fade(startRun), 700);
 }
 
 function finishRun() {
