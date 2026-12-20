@@ -93,7 +93,8 @@ until it's found.
    time lights its lantern, and the fog rolls back from that side (and thins inside that game
    on replays). Finish all three Meadow games and the fog lifts completely.
    The games: the **Whispering Wood** (west), the **Rumbling Cave** (south-west, a mine tunnel cut into the cliff face behind its archway)
-   and the **Old Mill** (east, by the river). Its waterwheel in the Meadow stands still until
+   and the **Old Mill** (east: a big two-storey mill on the river bank, behind its archway, solid
+   so Wren can't walk through it). Its waterwheel stands still until
    Wren has started the mill.
    A **river** winds across the meadow between the lantern and the gate. Wren can wade
    through it (slowly, leaving ripples), or cross by the wooden bridge on the gate path, or
