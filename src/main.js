@@ -59,7 +59,7 @@ addEventListener('resize', () => { graphics.auto.reset(); graphics.resize(); });
 let state = 'title', paused = false, place = 'meadow', game = 'wood', time = 0;
 const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vector3(), look: new THREE.Vector3() };
 const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
-let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99, laneHeld = false, swipe = 0;
+let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
 const PLACES = { meadow, wood, cave };
 const scene = () => PLACES[place].scene;
@@ -107,6 +107,8 @@ placeInMeadow(START.x, START.z, START.heading);
 const input = new Input($('game'), {
   active: () => (state === 'meadow' || state === 'run') && !paused,
   steers: () => state === 'meadow' && !paused,
+  lanes: () => place === 'cave' && state === 'run',
+  onLane: (dir) => { if (!paused && run.intro <= 0) dashSim.move(dir); },
   onJump: () => (place === 'cave' ? dashSim.pressJump() : body.pressJump()),
   onJumpEnd: () => (place === 'cave' ? dashSim.releaseJump() : body.releaseJump()),
   onKey,
@@ -387,7 +389,7 @@ function openCard(id) {
   input.reset();
   $('c-title').textContent = level.name;
   $('c-blurb').textContent = level.blurb + (id !== 'cave' ? '' : input.touch
-    ? ' Swipe left or right (or use your left thumb) to change lanes. Tap Jump to jump.'
+    ? ' Swipe left or right, or tap either side of the screen, to change lanes. Swipe up or tap Jump to jump.'
     : ' Left and right (A, D or the arrows) change lanes. Space to jump.');
   emberList($('c-embers'), save.embers[id] ?? {});
   const best = save.best[id];
@@ -591,8 +593,6 @@ function startDash() {
   Object.assign(run, { time: 0, started: true, coins: 0, hearts: HEARTS, hurt: 0, over: false, intro: 1.8 });
   cave.reset();
   dashSim.reset();
-  laneHeld = false;
-  swipe = 0;
   syncBody();
   wren.heading = Math.PI;
   wren.tailReady = false;
@@ -614,14 +614,8 @@ function syncBody() {
 function playDash(dt) {
   run.intro = Math.max(0, run.intro - dt);
   run.hurt = Math.max(0, run.hurt - dt);
-  const m = input.move(), [lx] = input.takeLook();
-  swipe = swipe * Math.exp(-dt * 5) + lx;
+  input.takeLook(); // (lanes come from onKey and onLane, one step per press, swipe or tap)
   if (run.intro <= 0) {
-    // Lanes: one step per press, or per swipe.
-    // (Keys are handled in onKey; this is the touch stick.)
-    if (input.touch && Math.abs(m.x) > 0.5 && !laneHeld) dashSim.move(Math.sign(m.x));
-    laneHeld = Math.abs(m.x) > 0.3;
-    if (Math.abs(swipe) > 0.3) { dashSim.move(Math.sign(swipe)); swipe = 0; }
     leftover += dt;
     while (leftover >= STEP && state === 'run') {
       leftover -= STEP;
@@ -715,6 +709,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 // --- Loop ----------------------------------------------------------------------
 let last = performance.now();
 function frame(now) {
+  document.body.classList.toggle('lanes', place === 'cave' && state === 'run');
   const ms = now - last, dt = Math.min(0.05, ms / 1000);
   last = now;
   time += dt;

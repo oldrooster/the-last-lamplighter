@@ -8,6 +8,8 @@ const STICK = 56; // pixels of thumb travel for full speed
  * Keyboard + mouse, and touch, reduced to: a move direction, a camera turn, and
  * jump presses and releases (holding jump makes it higher).
  * Only listens while `active()`. The mouse is only captured while `steers()`.
+ * While `lanes()` (the cave run), touch works differently: swipe or tap left and right
+ * to change lane (`onLane(-1 | 1)`), swipe up to jump.
  */
 export class Input {
   held = new Set();
@@ -20,7 +22,9 @@ export class Input {
   lockFails = 0;
   settleAt = 0;
 
-  constructor(canvas, { active, steers, onJump, onJumpEnd, onKey, onTouchMode }) {
+  gestures = new Map(); // lane-mode touches, by pointer id
+
+  constructor(canvas, { active, steers, lanes, onLane, onJump, onJumpEnd, onKey, onTouchMode }) {
     Object.assign(this, { canvas, active, steers, onJump, onJumpEnd, onTouchMode });
     onTouchMode(this.touch);
 
@@ -58,6 +62,10 @@ export class Input {
         return;
       }
       canvas.setPointerCapture(e.pointerId);
+      if (lanes()) {
+        this.gestures.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), used: false, jumped: false });
+        return;
+      }
       if (e.clientX < innerWidth * 0.45 && this.stick.id === null) {
         this.stick = { id: e.pointerId, x: 0, y: 0, ox: e.clientX, oy: e.clientY };
         this.#drawStick();
@@ -68,6 +76,21 @@ export class Input {
       }
     });
     canvas.addEventListener('pointermove', (e) => {
+      const g = this.gestures.get(e.pointerId);
+      if (g) {
+        // A swipe acts as soon as it has gone far enough; keep going for another lane.
+        const dx = e.clientX - g.x, dy = e.clientY - g.y, swipe = Math.max(28, innerWidth * 0.035);
+        if (Math.abs(dx) > swipe && Math.abs(dx) > Math.abs(dy) * 0.8) {
+          onLane(Math.sign(dx));
+          g.used = true;
+          g.x = e.clientX + Math.sign(dx) * swipe * 1.5; // the next lane needs a longer push
+          g.y = e.clientY;
+        } else if (dy < -swipe && Math.abs(dy) > Math.abs(dx) && !g.jumped) {
+          g.used = g.jumped = true;
+          onJump();
+        }
+        return;
+      }
       if (e.pointerId === this.stick.id) {
         const dx = e.clientX - this.stick.ox, dy = e.clientY - this.stick.oy, k = 1 / Math.max(STICK, Math.hypot(dx, dy));
         this.stick.x = dx * k;
@@ -80,6 +103,14 @@ export class Input {
       }
     });
     const up = (e) => {
+      const g = this.gestures.get(e.pointerId);
+      if (g) {
+        this.gestures.delete(e.pointerId);
+        if (g.jumped) onJumpEnd();
+        // A quick tap: the side of the screen says which way.
+        const still = Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < 20;
+        if (!g.used && still && e.type === 'pointerup' && performance.now() - g.t < 400) onLane(e.clientX < innerWidth / 2 ? -1 : 1);
+      }
       if (e.pointerId === this.stick.id) { this.stick = { id: null, x: 0, y: 0 }; this.#drawStick(); }
       if (e.pointerId === this.lookId) this.lookId = null;
     };
@@ -119,6 +150,7 @@ export class Input {
     this.held.clear();
     this.stick = { id: null, x: 0, y: 0 };
     this.lookId = null;
+    this.gestures.clear();
     this.dragging = false;
     this.lookX = this.lookY = 0;
     this.#drawStick();

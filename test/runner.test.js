@@ -7,6 +7,7 @@ import cave from '../src/levels/rumblingCave.js';
 test('every row is three lanes, and never fully blocked by rocks', () => {
   for (const row of cave.rows) {
     assert.match(row, /^[.oLTBP]{3}$/);
+    assert.ok(row.split('o').length <= 2, `${row}: coins side by side can't all be collected`);
     assert.ok(row.includes('T') ? [...row].some((c) => c !== 'T') : true, row);
   }
 });
@@ -21,35 +22,37 @@ test('the secret ember is out of reach for now', () => {
   assert.ok(jumpHeight(1) + 1.2 < cave.secret.height);
 });
 
-/** Plays the cave like a careful player: picks clear lanes, jumps logs and holes, takes boosts. */
-export function botDash(level, { boosts = true } = {}) {
+/**
+ * Plays the cave like a careful player who knows it well: plans a lane for every row
+ * (never a rock; coins or boosts if it is after them; as few moves as possible), moves
+ * there just after clearing the row before, and jumps logs and holes.
+ */
+export function botDash(level, { boosts = true, coins = false } = {}) {
   const dash = buildDash(level), sim = new DashSim(dash), dt = 1 / 120, log = { hurt: 0, fell: 0, caught: 0, coins: 0 };
+  const rows = level.rows, at = (i) => -(level.lead + i * level.spacing);
+  const value = (ch) => (ch === 'T' ? -1e9 : 0) + (coins && ch === 'o' ? 10 : 0) + (boosts && ch === 'B' ? 10 : 0) - (ch === 'P' ? 1 : 0) - (ch === 'L' ? 0.5 : 0);
+  // Best total from each row and lane to the end, then follow it from the middle lane.
+  const best = rows.map(() => [0, 0, 0]);
+  for (let i = rows.length - 1; i >= 0; i--) {
+    for (let l = 0; l < 3; l++) best[i][l] = value(rows[i][l]) + (i + 1 < rows.length ? Math.max(...[0, 1, 2].map((n) => best[i + 1][n] - 0.2 * Math.abs(n - l))) : 0);
+  }
+  const plan = [];
+  let prev = 1;
+  for (let i = 0; i < rows.length; i++) {
+    prev = [0, 1, 2].reduce((b, n) => (best[i][n] - 0.2 * Math.abs(n - prev) > best[i][b] - 0.2 * Math.abs(b - prev) ? n : b), prev === undefined ? 1 : prev);
+    plan.push(prev);
+  }
   const laneOf = (x) => LANES.reduce((b, l, i) => (Math.abs(l - x) < Math.abs(LANES[b] - x) ? i : b), 0);
   const ahead = (lane, from, to) => dash.things.filter((t) => t.lane === lane && t.near < sim.z - from && t.near > sim.z - to);
-  const blocked = (lane, from, to) => ahead(lane, from, to).some((t) => t.kind === 'T' || t.kind === 'P');
   let moveWait = 0;
   while (!sim.done && sim.time < 200) {
     moveWait -= dt;
-    const here = laneOf(sim.x);
-    if (moveWait <= 0 && Math.abs(sim.x - LANES[sim.lane]) < 0.05) {
-      const look = 3 + sim.speed * 0.9;
-      const score = (lane) => {
-        const first = ahead(lane, -1.2, 30).find((t) => t.kind === 'T' || t.kind === 'P');
-        let s = first ? (sim.z - first.near) : 40;
-        if (boosts && ahead(lane, 0, look + 4).some((t) => t.kind === 'B')) s += 15;
-        return s;
-      };
-      if (blocked(here, -1.2, look) || (boosts && score(here) < 40)) {
-        let best = here;
-        for (const n of [0, 1, 2]) if (score(n) > score(best) + 0.5 || (score(n) > score(best) - 0.5 && Math.abs(n - here) < Math.abs(best - here))) best = n;
-        const n = here + Math.sign(best - here);
-        // Head towards the best lane, but don't step into a rock right beside her.
-        const rock = dash.things.some((t) => t.lane === n && t.kind === 'T' && t.near > sim.z - 1.5 && t.far < sim.z + 1);
-        if (best !== here && !rock) { sim.move(n - here); moveWait = 0.05; }
-      }
-    }
-    const jumpable = ahead(laneOf(sim.x), 0, 1.3 + sim.speed * 0.08).some((t) => t.kind === 'L' || t.kind === 'P');
-    if (jumpable && sim.grounded) sim.pressJump();
+    // The next row not yet fully passed, and its planned lane.
+    let i = 0;
+    while (i < rows.length && at(i) - 2 > sim.z) i++;
+    const target = i < rows.length ? plan[i] : sim.lane;
+    if (target !== sim.lane && moveWait <= 0) { sim.move(Math.sign(target - sim.lane)); moveWait = 0.06; }
+    if (sim.grounded && ahead(laneOf(sim.x), 0, 1.3 + sim.speed * 0.08).some((t) => t.kind === 'L' || t.kind === 'P')) sim.pressJump();
     const e = sim.update(dt);
     if (e.hurt) log.hurt++;
     if (e.fell) log.fell++;
@@ -66,6 +69,13 @@ test('a careful player can finish without a knock, and beat par with boosts', ()
   assert.ok(r.time <= cave.parTime, JSON.stringify(r));
   const slow = botDash({ ...cave, rows: cave.rows.map((r) => r.replaceAll('B', '.')) }, { boosts: false });
   assert.ok(slow.done && slow.time > cave.parTime, JSON.stringify(slow));
+});
+
+test('a careful player can collect every coin in one run', () => {
+  const r = botDash(cave, { boosts: false, coins: true });
+  assert.ok(r.done, JSON.stringify(r));
+  assert.equal(r.hurt + r.fell + r.caught, 0, JSON.stringify(r));
+  assert.equal(r.coins, r.total, JSON.stringify(r));
 });
 
 test('knocks slow her down and let the boulder close in', () => {
