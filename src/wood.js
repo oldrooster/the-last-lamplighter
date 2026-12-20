@@ -282,13 +282,16 @@ export function buildWood(course) {
       cpLight.intensity = this.cpOn ? 16 * (0.9 + Math.sin(t * 9) * 0.05) : 0;
     },
     cpOn: false,
+    /** After the first win the fog in the wood thins, so it's easier to see. */
+    setCleared(c) { this.cleared = c; if (this.day !== undefined) this.setTime(this.day); },
     /** Day or night: changes the light and the fog. */
     setTime(day) {
+      this.day = day;
       const p = day
         ? { fog: '#a3aeb8', density: 0.03, hemi: ['#dfe8ef', '#4a5640', 1.4], sun: ['#fff1d6', 2.0], mist: '#8d99a4', exposure: 1.0 }
         : { fog: WOOD_FOG, density: 0.04, hemi: ['#5a6c98', '#151a18', 0.7], sun: ['#9fb2e2', 0.5], mist: '#29303e', exposure: 1.15 };
       scene.fog.color.set(p.fog);
-      scene.fog.density = p.density;
+      scene.fog.density = p.density * (this.cleared ? 0.5 : 1);
       scene.background.set(p.fog);
       hemi.color.set(p.hemi[0]);
       hemi.groundColor.set(p.hemi[1]);

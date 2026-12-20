@@ -64,6 +64,11 @@ h1 span { display: block; color: #ffc46b; text-shadow: 0 0 30px rgba(255, 150, 6
 #hearts svg.lost { fill: rgba(255, 255, 255, 0.15); transform: scale(0.8); }
 #timer { min-width: 5.2em; justify-content: center; }
 #timer.fast { color: #ffd27a; }
+#rumble { gap: 8px; font-size: 0.85rem; color: var(--dim); }
+#rumble i { display: block; width: 5em; height: 0.55em; border-radius: 999px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+#rumble b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #d9a23a, #e0452c); transition: width 0.15s; }
+#rumble.close { animation: shake 0.25s infinite; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
 .round { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 48px; height: 48px; justify-content: center; padding: 0; font-size: 0.9rem; }
 #goal { position: absolute; top: max(70px, calc(env(safe-area-inset-top) + 60px)); left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 16px; border-radius: 999px; background: rgba(12, 15, 24, 0.45); color: var(--dim); font-size: 0.95rem; font-style: italic; text-align: center; max-width: 90vw; transition: opacity 0.8s; }
 #goal:empty { display: none; }

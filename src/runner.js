@@ -1,0 +1,127 @@
+// The rules of a three-lane run (the Rumbling Cave). No three.js in here, so it can
+// be unit tested. The tunnel runs from z = 0 towards -z.
+import { MOVE } from './physics.js';
+
+export const LANES = [-1.7, 0, 1.7];
+export const DASH = {
+  speed: 8, // running speed, metres a second
+  boost: 13, // speed on a boost
+  boostTime: 3, // seconds a boost lasts
+  stumble: 1, // seconds she runs slowly after a knock
+  slow: 0.45, // how slow, as a share of her speed
+  laneTime: 0.16, // seconds to move one lane over
+  gap: 9, // how far behind the boulder starts
+  caught: 2, // the boulder catches her this close
+  safe: 1.5, // seconds she can't be hurt again after a knock
+};
+const LOW = 0.75, PIT = 2.6, DEPTH = { L: 0.8, T: 1.2, B: 3, P: PIT };
+
+/** Turns a level's rows into things in the tunnel. */
+export function buildDash(level) {
+  const things = [], coins = [], at = (i) => -(level.lead + i * level.spacing);
+  level.rows.forEach((row, i) => {
+    [...row].forEach((ch, lane) => {
+      const z = at(i);
+      if (ch === 'o') for (let k = 0; k < 3; k++) coins.push({ lane, x: LANES[lane], y: 0.9, z: z + 1.6 - k * 1.6 });
+      else if (DEPTH[ch]) things.push({ kind: ch, lane, x: LANES[lane], near: z + DEPTH[ch] / 2, far: z - DEPTH[ch] / 2 });
+    });
+  });
+  const s = level.secret, length = level.lead + (level.rows.length - 1) * level.spacing + level.tail;
+  return { level, things, coins, length, secret: { x: LANES[s.lane], y: s.height, z: at(s.row) } };
+}
+
+/** Wren's run: lanes, jumping, holes, the boulder. `update` takes { lane: -1|0|1 (a press), jump, held }. */
+export class DashSim {
+  constructor(dash) { this.dash = dash; this.reset(); }
+
+  reset() {
+    Object.assign(this, {
+      z: 0, x: 0, y: 0, vy: 0, lane: 1, grounded: true, coyote: 0, buffer: 0, held: false,
+      boost: 0, stumble: 0, safe: 0, boulder: DASH.gap, time: 0, done: false, falling: false,
+    });
+    this.hit = new Set();
+    for (const c of this.dash.coins) c.got = false;
+  }
+
+  get speed() { return (this.boost > 0 ? DASH.boost : DASH.speed) * (this.stumble > 0 ? DASH.slow : 1); }
+  /** How far behind her the boulder is. */
+  get gap() { return this.boulder; }
+
+  /** Whether there is floor under (x, z). */
+  floorAt(x, z) {
+    for (const t of this.dash.things) if (t.kind === 'P' && z < t.near && z > t.far && Math.abs(x - t.x) < 0.85) return false;
+    return true;
+  }
+
+  pressJump() { this.held = true; this.buffer = MOVE.buffer; }
+  releaseJump() { this.held = false; if (this.vy > 0) this.vy *= MOVE.cut; }
+  move(dir) { this.lane = Math.max(0, Math.min(2, this.lane + dir)); }
+
+  /** One step of `dt` seconds. Returns what happened: { jumped, landed, coin, boost, hurt, fell, caught, finished }. */
+  update(dt) {
+    const e = {};
+    if (this.done) return e;
+    this.time += dt;
+    for (const k of ['boost', 'stumble', 'safe', 'buffer', 'coyote']) this[k] = Math.max(0, this[k] - dt);
+
+    // Forwards, and across towards her lane.
+    const sp = this.speed, before = this.z;
+    this.z -= sp * dt;
+    const want = LANES[this.lane], step = (1.7 / DASH.laneTime) * dt;
+    this.x += Math.max(-step, Math.min(step, want - this.x));
+
+    // Up and down.
+    const floor = this.falling || !this.floorAt(this.x, this.z) ? -Infinity : 0;
+    if (this.grounded && floor === 0) this.coyote = MOVE.coyote;
+    if (this.buffer > 0 && (this.grounded || this.coyote > 0) && !this.falling) {
+      this.vy = MOVE.jump; this.grounded = false; this.coyote = 0; this.buffer = 0; e.jumped = true;
+    }
+    if (!this.grounded || floor < 0) {
+      this.grounded = false;
+      this.vy -= MOVE.gravity * (this.vy < 0 ? MOVE.fall : 1) * dt;
+      this.y += this.vy * dt;
+      if (this.y <= floor) { e.landed = -this.vy; this.y = 0; this.vy = 0; this.grounded = true; }
+    }
+    if (this.y < -0.4) this.falling = true;
+    if (this.y < -4) {
+      // Down a hole: lose a heart and pop up just past it.
+      e.fell = true;
+      this.falling = false;
+      const hole = this.dash.things.find((t) => t.kind === 'P' && this.z < t.near + 1 && this.z > t.far - 1 && Math.abs(this.x - t.x) < 1);
+      this.z = (hole ? hole.far : this.z) - 0.5;
+      this.y = 0; this.vy = 0; this.grounded = true;
+      this.knock();
+    }
+
+    // Things in the way, and boosts.
+    for (const t of this.dash.things) {
+      if (t.kind === 'P' || this.z > t.near + 0.3 || this.z < t.far - 0.3 || Math.abs(this.x - t.x) > 0.85 + MOVE.radius * 0.6) continue;
+      if (t.kind === 'B') {
+        if (this.grounded && this.boost < DASH.boostTime - 0.2) { this.boost = DASH.boostTime; e.boost = true; }
+      } else if (!this.hit.has(t) && (t.kind === 'T' || this.y < LOW - 0.1) && this.safe <= 0) {
+        this.hit.add(t);
+        e.hurt = true;
+        this.knock();
+      }
+    }
+
+    // Coins.
+    e.coin = [];
+    this.dash.coins.forEach((c, i) => {
+      if (!c.got && Math.abs(c.z - this.z) < 0.8 && Math.abs(c.x - this.x) < 0.8 && Math.abs(c.y - (this.y + 0.7)) < 1) { c.got = true; e.coin.push(i); }
+    });
+
+    // The boulder rolls at her running speed, and catches up faster when far behind.
+    const ran = before - this.z, roll = DASH.speed * dt + Math.max(0, this.boulder - DASH.gap) * 0.8 * dt;
+    this.boulder += ran - roll;
+    if (this.boulder < DASH.caught) {
+      this.boulder = DASH.gap - 2; // it bounces back off the tunnel wall
+      if (this.safe <= 0) { e.caught = true; this.knock(); }
+    }
+
+    if (-this.z >= this.dash.length) { this.done = true; e.finished = true; }
+    return e;
+  }
+
+  knock() { this.stumble = DASH.stumble; this.safe = DASH.safe; this.boost = 0; }
+}

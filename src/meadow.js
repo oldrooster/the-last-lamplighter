@@ -1,20 +1,22 @@
-// The Meadow: the last safe place, ringed by fog. Hazel's cottage, the last lit
-// lantern, stumps to practise jumping on, the way into the Whispering Wood, and
-// the sealed gate out to the rest of the world.
+// The Meadow: the last safe place. Hazel's cottage, the last lit lantern, stumps to
+// practise jumping on, a river, three archways into games (the Whispering Wood, and
+// two still to come), and the sealed gate out to the rest of the world. Forest, cliffs
+// and the gate's wall close it in, and fog that rolls back as games are finished
+// (see zone.js).
 import * as THREE from 'three';
-import { Batch, seeded, mat, glow, softDot, canvasTexture, flameCoin, emberMesh, spookyTree, firTree } from './build.js';
+import { Batch, seeded, mat, glow, softDot, canvasTexture, flameCoin, emberMesh, spookyTree, firTree, flamePath } from './build.js';
 import { setSurface, textured } from './surfaces.js';
+import { GAMES, GATE, CLIFFS, naturalEdge, fogEdge, fogLifted, blockedAt, gamesDone } from './zone.js';
 
-export const RADIUS = 43; // how far Wren can go before the fog stops her
 export const FOG = '#232a3a';
 export const COTTAGE = { x: 7, z: 21 };
 export const LANTERN = { x: 0, z: 2 };
-export const WOOD = { x: -35, z: -5 }; // the way into the Whispering Wood
-export const GATE = { x: 0, z: -34 };
+export const WOOD = GAMES[0]; // the way into the Whispering Wood
+export { GATE };
 export const START = { x: 4.4, z: 12, heading: Math.PI * 0.95 };
 
 const FLAT = [
-  { ...COTTAGE, r: 8 }, { ...GATE, r: 9 }, { ...WOOD, r: 6 }, { x: -9, z: 6, r: 9 },
+  { ...COTTAGE, r: 8 }, { ...GATE, r: 9 }, { x: -9, z: 6, r: 9 }, ...GAMES.map((g) => ({ ...g, r: 7 })),
 ];
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -157,7 +159,8 @@ export function buildMeadow() {
 
   // --- Trees, rocks --------------------------------------------------------
   const trees = new Batch();
-  const clear = (x, z) => Math.hypot(x - GATE.x, z - GATE.z) > 14 && Math.hypot(x - WOOD.x, z - WOOD.z) > 5 && Math.hypot(x - COTTAGE.x, z - COTTAGE.z) > 9 && riverDistance(x, z) > 5;
+  const clear = (x, z) => Math.hypot(x - GATE.x, z - GATE.z) > 14 && Math.hypot(x - COTTAGE.x, z - COTTAGE.z) > 9 && riverDistance(x, z) > 5
+    && GAMES.every((g) => Math.hypot(x - g.x, z - g.z) > 7) && !inCliffs(x, z);
   for (let i = 0; i < 190; i++) {
     const a = rand() * Math.PI * 2;
     // The west is the forest's edge, so trees crowd in closer there.
@@ -167,10 +170,11 @@ export function buildMeadow() {
     if (!clear(x, z) || pathDistance(x, z) < 3) continue;
     if (rand() < 0.35) firTree(trees, rand, x, groundHeight(x, z) - 0.2, z, 0.9 + rand() * 0.5);
     else spookyTree(trees, rand, x, groundHeight(x, z) - 0.2, z, 0.9 + rand() * 0.6);
-    if (r < RADIUS + 2) solids.push({ kind: 'cyl', x, z, r: 0.6, bottom: -5, top: 30 });
+    solids.push({ kind: 'cyl', x, z, r: 0.6, bottom: -5, top: 30 });
   }
+  denseForest(trees, rand);
   // A few lone trees inside the meadow.
-  for (const [x, z] of [[-18, 14], [15, 4], [21, -3], [-18, -28], [12, -25], [-24, 20]]) {
+  for (const [x, z] of [[-18, 14], [15, 4], [21, -3], [-18, -28], [12, -25]]) {
     spookyTree(trees, rand, x, groundHeight(x, z) - 0.2, z, 1.2);
     solids.push({ kind: 'cyl', x, z, r: 0.65, bottom: -5, top: 30 });
   }
@@ -258,13 +262,24 @@ export function buildMeadow() {
     scene.add(dead);
   }
 
-  // --- The way into the Whispering Wood ------------------------------------
-  const wood = woodEntrance();
-  wood.position.set(WOOD.x, groundHeight(WOOD.x, WOOD.z), WOOD.z);
-  wood.rotation.y = Math.PI / 2;
+  // --- The archways into the games, each with its own lantern ------------------
+  const entrances = GAMES.map((game) => {
+    const e = archway(game, solids);
+    scene.add(e.group);
+    updates.push(e.update);
+    return e;
+  });
+  const wood = woodDressing();
+  wood.position.copy(entrances[0].group.position);
+  wood.rotation.y = entrances[0].group.rotation.y;
   scene.add(wood);
-  for (const dz of [-2.3, 2.3]) solids.push({ kind: 'cyl', x: WOOD.x, z: WOOD.z + dz, r: 0.8, bottom: -5, top: 30 });
   updates.push((t) => wood.userData.update(t));
+  const mill = oldMill(scene);
+  updates.push(mill);
+  caveMouth(trees);
+
+  // --- Cliffs from the east round to behind the cottage -----------------------
+  cliffs(trees, rand);
 
   // --- The sealed gate ----------------------------------------------------
   const gate = buildGate(solids);
@@ -279,11 +294,12 @@ export function buildMeadow() {
   solids.push({ kind: 'box', min: [-4, -5, GATE.z - 10.5], max: [4, 30, GATE.z - 9.5] }); // the fog is a wall, for now
 
   // --- Fog -------------------------------------------------------------------
-  const fog = fogWall(46, 26, 0);
-  const fog2 = fogWall(40, 14, 3.7);
+  const fog = fogWall(26, 0, 3);
+  const fog2 = fogWall(14, 3.7, -3);
   scene.add(fog.mesh, fog2.mesh);
   const puffs = fogPuffs(scene, rand);
-  updates.push((t) => { fog.update(t); fog2.update(t); puffs(t); });
+  updates.push((t) => { fog.update(t); fog2.update(t); puffs.update(t); });
+  let done = new Set(), day = true, thin = 1; // thin: how much the fog has thinned overall
 
   // Fireflies drift about.
   const flies = fireflies(scene, rand);
@@ -306,10 +322,11 @@ export function buildMeadow() {
     splash: (x, z) => water.splash(x, z),
     update(t, dt) { heavens.time(t); for (const u of updates) u(t, dt); for (const c of coins) if (c.mesh.visible) { c.mesh.rotation.y = t * 2.4 + c.x; c.mesh.position.y = c.y + Math.sin(t * 2 + c.z) * 0.08; } },
     /** Day or night: changes the sky, the light and the fog. */
-    setTime(day) {
-      const p = day ? DAY : NIGHT;
+    setTime(d) {
+      const p = d ? DAY : NIGHT;
       scene.fog.color.set(p.fog);
-      scene.fog.density = p.density;
+      day = d;
+      scene.fog.density = p.density * thin;
       scene.background.set(p.fog);
       hemi.color.set(p.hemi[0]);
       hemi.groundColor.set(p.hemi[1]);
@@ -318,14 +335,25 @@ export function buildMeadow() {
       sun.intensity = p.sun[1];
       sun.userData.from.set(...p.sunAt).normalize();
       heavens.set(p);
-      water.set(day);
+      water.set(d);
       for (const f of [fog, fog2]) f.mesh.material.uniforms.color.value.set(p.wall);
-      flies.points.visible = !day;
-      flowers.visible = !day;
+      flies.points.visible = !d;
+      flowers.visible = !d;
       return p.exposure;
     },
-    /** Keeps Wren inside the fog. */
-    inside: (x, z) => Math.hypot(x, z) < RADIUS,
+    /** Lights the lanterns of finished games, shows the embers on each archway, and rolls back the fog. */
+    setProgress(save) {
+      done = gamesDone(save);
+      for (const e of entrances) e.set(save.embers[e.game.id] ?? {}, done.has(e.game.id));
+      const edge = (a) => Math.min(fogEdge(a, done), 75);
+      const lifted = fogLifted(done);
+      for (const f of [fog, fog2]) { f.shape(edge); f.mesh.visible = !lifted; }
+      puffs.shape(edge, lifted);
+      thin = lifted ? 0.5 : 1 - done.size * 0.13;
+      this.setTime(day);
+    },
+    /** What stops Wren at (x, z): null if nothing, else 'fog', 'cliff' or 'trees'. */
+    blocked: (x, z) => blockedAt(x, z, done),
   };
 }
 
@@ -719,27 +747,126 @@ export function greatLantern(lit) {
   return g;
 }
 
-/** Two great leaning trees make an arch, with a sign and glowing mushrooms. Faces +z (rotated into place). */
-function woodEntrance() {
-  const g = new THREE.Group(), b = new Batch(), rand = seeded(31);
+/**
+ * A stone archway into a game, facing the middle of the Meadow. A sign hangs in it
+ * with the game's name and the embers earned there, and beside it stands the game's
+ * lantern, dark until the game is finished. Games still to come are boarded up.
+ */
+function archway(game, solids) {
+  const g = new THREE.Group(), b = new Batch(), y = groundHeight(game.x, game.z);
+  const yaw = Math.atan2(-game.x, -game.z); // local +z faces the middle of the Meadow
+  g.position.set(game.x, y, game.z);
+  g.rotation.y = yaw;
+  const toWorld = (lx, lz) => [game.x + lx * Math.cos(yaw) + lz * Math.sin(yaw), game.z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+  const R = 2.2, base = 3.8;
   for (const side of [-1, 1]) {
-    const trunk = new THREE.CylinderGeometry(0.45, 0.95, 9, 8).translate(0, 4.5, 0).rotateZ(side * 0.22);
-    b.as('bark').add(trunk, '#3d3027', side * 2.3, 0, 0);
-    const arm = new THREE.CylinderGeometry(0.18, 0.4, 3.4, 6).translate(0, 1.7, 0).rotateZ(side * 1.1).translate(side * 1.4, 5.6, 0);
-    b.add(arm, '#3d3027', 0, 0, 0);
-    b.as('leaves');
-    for (let i = 0; i < 4; i++) b.add(new THREE.IcosahedronGeometry(1.6 + rand(), 1), '#2b3d31', side * (1.5 + rand() * 2), 8 + rand() * 2, (rand() - 0.5) * 2);
+    b.as('stone').add(new THREE.BoxGeometry(1.25, 0.45, 1.25).translate(0, 0.1, 0), '#6f6c66', side * R, 0, 0);
+    b.as('blocks').add(new THREE.BoxGeometry(0.9, base, 0.9).translate(0, base / 2, 0), '#8b867c', side * R, 0, 0);
+    const [x, z] = toWorld(side * R, 0);
+    solids.push({ kind: 'cyl', x, z, r: 0.62, bottom: y - 2, top: y + 8 });
   }
-  // Signpost
-  b.as('planks').add(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 6).translate(3.4, 1.1, 1.3), '#4a3626');
+  const stones = 11;
+  for (let i = 0; i < stones; i++) {
+    const a = (i / (stones - 1)) * Math.PI;
+    b.add(new THREE.BoxGeometry(0.9, 0.6, 0.95).rotateZ(a).translate(Math.cos(a) * R, base + Math.sin(a) * R, 0), i % 2 ? '#8b867c' : '#7f7a71');
+  }
+  b.as('stone').add(new THREE.BoxGeometry(0.75, 1.05, 1.1).translate(0, base + R + 0.05, 0), '#9a948a'); // keystone
+  b.as('moss');
+  for (const a of [0.5, 1.2, 2.3]) b.add(new THREE.BoxGeometry(0.7, 0.14, 0.9).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * (R + 0.42), base + Math.sin(a) * (R + 0.42), 0), '#4f6c41');
+  // Chains, and the sign hanging from them.
+  b.as('plain');
+  for (const side of [-1, 1]) b.add(new THREE.CylinderGeometry(0.025, 0.025, 0.75, 4).translate(side * 1.1, 5.2, 0), '#3a3836');
+  if (!game.ready) {
+    // Boarded up, for now.
+    b.as('planks');
+    for (const [a, h] of [[0.42, 1.0], [-0.38, 1.7], [0.05, 2.6]]) b.add(new THREE.BoxGeometry(3.7, 0.3, 0.1).rotateZ(a).translate(0, h, 0.1), '#6c5038');
+    const [x, z] = toWorld(0, 0);
+    solids.push({ kind: 'box', min: [-1.8, y - 2, -0.25], max: [1.8, y + 6, 0.25], o: [x, z], yaw });
+  }
   g.add(b.mesh());
-  const board = signBoard(['The Whispering Wood']);
-  board.position.set(3.4, 1.9, 1.38);
+
+  // The sign.
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 192;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const wood = mat('#4a3626'), face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.15 });
+  const board = new THREE.Mesh(new THREE.BoxGeometry(3, 1.125, 0.1), [wood, wood, wood, wood, face, face]);
+  board.position.y = 4.3;
   g.add(board);
-  // Mushrooms glow teal along the way in.
-  const caps = [];
-  for (let i = 0; i < 14; i++) {
-    const side = i % 2 ? 1 : -1, z = 4 - i * 0.7, x = side * (1.3 + rand() * 0.8);
+  const draw = (got) => {
+    const c = canvas.getContext('2d'), w = 512, h = 192;
+    c.fillStyle = '#5b4330'; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(0,0,0,0.16)';
+    for (let yy = 10; yy < h; yy += 22) c.fillRect(0, yy, w, 3);
+    c.strokeStyle = '#3a2a1e'; c.lineWidth = 12; c.strokeRect(6, 6, w - 12, h - 12);
+    c.fillStyle = '#f1dfbd'; c.font = 'bold 44px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(game.name, w / 2, 58);
+    if (!game.ready) {
+      c.font = 'italic 34px Georgia, serif'; c.fillStyle = '#d8c39c';
+      c.fillText('Coming soon', w / 2, 130);
+    } else {
+      ['finish', 'fast', 'coins'].forEach((k, i) => {
+        const x = w / 2 + (i - 1) * 96;
+        flamePath(c, x, 132, 62);
+        if (got[k]) {
+          c.shadowColor = '#ff9a3a'; c.shadowBlur = 18;
+          const grad = c.createLinearGradient(0, 100, 0, 165);
+          grad.addColorStop(0, '#ffe08a'); grad.addColorStop(1, '#ff7a1a');
+          c.fillStyle = grad; c.fill();
+          c.shadowBlur = 0;
+        } else {
+          c.fillStyle = 'rgba(0,0,0,0.35)'; c.fill();
+          c.strokeStyle = '#c9a77a'; c.lineWidth = 3; c.stroke();
+        }
+      });
+      if (got.secret) {
+        flamePath(c, w - 52, 140, 38);
+        c.fillStyle = '#ff5a3a'; c.shadowColor = '#ff5a3a'; c.shadowBlur = 14; c.fill(); c.shadowBlur = 0;
+      }
+    }
+    tex.needsUpdate = true;
+  };
+  draw({});
+
+  // The lantern for this part of the Meadow.
+  const dead = greatLantern(false), lit = greatLantern(true);
+  for (const l of [dead, lit]) { l.scale.setScalar(0.7); l.position.set(3.9, -0.1, 1.4); g.add(l); }
+  lit.visible = false;
+  const light = new THREE.PointLight('#ffb062', 0, 24, 1.4);
+  light.position.set(3.9, 4.4, 1.4);
+  g.add(light);
+  const [lx, lz] = toWorld(3.9, 1.4);
+  solids.push({ kind: 'cyl', x: lx, z: lz, r: 0.45, bottom: y - 2, top: y + 8 });
+  // The ember in the keystone glows once the lantern is lit.
+  const ember = new THREE.Mesh(new THREE.CircleGeometry(0.22, 16), mat('#2b2420', { emissive: '#ff9a3a', emissiveIntensity: 0 }));
+  ember.position.set(0, base + R + 0.1, 0.56);
+  g.add(ember);
+
+  return {
+    game,
+    group: g,
+    set(got, finished) {
+      draw(got);
+      lit.visible = finished;
+      dead.visible = !finished;
+      light.intensity = finished ? 30 : 0;
+      ember.material.emissiveIntensity = finished ? 3 : 0;
+    },
+    update(t) {
+      if (!lit.visible) return;
+      lit.userData.flicker(t);
+      light.intensity = 30 * (0.92 + Math.sin(t * 5.1) * 0.05);
+    },
+  };
+}
+
+/** Glowing mushrooms on the way in to the Whispering Wood, and wisps beckoning beyond. Same frame as its archway. */
+function woodDressing() {
+  const g = new THREE.Group(), rand = seeded(31), caps = [];
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 ? 1 : -1, z = 6 - i * 0.5, x = side * (1.5 + rand() * 0.8);
     const cap = new THREE.Mesh(new THREE.SphereGeometry(0.16 + rand() * 0.12, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), glow('#4fe0c8', 1.8));
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.2, 6).translate(0, 0.1, 0), mat('#d8e6dc'));
     cap.position.set(x, 0.19, z);
@@ -747,7 +874,6 @@ function woodEntrance() {
     g.add(cap, stem);
     caps.push(cap);
   }
-  // Wisps drift in the dark between the trees, beckoning.
   const wisps = [];
   const wispMat = new THREE.SpriteMaterial({ map: softDot('rgba(170,255,235,1)', 'rgba(80,200,190,0)'), depthWrite: false, blending: THREE.AdditiveBlending });
   for (let i = 0; i < 5; i++) {
@@ -761,6 +887,101 @@ function woodEntrance() {
     caps.forEach((c, i) => { c.material.emissiveIntensity = 1.4 + Math.sin(t * 1.5 + i) * 0.5; });
   };
   return g;
+}
+
+/** Placeholder: an old water mill by the river, beyond the boarded-up archway in the east. */
+function oldMill(scene) {
+  const b = new Batch(), x = 37.5, z = 0.5, y = groundHeight(x, z);
+  b.as('blocks').add(new THREE.BoxGeometry(5, 3.6, 4).translate(0, 1.8, 0), '#857c6f', x, y, z);
+  b.as('slate').add(new THREE.CylinderGeometry(0.01, 3.6, 2.4, 4, 1).rotateY(Math.PI / 4).scale(1.0, 1, 0.82).translate(0, 4.8, 0), '#4a4553', x, y, z);
+  b.as('planks').add(new THREE.BoxGeometry(1.1, 1.9, 0.1).translate(0, 0.95, 2.03), '#5a3d28', x, y, z);
+  b.add(new THREE.BoxGeometry(0.9, 0.8, 0.1).translate(-1.6, 2.3, 2.03), '#2a2420', x, y, z);
+  scene.add(b.mesh());
+  // The wheel turns slowly in the stream.
+  const wheel = new THREE.Group(), wb = new Batch().as('planks');
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    wb.add(new THREE.BoxGeometry(0.12, 2.0, 0.12).translate(0, 1.0, 0).rotateZ(a), '#4f3a28');
+    wb.add(new THREE.BoxGeometry(0.55, 0.12, 0.9).translate(0, 2.0, 0).rotateZ(a), '#6c5038');
+  }
+  wb.as('plain').add(new THREE.TorusGeometry(1.9, 0.07, 5, 24), '#4f3a28', 0, 0, -0.4);
+  wb.add(new THREE.TorusGeometry(1.9, 0.07, 5, 24), '#4f3a28', 0, 0, 0.4);
+  wheel.add(wb.mesh());
+  wheel.rotation.y = Math.PI / 2;
+  const spin = new THREE.Group();
+  spin.add(wheel);
+  spin.position.set(x, WATER_Y + 1.3, z - 2.9);
+  scene.add(spin);
+  return (t) => { wheel.rotation.z = -t * 0.5; };
+}
+
+/** The mouth of the Rumbling Cave, a dark opening in the cliff behind its archway in the south-west. */
+function caveMouth(b) {
+  const g = GAMES.find((x) => x.id === 'cave'), d = Math.hypot(g.x, g.z), ux = g.x / d, uz = g.z / d;
+  const x = g.x + ux * 5.5, z = g.z + uz * 5.5, y = groundHeight(x, z), yaw = Math.atan2(-g.x, -g.z), was = b.kind;
+  const at = (lx, lz) => [x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+  // A rocky hill with the opening in it.
+  b.as('stone');
+  for (const [lx, ly, lz, s] of [[-4.2, 2, -1, 3.2], [4.2, 2, -1, 3.2], [0, 6.2, -1.5, 3.8], [-2.8, 5, -2, 2.8], [2.8, 5, -2, 2.8], [0, 3, -5, 5]]) {
+    const [px, pz] = at(lx, lz);
+    b.add(new THREE.DodecahedronGeometry(s, 0).scale(1, 1.1, 0.9), '#6e6a64', px, y + ly, pz, lx);
+  }
+  // The dark way in, with a timber frame like an old mine.
+  const [dx, dz] = at(0, 0.6);
+  b.as('plain').add(new THREE.CircleGeometry(2.4, 16, 0, Math.PI).scale(1, 1.4, 1).rotateY(yaw), '#0b0908', dx, y + 0.02, dz);
+  b.as('bark');
+  for (const side of [-1, 1]) { const [px, pz] = at(side * 2.2, 1); b.add(new THREE.BoxGeometry(0.35, 3.6, 0.35).translate(0, 1.8, 0), '#5b4330', px, y, pz, yaw); }
+  const [bx, bz] = at(0, 1);
+  b.add(new THREE.BoxGeometry(5.2, 0.4, 0.45).translate(0, 3.5, 0), '#5b4330', bx, y, bz, yaw);
+  b.as(was);
+}
+
+/** A wall of tall cliffs from the east round to the south-west, closing in the Meadow. */
+function cliffs(b, rand) {
+  const was = b.kind, greys = ['#7b7670', '#6e6a64', '#857f76', '#736d66'];
+  for (const row of [0, 1]) {
+    for (let a = CLIFFS[0]; a <= CLIFFS[1]; a += row ? 3.6 : 2.4) {
+      const ang = (a + (rand() - 0.5) * 1.5) * Math.PI / 180, r = naturalEdge(a) + 2.6 + row * 4.5 + rand() * 1.5;
+      const x = Math.cos(ang) * r, z = Math.sin(ang) * r, y = groundHeight(x, z) - 1;
+      const top = 2.2 + rand() * 1.4, h = (row ? 28 : 18) + rand() * 12;
+      b.as('stone').add(new THREE.CylinderGeometry(top, top * 1.35, h, 6).translate(0, h / 2, 0), greys[Math.floor(rand() * 4)], x, y, z, rand() * 6);
+      for (let k = 0; k < 2; k++) {
+        const ly = h * (0.3 + rand() * 0.5);
+        b.add(new THREE.CylinderGeometry(top * 1.2, top * 1.25, 0.5, 6).translate(0, ly, 0), '#5f5b55', x, y, z, rand() * 6);
+      }
+      b.as('moss').add(new THREE.CylinderGeometry(top * 0.95, top, 0.5, 6).translate(0, h, 0), '#4d6a40', x, y, z, rand() * 6);
+    }
+  }
+  // Fallen boulders at the foot.
+  b.as('stone');
+  for (let i = 0; i < 40; i++) {
+    const a = CLIFFS[0] + rand() * (CLIFFS[1] - CLIFFS[0]), ang = a * Math.PI / 180, r = naturalEdge(a) + 0.6 + rand() * 1.5, s = 0.6 + rand() * 1.1;
+    const x = Math.cos(ang) * r, z = Math.sin(ang) * r;
+    b.add(new THREE.DodecahedronGeometry(s, 0).scale(1.2, 0.8, 1), greys[i % 4], x, groundHeight(x, z) + s * 0.3, z, rand() * 6);
+  }
+  b.as(was);
+}
+
+/** Whether (x, z) is out among the cliffs. */
+function inCliffs(x, z) {
+  const a = Math.atan2(z, x) * 180 / Math.PI;
+  return a > CLIFFS[0] - 3 && a < CLIFFS[1] + 3 && Math.hypot(x, z) > naturalEdge(a) + 1.5;
+}
+
+/** Thick forest along the western edge, too dense to get through. */
+function denseForest(b, rand) {
+  const away = { x: -WOOD.x / Math.hypot(WOOD.x, WOOD.z), z: -WOOD.z / Math.hypot(WOOD.x, WOOD.z) };
+  for (let i = 0; i < 230; i++) {
+    let a = CLIFFS[1] + rand() * (360 - CLIFFS[1] + CLIFFS[0] - 90 + 45); // round the west to the north-west
+    a = ((a + 180) % 360) - 180;
+    const ang = a * Math.PI / 180, r = naturalEdge(a) + 0.8 + rand() * 16, x = Math.cos(ang) * r, z = Math.sin(ang) * r;
+    // Leave the way into the wood open.
+    const t = -((x - WOOD.x) * away.x + (z - WOOD.z) * away.z), side = Math.abs((x - WOOD.x) * away.z - (z - WOOD.z) * away.x);
+    if (t > -1 && t < 12 && side < 3.2) continue;
+    if (GAMES.some((g) => Math.hypot(x - g.x, z - g.z) < 5) || riverDistance(x, z) < 4) continue;
+    if (rand() < 0.4) firTree(b, rand, x, groundHeight(x, z) - 0.2, z, 0.9 + rand() * 0.6);
+    else spookyTree(b, rand, x, groundHeight(x, z) - 0.2, z, 0.9 + rand() * 0.7);
+  }
 }
 
 function buildGate(solids) {
@@ -778,7 +999,7 @@ function buildGate(solids) {
     b.as('blocks').add(new THREE.BoxGeometry(1.1, 4, 1.4).translate(0, 2, 0), '#7a7e80', side * 2.2, 0, 0);
     b.as('stone').add(new THREE.BoxGeometry(1.3, 0.3, 1.6).translate(0, 4.1, 0), '#5c6063', side * 2.2, 0, 0);
     solids.push({ kind: 'box', min: [GATE.x + side * 2.2 - 0.55, y - 2, GATE.z - 0.7], max: [GATE.x + side * 2.2 + 0.55, y + 8, GATE.z + 0.7] });
-    solids.push({ kind: 'box', min: [GATE.x + (side < 0 ? -32 : 2.75), y - 4, GATE.z - 0.55], max: [GATE.x + (side < 0 ? -2.75 : 32), y + 4, GATE.z + 0.55] });
+    solids.push({ kind: 'box', min: [GATE.x + (side < 0 ? -38 : 2.75), y - 4, GATE.z - 0.55], max: [GATE.x + (side < 0 ? -2.75 : 38), y + 4, GATE.z + 0.55] });
   }
   // The ember bowl in front of the gate.
   b.as('stone').add(new THREE.CylinderGeometry(0.35, 0.5, 1, 8).translate(0, 0.5, 0), '#6a6d70', 0, 0, 2.6);
@@ -877,8 +1098,8 @@ function signpost(lines) {
   return g;
 }
 
-/** A tall ring of drifting fog. */
-function fogWall(radius, height, offset) {
+/** A tall ring of drifting fog. Its shape follows how far the fog reaches in each direction. */
+function fogWall(height, offset, extra) {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
     uniforms: { time: { value: 0 }, color: { value: new THREE.Color('#3a4356') }, offset: { value: offset } },
@@ -895,27 +1116,44 @@ function fogWall(radius, height, offset) {
         gl_FragColor = vec4(color * (0.75 + n * 0.5), clamp(a, 0.0, 0.97));
       }`,
   });
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 96, 1, true).translate(0, height / 2 - 2, 0), m);
+  const geo = new THREE.CylinderGeometry(1, 1, height, 180, 1, true).translate(0, height / 2 - 2, 0);
+  const pos = geo.attributes.position, dirs = [];
+  for (let i = 0; i < pos.count; i++) dirs.push(Math.atan2(pos.getZ(i), pos.getX(i)));
+  const mesh = new THREE.Mesh(geo, m);
   mesh.renderOrder = 2;
-  return { mesh, update: (t) => { m.uniforms.time.value = t; } };
+  mesh.frustumCulled = false;
+  return {
+    mesh,
+    update: (t) => { m.uniforms.time.value = t; },
+    /** `edge(angle in degrees)` is how far out the fog is that way. */
+    shape(edge) {
+      dirs.forEach((a, i) => { const r = edge(a * 180 / Math.PI) + extra; pos.setX(i, Math.cos(a) * r); pos.setZ(i, Math.sin(a) * r); });
+      pos.needsUpdate = true;
+    },
+  };
 }
 
-/** Big soft puffs of fog rolling along the ground near the edge. */
+/** Big soft puffs of fog rolling along the ground at the fog's edge. */
 function fogPuffs(scene, rand) {
   const tex = softDot('rgba(150,165,190,0.55)', 'rgba(120,135,160,0)');
   const items = [];
-  for (let i = 0; i < 46; i++) {
+  let edge = () => 40, gone = false;
+  for (let i = 0; i < 60; i++) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true, opacity: 0.5 }));
-    const a = rand() * Math.PI * 2, r = 33 + rand() * 9;
     s.scale.set(9 + rand() * 6, 3 + rand() * 2, 1);
-    items.push({ s, a, r, speed: (rand() - 0.5) * 0.02, y: 0.6 + rand() * 1.4 });
+    items.push({ s, a: rand() * Math.PI * 2, off: -2 + rand() * 7, speed: (rand() - 0.5) * 0.02, y: 0.6 + rand() * 1.4 });
     scene.add(s);
   }
-  return (t) => {
-    for (const p of items) {
-      const a = p.a + t * p.speed, x = Math.cos(a) * p.r, z = Math.sin(a) * p.r;
-      p.s.position.set(x, groundHeight(x, z) + p.y, z);
-    }
+  return {
+    shape(fn, lifted) { edge = fn; gone = lifted; },
+    update(t) {
+      for (const p of items) {
+        p.s.visible = !gone;
+        if (gone) continue;
+        const a = p.a + t * p.speed, r = edge(a * 180 / Math.PI) + p.off, x = Math.cos(a) * r, z = Math.sin(a) * r;
+        p.s.position.set(x, groundHeight(x, z) + p.y, z);
+      }
+    },
   };
 }
 

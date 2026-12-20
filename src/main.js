@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { Body, floorBelow, turn, toLocal } from './physics.js';
-import { buildMeadow, groundHeight, riverDistance, INTRO, START, WOOD, GATE, WATER_Y } from './meadow.js';
+import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y } from './meadow.js';
+import { GAMES } from './zone.js';
+import { buildDash, DashSim, DASH } from './runner.js';
+import { buildCave } from './cave.js';
+import caveLevel from './levels/rumblingCave.js';
 import { buildCourse, CourseSim, nearestOnPath } from './course.js';
 import { buildWood } from './wood.js';
 import { Wren } from './wren.js';
@@ -8,7 +12,7 @@ import { Input } from './input.js';
 import { Graphics } from './graphics.js';
 import { wakeAudio, setMood, tickAudio, sfx, setMusic, setEffects } from './audio.js';
 import woodLevel from './levels/whisperingWood.js';
-import { HEARTS, TASKS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
+import { HEARTS, TASKS, GATE_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const smooth = (v) => v * v * (3 - 2 * v);
@@ -27,17 +31,21 @@ const meadow = buildMeadow();
 const course = buildCourse(woodLevel);
 const wood = buildWood(course);
 const sim = new CourseSim(course);
+const dash = buildDash(caveLevel);
+const cave = buildCave(dash);
+const dashSim = new DashSim(dash);
 const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [meadow.scene, wood.scene];
+graphics.scenes = [meadow.scene, wood.scene, cave.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
 function setTime(time) {
   const day = time !== 'night', exposure = meadow.setTime(day);
   wood.setTime(day);
+  cave.setTime(day);
   renderer.toneMappingExposure = exposure;
   wren.lightPower = day ? 0 : 3;
 }
@@ -47,13 +55,28 @@ addEventListener('resize', () => { graphics.auto.reset(); graphics.resize(); });
 
 // --- State -----------------------------------------------------------------
 // state: 'title' | 'intro' | 'meadow' | 'run' | 'panel'
-let state = 'title', paused = false, place = 'meadow', time = 0;
+// place: where Wren is: 'meadow', 'wood' or 'cave'. game: the game being played (or last played).
+let state = 'title', paused = false, place = 'meadow', game = 'wood', time = 0;
 const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vector3(), look: new THREE.Vector3() };
 const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
-let nearWood = false, gateHintAt = -99, signAt = -99, rippleAt = -99;
+let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99, laneHeld = false, swipe = 0;
 
-const scene = () => (place === 'meadow' ? meadow.scene : wood.scene);
+const PLACES = { meadow, wood, cave };
+const scene = () => PLACES[place].scene;
 const world = () => (place === 'meadow' ? meadow.world : course);
+
+/** What each game needs: its level, how many coins it has, and how to start it. */
+const PLAY = {
+  wood: { level: woodLevel, coins: () => course.coins.length, start: () => startRun(), finish: ['Reach the great lantern', 'Light it to finish'], none: 'Three embers wait in the wood.' },
+  cave: { level: caveLevel, coins: () => dash.coins.length, start: () => startDash(), finish: ['Reach the light at the end', 'And light the lantern there'], none: 'Three embers wait in the cave.' },
+};
+
+/** Lanterns, ember signs and fog in the Meadow, and clearer air in games already won. */
+function showProgress() {
+  meadow.setProgress(save);
+  wood.setCleared(!!save.embers.wood?.finish);
+  cave.setCleared(!!save.embers.cave?.finish);
+}
 
 function goTo(where) {
   place = where;
@@ -74,6 +97,8 @@ function placeInMeadow(x, z, heading) {
 for (const c of meadow.coins) if (save.meadowCoins.includes(c.id)) c.mesh.visible = false;
 if (save.gateOpen) meadow.gate.unlock(true);
 if (save.embers.wood?.secret) wood.hideSecret();
+if (save.embers.cave?.secret) cave.hideSecret();
+showProgress();
 
 goTo('meadow');
 placeInMeadow(START.x, START.z, START.heading);
@@ -82,13 +107,18 @@ placeInMeadow(START.x, START.z, START.heading);
 const input = new Input($('game'), {
   active: () => (state === 'meadow' || state === 'run') && !paused,
   steers: () => state === 'meadow' && !paused,
-  onJump: () => body.pressJump(),
-  onJumpEnd: () => body.releaseJump(),
+  onJump: () => (place === 'cave' ? dashSim.pressJump() : body.pressJump()),
+  onJumpEnd: () => (place === 'cave' ? dashSim.releaseJump() : body.releaseJump()),
   onKey,
   onTouchMode: (on) => document.body.classList.toggle('touch', on),
 });
 
 function onKey(code) {
+  // Lanes in the cave: one step per key press, acted on straight away.
+  if (place === 'cave' && state === 'run' && !paused && run.intro <= 0) {
+    if (code === 'ArrowLeft' || code === 'KeyA') dashSim.move(-1);
+    if (code === 'ArrowRight' || code === 'KeyD') dashSim.move(1);
+  }
   if (state === 'intro' && (code === 'Space' || code === 'Enter')) return nextShot();
   if ((code === 'Escape' || code === 'KeyP') && (state === 'meadow' || state === 'run')) {
     if (paused) resume(); else pause();
@@ -100,10 +130,11 @@ const heart = '<svg><use href="#heart"/></svg>';
 const flame = '<svg><use href="#flame"/></svg>';
 function hud() {
   $('embers').textContent = emberCount(save);
-  const inRun = place === 'wood';
+  const inRun = place !== 'meadow';
   $('hearts').hidden = $('timer').hidden = !inRun;
+  $('rumble').hidden = place !== 'cave';
   if (inRun) {
-    $('coins').textContent = `${run.coins} / ${course.coins.length}`;
+    $('coins').textContent = `${run.coins} / ${PLAY[game].coins()}`;
     $('hearts').innerHTML = Array.from({ length: HEARTS }, (_, i) => heart.replace('<svg', `<svg class="${i < run.hearts ? '' : 'lost'}"`)).join('');
   } else {
     $('coins').textContent = `${save.meadowCoins.length} / ${meadow.coins.length}`;
@@ -112,8 +143,10 @@ function hud() {
 }
 
 function goal() {
-  if (!emberCount(save)) return 'Find the way into the Whispering Wood, to the west.';
-  if (!save.gateOpen) return 'Take your ember to the sealed gate, in the north.';
+  const n = emberCount(save);
+  if (!n) return 'Find the way into the Whispering Wood, to the west.';
+  if (!save.gateOpen && n < GATE_EMBERS) return `The sealed gate in the north needs ${GATE_EMBERS} embers. You have ${n}.`;
+  if (!save.gateOpen) return 'Take your embers to the sealed gate, in the north.';
   return 'The gate is open… but the fog beyond is thick. More to come!';
 }
 
@@ -254,11 +287,12 @@ function playMeadow(dt) {
   }
   const px = body.pos.x, pz = body.pos.z;
   stepBody(dt, wish, meadow.world);
-  if (!meadow.inside(body.pos.x, body.pos.z)) {
+  const stop = meadow.blocked(body.pos.x, body.pos.z);
+  if (stop) {
     body.pos.x = px;
     body.pos.z = pz;
     body.vel.x = body.vel.z = 0;
-    if (time - signAt > 4) { signAt = time; toast('The fog is too thick to go that way.'); }
+    if (time - signAt > 4) { signAt = time; toast(BLOCKED[stop]); }
   }
 
   for (const c of meadow.coins) {
@@ -271,10 +305,15 @@ function playMeadow(dt) {
     }
   }
 
-  // The way into the wood.
-  const dWood = Math.hypot(body.pos.x - WOOD.x, body.pos.z - WOOD.z);
-  if (dWood < 2.2 && !nearWood) { nearWood = true; openCard(); }
-  else if (dWood > 4) nearWood = false;
+  // The archways into the games.
+  for (const g of GAMES) {
+    const d = Math.hypot(body.pos.x - g.x, body.pos.z - g.z);
+    if (d < 2.2 && nearGame !== g.id) {
+      nearGame = g.id;
+      if (g.ready) openCard(g.id);
+      else toast(`<b>${g.name}</b>Coming soon. The way in is boarded up… for now.`, 3.5);
+    } else if (d > 4 && nearGame === g.id) nearGame = null;
+  }
 
   // The gate.
   if (!meadow.gate.open && meadow.gate.near(body.pos.x, body.pos.z)) {
@@ -283,11 +322,11 @@ function playMeadow(dt) {
       save.gateOpen = true;
       persist();
       sfx.gate();
-      toast('<b>The gate opens</b>Wren sets an ember in the bowl. The old lock melts away.', 4);
+      toast(`<b>The gate opens</b>Wren sets ${GATE_EMBERS} embers in the bowl. The old lock melts away.`, 4);
       hud();
     } else if (time - gateHintAt > 6) {
       gateHintAt = time;
-      toast('<b>A sealed gate</b>There is an empty bowl, shaped for a flame. It needs an ember.', 4);
+      toast(`<b>A sealed gate</b>There is an empty bowl, shaped for flames. It needs ${GATE_EMBERS} embers. Wren has ${emberCount(save)}.`, 4);
     }
   }
   if (Math.hypot(body.pos.x - GATE.x - 1.5, body.pos.z - GATE.z + 6) < 3 && time - signAt > 6) {
@@ -302,6 +341,12 @@ function playMeadow(dt) {
   camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 0.5);
   camera.lookAt(cam.target);
 }
+
+const BLOCKED = {
+  fog: 'The fog is too thick to go that way. Light more lanterns to push it back.',
+  trees: 'The trees grow too thick to get through.',
+  cliff: 'The cliffs are far too steep to climb.',
+};
 
 const near = (p, r) => {
   const dx = body.pos.x - p.x, dz = body.pos.z - p.z, dy = body.pos.y + 0.7 - p.y;
@@ -323,9 +368,9 @@ function stepBody(dt, wish, w, before) {
 
 // --- Level card ------------------------------------------------------------
 const TASK_TEXT = {
-  finish: () => ['Reach the great lantern', 'Light it to finish'],
-  fast: () => [`Reach it in under ${formatTime(woodLevel.parTime)}`, 'Run, Wren, run!'],
-  coins: () => [`Collect all ${course.coins.length} flame coins`, 'In a single run'],
+  finish: () => PLAY[game].finish,
+  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, game === 'cave' ? 'Use the boost pads!' : 'Run, Wren, run!'],
+  coins: () => [`Collect all ${PLAY[game].coins()} flame coins`, 'In a single run'],
 };
 function emberList(el, got, fresh = []) {
   el.innerHTML = TASKS.map((k) => {
@@ -334,15 +379,19 @@ function emberList(el, got, fresh = []) {
   }).join('');
 }
 
-function openCard() {
+function openCard(id) {
+  game = id;
+  const { level, coins, none } = PLAY[id];
   state = 'panel';
   input.unlock();
   input.reset();
-  $('c-title').textContent = woodLevel.name;
-  $('c-blurb').textContent = woodLevel.blurb;
-  emberList($('c-embers'), save.embers.wood ?? {});
-  const best = save.best.wood;
-  $('c-best').textContent = best ? `Best time ${formatTime(best.time)} · most coins ${best.coins} / ${course.coins.length}` : 'Three embers wait in the wood.';
+  $('c-title').textContent = level.name;
+  $('c-blurb').textContent = level.blurb + (id !== 'cave' ? '' : input.touch
+    ? ' Swipe left or right (or use your left thumb) to change lanes. Tap Jump to jump.'
+    : ' Left and right (A, D or the arrows) change lanes. Space to jump.');
+  emberList($('c-embers'), save.embers[id] ?? {});
+  const best = save.best[id];
+  $('c-best').textContent = best ? `Best time ${formatTime(best.time)} · most coins ${best.coins} / ${coins()}` : none;
   $('toast').hidden = true;
   $('card').hidden = false;
   $('c-go').focus();
@@ -350,14 +399,17 @@ function openCard() {
 $('c-back').addEventListener('click', () => {
   $('card').hidden = true;
   state = 'meadow';
-  // Step back out of the trees.
-  body.vel.x = 5;
+  // Step back out of the archway, towards the middle of the Meadow.
+  const d = Math.hypot(body.pos.x, body.pos.z) || 1;
+  body.vel.x = (-body.pos.x / d) * 5;
+  body.vel.z = (-body.pos.z / d) * 5;
 });
-$('c-go').addEventListener('click', () => { $('card').hidden = true; fade(startRun); });
+$('c-go').addEventListener('click', () => { $('card').hidden = true; fade(PLAY[game].start); });
 
 // --- The run -----------------------------------------------------------------
 function startRun() {
   $('intro').hidden = $('title').hidden = true;
+  game = 'wood';
   if (place !== 'wood') goTo('wood');
   state = 'run';
   paused = false;
@@ -489,10 +541,12 @@ function outOfHearts() {
 function finishRun() {
   run.over = true;
   state = 'panel';
-  wood.lightFinish();
+  PLACES[place].lightFinish();
   sfx.ember();
-  const result = recordRun(save, woodLevel, course.coins.length, { time: run.time, coins: run.coins });
+  run.lit = !save.embers[game]?.finish; // the first win lights this game's lantern in the Meadow
+  const result = recordRun(save, PLAY[game].level, PLAY[game].coins(), { time: run.time, coins: run.coins });
   persist();
+  showProgress();
   hud();
   setTimeout(() => showResults(result), 1300);
 }
@@ -500,24 +554,130 @@ function finishRun() {
 function showResults({ got, fresh }) {
   input.reset();
   $('r-title').textContent = fresh.length ? 'The lantern is lit!' : 'Lit again!';
-  emberList($('r-embers'), save.embers.wood, fresh);
-  const total = course.coins.length, best = save.best.wood;
+  emberList($('r-embers'), save.embers[game], fresh);
+  const total = PLAY[game].coins(), best = save.best[game];
   $('r-facts').innerHTML = `<dt>Time</dt><dd>${formatTime(run.time)}${got.fast ? ' 🔥' : ''}</dd><dt>Coins</dt><dd>${run.coins} / ${total}</dd><dt>Best time</dt><dd>${formatTime(best.time)}</dd>`;
-  $('r-secret').hidden = !save.embers.wood?.secret;
+  $('r-secret').hidden = !save.embers[game]?.secret;
   $('r-secret').textContent = 'And one secret ember, found where no one thought to look.';
   $('toast').hidden = true;
   $('results').hidden = false;
   $('r-again').focus();
 }
-$('r-again').addEventListener('click', () => { $('results').hidden = true; fade(startRun); });
+$('r-again').addEventListener('click', () => { $('results').hidden = true; fade(PLAY[game].start); });
 $('r-back').addEventListener('click', () => { $('results').hidden = true; fade(backToMeadow); });
 
 function backToMeadow() {
   goTo('meadow');
-  // Come out of the wood facing the meadow.
-  placeInMeadow(WOOD.x + 4.5, WOOD.z, Math.PI / 2);
-  nearWood = true;
+  // Come out in front of the game's archway, facing the middle of the Meadow.
+  const g = GAMES.find((x) => x.id === game), d = Math.hypot(g.x, g.z);
+  placeInMeadow(g.x - (g.x / d) * 4.5, g.z - (g.z / d) * 4.5, Math.atan2(-g.x, -g.z));
+  nearGame = g.id;
+  showProgress();
   startMeadow();
+  if (run.lit) {
+    run.lit = false;
+    sfx.ember();
+    setTimeout(() => toast(`<b>A lantern is lit!</b>The lantern by ${g.name} blazes into life, and the fog rolls back.`, 5), 600);
+  }
+}
+
+// --- The Rumbling Cave (a three-lane run) ---------------------------------------------
+function startDash() {
+  $('intro').hidden = $('title').hidden = true;
+  game = 'cave';
+  if (place !== 'cave') goTo('cave');
+  state = 'run';
+  paused = false;
+  Object.assign(run, { time: 0, started: true, coins: 0, hearts: HEARTS, hurt: 0, over: false, intro: 1.8 });
+  cave.reset();
+  dashSim.reset();
+  laneHeld = false;
+  swipe = 0;
+  syncBody();
+  wren.heading = Math.PI;
+  wren.tailReady = false;
+  $('hud').hidden = false;
+  $('timer').classList.remove('fast');
+  $('timer').textContent = formatTime(0);
+  hud();
+  sfx.rumble();
+  toast('<b>Run!</b>', 1.6, true);
+}
+
+/** Wren's model follows the run's simulation. */
+function syncBody() {
+  Object.assign(body.pos, { x: dashSim.x, y: dashSim.y, z: dashSim.z });
+  Object.assign(body.vel, { x: 0, y: dashSim.vy, z: run.intro > 0 ? 0 : -dashSim.speed });
+  body.grounded = dashSim.grounded;
+}
+
+function playDash(dt) {
+  run.intro = Math.max(0, run.intro - dt);
+  run.hurt = Math.max(0, run.hurt - dt);
+  const m = input.move(), [lx] = input.takeLook();
+  swipe = swipe * Math.exp(-dt * 5) + lx;
+  if (run.intro <= 0) {
+    // Lanes: one step per press, or per swipe.
+    // (Keys are handled in onKey; this is the touch stick.)
+    if (input.touch && Math.abs(m.x) > 0.5 && !laneHeld) dashSim.move(Math.sign(m.x));
+    laneHeld = Math.abs(m.x) > 0.3;
+    if (Math.abs(swipe) > 0.3) { dashSim.move(Math.sign(swipe)); swipe = 0; }
+    leftover += dt;
+    while (leftover >= STEP && state === 'run') {
+      leftover -= STEP;
+      dashEvents(dashSim.update(STEP));
+    }
+    run.time = dashSim.time;
+  }
+  syncBody();
+
+  // Camera: behind and above. At the start it looks back at what is coming.
+  const x = dashSim.x, y = dashSim.y, z = dashSim.z, k = smooth(Math.min(1, run.intro / 1.2));
+  const behind = new THREE.Vector3(x * 0.55, 3.6 + y * 0.5, z + 6.3), back = new THREE.Vector3(1.6, 2.0, z - 5.5);
+  const want = behind.lerp(back, k);
+  camera.position.lerp(want, run.intro > 1.2 ? 1 : 1 - Math.exp(-dt * 8));
+  const look = new THREE.Vector3(x * 0.6, 1.2 + y * 0.5, z - 6).lerp(new THREE.Vector3(0, 1.8, z + 5), k);
+  const close = Math.max(0, 5 - dashSim.gap) * 0.05;
+  camera.position.x += (Math.random() - 0.5) * close;
+  camera.position.y += (Math.random() - 0.5) * close;
+  camera.lookAt(look);
+
+  const closeness = Math.min(1, Math.max(0, (DASH.gap + 1 - dashSim.gap) / (DASH.gap + 1 - DASH.caught)));
+  $('rumble').querySelector('b').style.width = `${15 + closeness * 85}%`;
+  $('rumble').classList.toggle('close', dashSim.gap < 5);
+}
+
+function dashEvents(e) {
+  if (e.jumped) sfx.jump();
+  if (e.landed > 3) { sfx.land(e.landed); wren.land(e.landed); }
+  for (const i of e.coin ?? []) { run.coins++; cave.coins[i].visible = false; sfx.coin(); hud(); }
+  if (e.boost) sfx.boost();
+  if (e.hurt) dashHurt(sfx.hurt);
+  if (e.fell) dashHurt(sfx.fall);
+  if (e.caught) dashHurt(sfx.rumble);
+  // The hidden ember (out of reach for now).
+  const s = dash.secret;
+  if (!save.embers.cave?.secret && Math.abs(dashSim.x - s.x) < 1 && Math.abs(dashSim.z - s.z) < 1 && Math.abs(dashSim.y + 0.7 - s.y) < 1.3) {
+    (save.embers.cave ??= {}).secret = true;
+    persist();
+    cave.hideSecret();
+    sfx.ember();
+    toast('<b>A secret ember!</b>Hidden high above the tunnel…', 4);
+    hud();
+  }
+  if (e.finished) finishRun();
+}
+
+function dashHurt(sound) {
+  sound();
+  flash();
+  run.hearts--;
+  run.hurt = DASH.safe;
+  hud();
+  if (run.hearts > 0) return;
+  state = 'panel';
+  toast('<b>Flattened!</b>The boulder caught Wren. She pops back up, a bit dizzy. Try again!', 2.4);
+  setTimeout(() => fade(startDash), 1800);
 }
 
 // --- Pause -------------------------------------------------------------------
@@ -547,7 +707,7 @@ $('p-music').addEventListener('click', () => { save.music = !save.music; setMusi
 $('p-effects').addEventListener('click', () => { save.effects = !save.effects; setEffects(save.effects); persist(); settingsText(); });
 $('p-time').addEventListener('click', () => { save.time = save.time === 'night' ? 'day' : 'night'; setTime(save.time); persist(); settingsText(); });
 $('p-graphics').addEventListener('click', () => { save.graphics = graphics.quality === 'high' ? 'low' : 'high'; graphics.set(save.graphics); persist(); settingsText(); });
-$('p-restart').addEventListener('click', () => { resume(); fade(startRun); });
+$('p-restart').addEventListener('click', () => { resume(); fade(PLAY[game].start); });
 $('p-leave').addEventListener('click', () => { resume(); state = 'panel'; fade(backToMeadow); });
 $('p-title-screen').addEventListener('click', () => { resume(); fade(showTitle); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
@@ -574,22 +734,23 @@ function frame(now) {
     stepBody(dt, { x: 0, z: 0 }, meadow.world);
   } else if (!paused) {
     if (state === 'meadow') playMeadow(dt);
-    else if (state === 'run') playRun(dt);
+    else if (state === 'run') (place === 'cave' ? playDash : playRun)(dt);
   }
 
   if (place === 'meadow') meadow.update(time, dt);
-  else wood.update(time, dt, sim);
-  const floor = floorBelow(world(), body.pos.x, body.pos.z, body.pos.y + 0.1).y;
-  wren.update(paused ? 0 : dt, body.pos, body.vel, body.grounded, floor, run.hurt > 0 && place === 'wood' && Math.floor(time * 12) % 2 === 0);
-  if (place === 'wood' && state === 'run' && !paused) {
+  else if (place === 'wood') wood.update(time, dt, sim);
+  else cave.update(time, dt, dashSim);
+  const floor = place === 'cave' ? (dashSim.floorAt(dashSim.x, dashSim.z) ? 0 : -20) : floorBelow(world(), body.pos.x, body.pos.z, body.pos.y + 0.1).y;
+  wren.update(paused ? 0 : dt, body.pos, body.vel, body.grounded, floor, run.hurt > 0 && place !== 'meadow' && Math.floor(time * 12) % 2 === 0);
+  if (place !== 'meadow' && state === 'run' && !paused) {
     const t = run.time;
     $('timer').textContent = formatTime(t);
-    $('timer').classList.toggle('fast', t <= woodLevel.parTime);
+    $('timer').classList.toggle('fast', t <= PLAY[game].level.parTime);
   }
 
   // Keep the sun's shadows around Wren (or the camera, before she is on screen).
   const focus = state === 'title' || state === 'intro' ? cam.look.set(camera.position.x, 0, camera.position.z) : body.pos;
-  const sun = place === 'meadow' ? meadow.sun : wood.sun;
+  const sun = PLACES[place].sun;
   sun.target.position.copy(focus);
   sun.position.copy(focus).addScaledVector(sun.userData.from, 60);
 
@@ -601,4 +762,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { body, save, course, sim, cam, meadow, get state() { return state; }, startRun, startMeadow, toast };
+window.lamplighter = { body, save, course, sim, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard };

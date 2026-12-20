@@ -92,6 +92,8 @@ export const sfx = {
     burst({ dur: 1.2, vol: 0.12, freq: 3000, to: 600, type: 'bandpass', q: 2 });
   },
   gate: () => { burst({ dur: 2.5, vol: 0.35, freq: 200, to: 60 }); tone({ freq: 98, dur: 3, type: 'sine', vol: 0.25 }); [392, 587, 784].forEach((f, i) => tone({ freq: f, dur: 2, vol: 0.08, at: 0.8 + i * 0.25 })); },
+  boost: () => { tone({ freq: 400, to: 1400, dur: 0.35, type: 'sawtooth', vol: 0.07 }); burst({ dur: 0.4, vol: 0.12, freq: 1500, to: 4000, type: 'bandpass', q: 1.5 }); },
+  rumble: () => { burst({ dur: 0.9, vol: 0.4, freq: 180, to: 50 }); tone({ freq: 55, to: 35, dur: 0.9, type: 'sine', vol: 0.3 }); },
   click: () => tone({ freq: 880, dur: 0.06, type: 'triangle', vol: 0.06 }),
   start: () => [262, 392, 523].forEach((f, i) => tone({ freq: f, dur: 1.2, type: 'sine', vol: 0.1, at: i * 0.15, out: music })),
 };
@@ -101,9 +103,10 @@ const MOODS = {
   meadow: { root: 55, notes: [0, 3, 7, 10, 12, 15], wind: 0.06, bells: 2.8 },
   wood: { root: 49, notes: [0, 1, 5, 7, 8, 12], wind: 0.09, bells: 3.6 },
   intro: { root: 55, notes: [0, 3, 7, 12, 15, 19], wind: 0.05, bells: 2.2 },
+  cave: { root: 41, notes: [0, 1, 3, 7, 8, 12], wind: 0.14, bells: 1.6 },
 };
 
-/** Change the background sound: 'meadow', 'wood', 'intro', or null for quiet. */
+/** Change the background sound: 'meadow', 'wood', 'cave', 'intro', or null for quiet. */
 export function setMood(name) {
   if (!ctx || name === mood) return;
   mood = name;

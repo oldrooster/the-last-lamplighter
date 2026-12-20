@@ -1,0 +1,33 @@
+// The Rumbling Cave: a run through a tunnel in the cliffs, with a boulder rolling
+// after Wren. Three lanes; she moves left and right between them and jumps.
+//
+// Each row below is a slice of tunnel, one every `spacing` metres, read as the three
+// lanes left-to-right. Easy to change together:
+//   .  nothing          o  a line of three coins
+//   L  a low log: jump it
+//   T  a tall rock: go round it (at least one lane in a row must be free of T)
+//   B  a boost pad: run faster for a few seconds
+//   P  a hole in the floor: jump it, or go round it
+export default {
+  id: 'cave',
+  name: 'The Rumbling Cave',
+  blurb: 'Something huge is rolling down the tunnel behind Wren. Dodge, jump, and run for the light!',
+  parTime: 52, // seconds; only possible with boost pads
+  spacing: 8,
+  lead: 24, // metres of clear tunnel before the first row
+  tail: 20, // and after the last
+  secret: { row: 30, lane: 1, height: 4.6 }, // high on a ledge: out of reach until Wren has better boots
+  rows: [
+    // A gentle start.
+    '.o.', '...', 'o.o', '.L.', '.o.', 'L.L', '...', 'oBo',
+    'T..', '.o.', '..T', 'o..', 'TT.', '..o', '.TT', 'o..',
+    // Logs and boosts.
+    'LLL', '.o.', 'B..', 'o.T', 'L.L', '.oB', 'T.T', '.o.',
+    'PPP', 'o.o', '.T.', 'oLo', 'B.T', '.o.', 'LoL', 'T..',
+    // Holes in the floor.
+    '.P.', 'o.o', 'P.P', '.o.', 'PPP', '.B.', 'T.o', 'oTT',
+    'LLL', '..o', 'PT.', '.o.', 'TBT', '.o.', 'P.P', 'oLo',
+    // The last dash to the light.
+    'T.T', '.o.', 'LLL', 'B.B', 'TT.', '..o', '.TT', 'ooo',
+  ],
+};

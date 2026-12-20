@@ -20,10 +20,12 @@ test('embers can be earned on different runs and are only new once', () => {
   assert.equal(emberCount(save), 4);
 });
 
-test('one ember opens the gate', () => {
+test('three embers open the gate', () => {
   const save = freshSave();
   assert.ok(!canOpenGate(save));
   recordRun(save, level, 40, { time: 200, coins: 0 });
+  assert.ok(!canOpenGate(save));
+  recordRun(save, level, 40, { time: 60, coins: 40 });
   assert.ok(canOpenGate(save));
 });
 

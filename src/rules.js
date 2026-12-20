@@ -1,7 +1,7 @@
 // Embers, saving, and what opens what. No three.js in here, so it can be unit tested.
 
 export const HEARTS = 4;
-export const GATE_EMBERS = 1; // embers needed to open the Meadow gate
+export const GATE_EMBERS = 3; // embers needed to open the Meadow gate
 
 /** The three embers a game shows, in order. The hidden ember is separate. */
 export const TASKS = ['finish', 'fast', 'coins'];

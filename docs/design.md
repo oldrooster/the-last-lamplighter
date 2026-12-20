@@ -82,8 +82,15 @@ until it's found.
 1. **Title screen and intro**: a short story told over shots of the foggy Meadow at night.
    It can be skipped, and replayed from the title screen.
 2. **The Meadow**: Hazel's cottage, the last great lantern, tree stumps to practise high and
-   low jumps with flame coins on top, a forest edge in the west, and a **sealed gate** in the
-   north that needs one ember.
+   low jumps with flame coins on top, and a **sealed gate** in the north that needs **three embers**.
+   The Meadow is closed in by thick forest to the west, tall cliffs from the east round to
+   behind the cottage, and the gate's wall to the north. At first fog sits well inside all
+   that, leaving just enough room to reach each game. Each game has a stone **archway** with a
+   sign showing the embers earned there, and a **lantern** beside it. Finishing a game the first
+   time lights its lantern, and the fog rolls back from that side (and thins inside that game
+   on replays). Finish all three Meadow games and the fog lifts completely.
+   The games: the **Whispering Wood** (west), the **Rumbling Cave** (south-west, in the cliffs)
+   and the **Old Mill** (east, by the river: a placeholder, boarded up for now).
    A **river** winds across the meadow between the lantern and the gate. Wren can wade
    through it (slowly, leaving ripples), or cross by the wooden bridge on the gate path, or
    by the stepping stones to the east (two coins there).
@@ -94,9 +101,18 @@ until it's found.
    - stone lanterns as checkpoints, which light up as you pass
    - flame coins, a timer, hearts, and a great lantern at the end
    - a hidden ember on a rock pillar too high to reach (for now)
-4. **Score screen** with the embers earned.
-5. **The gate** opens once Wren has an ember. Beyond it, for now, the fog is still too thick.
-6. **Saving** in the browser.
+4. **Game 2: The Rumbling Cave**, a three-lane run through a mine tunnel with a boulder
+   rolling after Wren, about a minute long:
+   - left and right step one lane (keys, the stick, or a swipe), and jump (hold for higher)
+   - low logs to jump, tall rocks to dodge, holes in the floor to jump or go round
+   - glowing **boost pads** make her run faster for a few seconds: the fast ember needs them
+   - a knock costs a heart and slows her, so the boulder closes in (a meter shows how close).
+     If it catches her it costs a heart too. Out of hearts: start the run again.
+   - a hidden ember on a ledge too high to reach (for now)
+   - the layout is a list of rows in `src/levels/rumblingCave.js`, easy to change together
+5. **Score screen** with the embers earned.
+6. **The gate** opens once Wren has three embers. Beyond it, for now, the fog is still too thick.
+7. **Saving** in the browser.
 
 No enemies yet.
 
@@ -115,6 +131,8 @@ No enemies yet.
 - `src/physics.js` handles movement and jumping. All the jump numbers are at the top.
 - `src/course.js` turns a level's layout into platforms, coins and hazards.
 - `src/rules.js` decides which embers a run earns.
+- `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.
+- `src/runner.js` is the cave run's rules (lanes, jumps, boosts, the boulder); `src/cave.js` draws it.
 - `src/surfaces.js` paints the textures (bark, stone, earth, leaves, stone blocks, slates, planks)
   in code. A shape picks one with `batch.as('stone')` before it is added.
 - `test/` holds the tests: run `npm test`.
