@@ -50,8 +50,7 @@ addEventListener('resize', () => { graphics.auto.reset(); graphics.resize(); });
 let state = 'title', paused = false, place = 'meadow', time = 0;
 const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vector3(), look: new THREE.Vector3() };
 const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
-let nearWood = false, gateHintAt = -99, signAt = -99, splashAt = -99;
-const dry = new THREE.Vector3(START.x, 0, START.z); // the last place Wren stood on dry land
+let nearWood = false, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
 const scene = () => (place === 'meadow' ? meadow.scene : wood.scene);
 const world = () => (place === 'meadow' ? meadow.world : course);
@@ -246,6 +245,13 @@ function playMeadow(dt) {
   cam.pitch = Math.min(1.1, Math.max(-0.15, cam.pitch + ly));
   const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   const wish = { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y };
+  // Wading through the river is slower, and leaves ripples behind her.
+  const wading = body.pos.y < WATER_Y - 0.1 && riverDistance(body.pos.x, body.pos.z) < 3;
+  if (wading) {
+    wish.x *= 0.6;
+    wish.z *= 0.6;
+    if (Math.hypot(body.vel.x, body.vel.z) > 0.5 && time - rippleAt > 0.45) { rippleAt = time; meadow.splash(body.pos.x, body.pos.z); }
+  }
   const px = body.pos.x, pz = body.pos.z;
   stepBody(dt, wish, meadow.world);
   if (!meadow.inside(body.pos.x, body.pos.z)) {
@@ -253,16 +259,6 @@ function playMeadow(dt) {
     body.pos.z = pz;
     body.vel.x = body.vel.z = 0;
     if (time - signAt > 4) { signAt = time; toast('The fog is too thick to go that way.'); }
-  }
-
-  // The river: too deep to wade, so a splash puts her back on the bank (no heart lost).
-  if (body.grounded && riverDistance(body.pos.x, body.pos.z) > 4) dry.copy(body.pos);
-  if (body.pos.y < WATER_Y - 0.3) {
-    meadow.splash(body.pos.x, body.pos.z);
-    sfx.fall();
-    body.place(dry.x, dry.y + 0.05, dry.z);
-    if (time - splashAt > 8) toast('<b>Splash!</b>Too deep to wade. Try the bridge, or the stepping stones.', 3.5);
-    splashAt = time;
   }
 
   for (const c of meadow.coins) {

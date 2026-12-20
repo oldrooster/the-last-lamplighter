@@ -30,7 +30,7 @@ function lineDistance(line, x, z) {
 }
 
 // --- The river: runs west to east across the meadow, south of the great lantern.
-export const WATER_Y = -0.4; // the water's surface (deeper than this and Wren is swimming)
+export const WATER_Y = -0.4; // the water's surface. The river is shallow enough to wade.
 const RIVER_HALF = 2.5; // half the width of the river bed
 const RIVER = new THREE.CatmullRomCurve3([[-52, -25], [-25, -18], [-8, -15], [8, -18], [25, -10], [52, -1]]
   .map(([x, z]) => new THREE.Vector3(x, 0, z))).getSpacedPoints(170).map((p) => [p.x, p.z]);
@@ -59,7 +59,7 @@ export function groundHeight(x, z) {
   h *= smooth(3, 10, dr); // the river's banks are level
   for (const f of FLAT) h *= smooth(f.r * 0.6, f.r, Math.hypot(x - f.x, z - f.z));
   h += 1.4 * Math.exp(-((x - LANTERN.x) ** 2 + (z - LANTERN.z) ** 2) / 50);
-  h -= 1.3 * (1 - smooth(RIVER_HALF * 0.5, RIVER_HALF + 0.8, dr)); // the river bed
+  h -= 0.95 * (1 - smooth(RIVER_HALF * 0.5, RIVER_HALF + 0.8, dr)); // the river bed
   const r = Math.hypot(x, z);
   h += Math.max(0, r - 40) * 0.25;
   return h;
@@ -302,7 +302,7 @@ export function buildMeadow() {
     coins,
     gate,
     sun,
-    /** Splash where Wren fell in. */
+    /** A ring of ripples on the water. */
     splash: (x, z) => water.splash(x, z),
     update(t, dt) { heavens.time(t); for (const u of updates) u(t, dt); for (const c of coins) if (c.mesh.visible) { c.mesh.rotation.y = t * 2.4 + c.x; c.mesh.position.y = c.y + Math.sin(t * 2 + c.z) * 0.08; } },
     /** Day or night: changes the sky, the light and the fog. */
@@ -607,8 +607,8 @@ function river(scene) {
       now = t;
       m.uniforms.time.value = t;
       const age = t - splashAt;
-      ring.visible = age < 1.2;
-      if (ring.visible) { ring.scale.setScalar(0.4 + age * 2); ringMat.opacity = 0.7 * (1 - age / 1.2); }
+      ring.visible = age < 0.9;
+      if (ring.visible) { ring.scale.setScalar(0.3 + age * 1.4); ringMat.opacity = 0.5 * (1 - age / 0.9); }
     },
     splash(x, z) { splashAt = now; ring.position.set(x, waterHeight(x, z) + 0.03, z); },
     set(day) {
@@ -646,9 +646,9 @@ function bridge(b, solids) {
         const m2 = -half + 0.35 + (k + 1) * ((2 * half - 0.7) / (posts - 1)), t2 = topAt(m2), len = Math.hypot(m2 - m, t2 - top);
         const rail = new THREE.BoxGeometry(0.1, 0.1, len).rotateX(-Math.atan2(t2 - top, m2 - m));
         b.add(rail, '#6c5038', px, (top + t2) / 2 + 0.9, z0 + (m + m2) / 2);
+        solids.push({ kind: 'box', min: [px - 0.08, Math.min(top, t2) - 0.35, z0 + m], max: [px + 0.08, Math.max(top, t2) + 1, z0 + m2] });
       }
     }
-    solids.push({ kind: 'box', min: [px - 0.08, -3, z0 - half + 0.3], max: [px + 0.08, topAt(0) + 1, z0 + half - 0.3] });
   }
   b.as('plain');
 }
