@@ -133,6 +133,9 @@ No enemies yet.
 - `src/rules.js` decides which embers a run earns.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.
 - `src/runner.js` is the cave run's rules (lanes, jumps, boosts, the boulder); `src/cave.js` draws it.
+- `src/zfight.js` finds z-fighting (two surfaces in the same place, flickering). Every Batch checks itself
+  while developing and warns in the console, and `test/zfight.test.js` builds every scene and fails if
+  any surfaces fight. When adding scenery, make faces that touch step past each other by a few centimetres.
 - `src/surfaces.js` paints the textures (bark, stone, earth, leaves, stone blocks, slates, planks)
   in code. A shape picks one with `batch.as('stone')` before it is added.
 - `test/` holds the tests: run `npm test`.

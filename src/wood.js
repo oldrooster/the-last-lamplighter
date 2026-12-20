@@ -81,8 +81,8 @@ export function buildWood(course) {
     const raft = new Batch();
     raft.as('planks');
     for (let i = 0; i < 5; i++) raft.add(new THREE.BoxGeometry(0.46, 0.22, s.size).translate(-s.size / 2 + 0.24 + i * 0.48, -0.11, 0), ['#6b4b30', '#5d4129'][i % 2]);
-    raft.add(new THREE.BoxGeometry(s.size, 0.12, 0.2).translate(0, -0.27, s.size / 2 - 0.3), '#3f2b1c');
-    raft.add(new THREE.BoxGeometry(s.size, 0.12, 0.2).translate(0, -0.27, -s.size / 2 + 0.3), '#3f2b1c');
+    raft.add(new THREE.BoxGeometry(s.size - 0.08, 0.12, 0.2).translate(0, -0.27, s.size / 2 - 0.3), '#3f2b1c');
+    raft.add(new THREE.BoxGeometry(s.size - 0.08, 0.12, 0.2).translate(0, -0.27, -s.size / 2 + 0.3), '#3f2b1c');
     m.add(raft.mesh());
     // Little lights on the corners show it is something to ride.
     for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -339,7 +339,7 @@ function trail(b, rand, s) {
   // Mossy edges, stones and ferns.
   for (const side of [-1, 1]) {
     b.as('moss');
-    put(b, s, new THREE.BoxGeometry(0.35, 0.16, d), '#4b6a3e', cx + side * (w / 2 - 0.17), y + 0.05, cz);
+    put(b, s, new THREE.BoxGeometry(0.38, 0.16, d + 0.04), '#4b6a3e', cx + side * (w / 2 - 0.17), y + 0.075, cz); // sticks out past the path's sides and ends, so no faces line up
     b.as('stone');
     for (let z = -d / 2 + 0.6; z < d / 2; z += 1.4 + rand() * 1.5) {
       put(b, s, new THREE.DodecahedronGeometry(0.18 + rand() * 0.18, 0), ['#7e7e7b', '#6d706d'][Math.floor(rand() * 2)], cx + side * (w / 2 - 0.15), y + 0.05, cz + z, rand() * 6);

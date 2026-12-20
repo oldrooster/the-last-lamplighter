@@ -34,7 +34,7 @@ export function buildCave(dash) {
     let from = 12;
     for (const h of [...holes, { near: end - 14, far: end - 14 }]) {
       const len = from - h.near;
-      if (len > 0.01) b.add(new THREE.BoxGeometry(1.72, 1, len).translate(0, -0.5, 0), lane === 1 ? '#7a6f63' : '#71675c', x, 0, from - len / 2);
+      if (len > 0.01) b.add(new THREE.BoxGeometry(1.7, 1, len).translate(0, -0.5, 0), lane === 1 ? '#7a6f63' : '#71675c', x, 0, from - len / 2); // edge to edge: overlapping tops would flicker
       from = h.far;
     }
   });

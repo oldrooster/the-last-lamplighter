@@ -284,10 +284,7 @@ export function buildMeadow() {
   updates.push(mill);
 
   // --- Cliffs from the east round to behind the cottage, with the cave in them ---
-  const rock = new Batch();
-  cliffs(rock, rand);
-  caveMouth(rock);
-  scene.add(rock.mesh());
+  scene.add(buildRock().mesh());
 
   // --- The sealed gate ----------------------------------------------------
   const gate = buildGate(solids);
@@ -435,7 +432,7 @@ const DAY = { fog: '#b9c3cc', density: 0.02, hemi: ['#e8eff5', '#5d6b4c', 1.5], 
 function cottage(b, solids) {
   const { x, z } = COTTAGE, y = groundHeight(x, z), w = 7, d = 5, h = 3;
   b.as('blocks').add(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), '#8f8576', x, y, z);
-  b.as('stone').add(new THREE.BoxGeometry(w + 0.3, 0.5, d + 0.3).translate(0, 0.25, 0), '#625b52', x, y, z);
+  b.as('stone').add(new THREE.BoxGeometry(w + 0.3, 0.5, d + 0.3).translate(0, 0.2, 0), '#625b52', x, y, z); // sunk a little, so its bottom isn't the walls' bottom
   // Corner stones, bigger and paler.
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let k = 0; k < 5; k++) {
     b.add(new THREE.BoxGeometry(0.5, 0.42, 0.5).translate(sx * (w / 2 - 0.2), 0.6 + k * 0.5, sz * (d / 2 - 0.2)), k % 2 ? '#a39a8c' : '#958c7e', x, y, z);
@@ -446,7 +443,7 @@ function cottage(b, solids) {
   b.add(new THREE.BoxGeometry(w + 0.4, 0.16, 0.22).translate(0, h + 2.38, 0), '#35313b', x, y, z);
   b.as('blocks').add(new THREE.BoxGeometry(0.8, 2.4, 0.8).translate(2, h + 1.6, 0.8), '#7a6f66', x, y, z); // chimney
   b.add(new THREE.BoxGeometry(0.95, 0.18, 0.95).translate(2, h + 2.85, 0.8), '#5e564f', x, y, z);
-  b.as('planks').add(new THREE.BoxGeometry(1.2, 2, 0.12).translate(0, 1, -d / 2 - 0.04), '#5a3d28', x, y, z); // door
+  b.as('planks').add(new THREE.BoxGeometry(1.2, 2, 0.12).translate(0, 1.02, -d / 2 - 0.04), '#5a3d28', x, y, z); // door
   b.add(new THREE.BoxGeometry(1.5, 0.16, 0.5).translate(0, 2.08, -d / 2 - 0.2), '#3b2a1e', x, y, z);
   b.as('plain').add(new THREE.SphereGeometry(0.06, 6, 4).translate(0.4, 1, -d / 2 - 0.12), '#c9a44a', x, y, z); // door knob
   for (const s of [-1, 1]) {
@@ -677,7 +674,7 @@ function bridge(b, solids) {
     const px = bx + side * (w / 2 - 0.08);
     for (let k = 0; k < posts; k++) {
       const m = -half + 0.35 + k * ((2 * half - 0.7) / (posts - 1)), top = topAt(m);
-      b.add(new THREE.BoxGeometry(0.14, 1.0, 0.14).translate(0, 0.5, 0), '#5a4230', px, top - 0.05, z0 + m);
+      b.add(new THREE.BoxGeometry(0.12, 1.0, 0.12).translate(0, 0.5, 0), '#5a4230', px, top - 0.05, z0 + m);
       if (k < posts - 1) {
         const m2 = -half + 0.35 + (k + 1) * ((2 * half - 0.7) / (posts - 1)), t2 = topAt(m2), len = Math.hypot(m2 - m, t2 - top);
         const rail = new THREE.BoxGeometry(0.1, 0.1, len).rotateX(-Math.atan2(t2 - top, m2 - m));
@@ -776,9 +773,10 @@ function archway(game, solids) {
   const stones = 11;
   for (let i = 0; i < stones; i++) {
     const a = (i / (stones - 1)) * Math.PI;
-    b.add(new THREE.BoxGeometry(0.9, 0.6, 0.95).rotateZ(a).translate(Math.cos(a) * R, base + Math.sin(a) * R, 0), i % 2 ? '#8b867c' : '#7f7a71');
+    // (a little wider than the pillars, and every other stone a little deeper, so no faces line up and flicker)
+    b.add(new THREE.BoxGeometry(0.96, 0.6, i % 2 ? 0.95 : 1.01).rotateZ(a).translate(Math.cos(a) * R, base + Math.sin(a) * R, 0), i % 2 ? '#8b867c' : '#7f7a71');
   }
-  b.as('stone').add(new THREE.BoxGeometry(0.75, 1.05, 1.1).translate(0, base + R + 0.05, 0), '#9a948a'); // keystone
+  b.as('stone').add(new THREE.BoxGeometry(0.75, 1.05, 1.1).translate(0, base + R + 0.15, 0), '#9a948a'); // keystone (set a little higher than the top stone, so their faces don't line up)
   b.as('moss');
   for (const a of [0.5, 1.2, 2.3]) b.add(new THREE.BoxGeometry(0.7, 0.14, 0.9).rotateZ(a - Math.PI / 2).translate(Math.cos(a) * (R + 0.42), base + Math.sin(a) * (R + 0.42), 0), '#4f6c41');
   // Chains, and the sign hanging from them.
@@ -902,7 +900,7 @@ function oldMill(scene) {
   const b = new Batch(), x = 37.5, z = 0.5, y = groundHeight(x, z);
   b.as('blocks').add(new THREE.BoxGeometry(5, 3.6, 4).translate(0, 1.8, 0), '#857c6f', x, y, z);
   b.as('slate').add(new THREE.CylinderGeometry(0.01, 3.6, 2.4, 4, 1).rotateY(Math.PI / 4).scale(1.0, 1, 0.82).translate(0, 4.8, 0), '#4a4553', x, y, z);
-  b.as('planks').add(new THREE.BoxGeometry(1.1, 1.9, 0.1).translate(0, 0.95, 2.03), '#5a3d28', x, y, z);
+  b.as('planks').add(new THREE.BoxGeometry(1.1, 1.9, 0.1).translate(0, 0.97, 2.03), '#5a3d28', x, y, z);
   b.add(new THREE.BoxGeometry(0.9, 0.8, 0.1).translate(-1.6, 2.3, 2.03), '#2a2420', x, y, z);
   scene.add(b.mesh());
   // The wheel turns slowly in the stream.
@@ -930,7 +928,16 @@ const CAVE_A = Math.atan2(CAVE.z, CAVE.x); // the cave's direction (radians)
 const OPEN_W = 2.5, OPEN_H = 4.8, TUNNEL = 9; // the opening's half-width and height, and the tunnel's depth
 const faceAt = (a) => naturalEdge(a) + 1; // how far out the cliff face is, in direction `a` (degrees)
 const polar = (ang, r) => [Math.cos(ang) * r, Math.sin(ang) * r];
-const faceYaw = (ang) => -ang - Math.PI / 2; // turns a box's x along the face (its z then points in)
+const faceYaw = (ang) => -ang - Math.PI / 2;
+const caveFloor = () => { const [x, z] = polar(CAVE_A, faceAt(CAVE_A * 180 / Math.PI)); return groundHeight(x, z); }; // turns a box's x along the face (its z then points in)
+
+/** The cliffs and the cave mouth, as one Batch, always the same (so the tests check exactly what is drawn). */
+export function buildRock() {
+  const rock = new Batch(), rand = seeded(53);
+  cliffs(rock, rand);
+  caveMouth(rock);
+  return rock;
+}
 
 /** The mouth of the Rumbling Cave: a dark tunnel into the cliff, framed in timber like an old mine. */
 function caveMouth(b) {
@@ -942,15 +949,16 @@ function caveMouth(b) {
   const shades = ['#2c2926', '#171513', '#0b0a09', '#050404'];
   const part = TUNNEL / shades.length;
   shades.forEach((c, i) => {
-    const d = part * (i + 0.5);
+    // Each deeper section steps back a couple of centimetres, so no two faces line up.
+    const d = part * (i + 0.5), step = i * 0.03;
     b.as('stone');
     for (const side of [-1, 1]) {
-      const [wx, wz] = at(side * (OPEN_W + 0.6), d);
-      b.add(new THREE.BoxGeometry(1.2, OPEN_H + 0.4, part + 0.05).translate(0, (OPEN_H + 0.4) / 2 - 0.3, 0), c, wx, y, wz, yaw);
+      const [wx, wz] = at(side * (OPEN_W + 0.6 + step), d);
+      b.add(new THREE.BoxGeometry(1.2, OPEN_H + 0.4, part + 0.05).translate(0, (OPEN_H + 0.4) / 2 - 0.3 - step, 0), c, wx, y, wz, yaw);
     }
     const [rx, rz] = at(0, d);
-    b.add(new THREE.BoxGeometry(OPEN_W * 2 + 2.4, 1.2, part + 0.05).translate(0, OPEN_H + 0.6, 0), c, rx, y, rz, yaw);
-    b.as('plain').add(new THREE.BoxGeometry(OPEN_W * 2 + 0.2, 0.3, part + 0.05).translate(0, -0.1, 0), c, rx, y, rz, yaw);
+    b.add(new THREE.BoxGeometry(OPEN_W * 2 + 2.5 + step * 2, 1.2, part + 0.05).translate(0, OPEN_H + 0.6 + step, 0), c, rx, y, rz, yaw);
+    b.as('plain').add(new THREE.BoxGeometry(OPEN_W * 2 + 0.2 + step * 2, 0.3, part + 0.05).translate(0, -0.1 - step, 0), c, rx, y, rz, yaw);
   });
   // Pitch black at the back.
   const [bx, bz] = at(0, TUNNEL - 0.05);
@@ -978,36 +986,40 @@ function cliffs(b, rand) {
   const was = b.kind, greys = ['#7b7670', '#6e6a64', '#857f76', '#736d66', '#68645e'];
   const span = (CLIFFS[1] - CLIFFS[0]) * Math.PI / 180;
   // Two rows: the face, and taller rock behind it, so the top edge is ragged.
-  for (const [out, deep, low, high, seg] of [[0, 7, 30, 40, 1.7], [6, 9, 40, 54, 2.6]]) {
-    let a = CLIFFS[0] * Math.PI / 180;
+  for (const [out, deep, low, high, seg, sink] of [[0, 7, 30, 40, 1.7, 1.5], [6, 9, 40, 54, 2.6, 1.55]]) {
+    let a = CLIFFS[0] * Math.PI / 180, n = 0;
     const end = CLIFFS[1] * Math.PI / 180;
     while (a <= end) {
       const r = faceAt(a * 180 / Math.PI) + out, step = seg / r, w = seg * 1.18;
       const fromEnd = Math.min(a - CLIFFS[0] * Math.PI / 180, end - a) / span; // lower near the two ends
-      const h = (low + rand() * (high - low)) * Math.min(1, 0.45 + fromEnd * 6);
-      const inset = rand() * 0.45, [x, z] = polar(a, r + inset), y = groundHeight(x, z) - 1.5, yaw = faceYaw(a) + (rand() - 0.5) * 0.08;
+      const inset = rand() * 0.45, [x, z] = polar(a, r + inset), yaw = faceYaw(a) + (n % 2 ? 0.012 : -0.012); // neighbours never parallel
+      // Bottoms and tops sit on fixed steps (each row and each neighbour on its own), so no
+      // two pieces ever share a face and flicker.
+      const k = n++ % 4, lift = out ? 0.125 : 0;
+      const y = Math.floor(groundHeight(x, z) - sink) - k * 0.25 - lift;
+      const h = Math.round((y + (low + rand() * (high - low)) * Math.min(1, 0.45 + fromEnd * 6)) * 2) / 2 + k * 0.1 + lift * 0.32 - y;
       // Over the cave the rock only starts above the opening.
       const side = (a - CAVE_A) * r, overCave = Math.abs(side) < OPEN_W + w / 2 + 0.2;
-      const bottom = overCave ? groundHeight(...polar(CAVE_A, faceAt(CAVE_A * 180 / Math.PI))) - y + OPEN_H + 1.1 : 0;
+      const bottom = overCave ? caveFloor() - y + OPEN_H + 1.25 + k * 0.1 + lift * 0.4 : 0;
       const c = greys[Math.floor(rand() * greys.length)];
       b.as('stone').add(new THREE.BoxGeometry(w, h - bottom, deep).translate(0, bottom + (h - bottom) / 2, -deep / 2), c, x, y, z, yaw);
       // Layers in the rock: thin bands, barely sticking out, so the face stays straight up.
-      if (!out) {
+      if (!out && !overCave) {
         for (let k = 0; k < 3; k++) {
           const ly = Math.max(bottom + 0.5, h * (0.15 + k * 0.28 + rand() * 0.1));
-          b.add(new THREE.BoxGeometry(w + 0.02, 0.35 + rand() * 0.4, 0.3).translate(0, ly, 0.05), '#5f5b55', x, y, z, yaw);
+          b.add(new THREE.BoxGeometry(w + 0.12, 0.35 + rand() * 0.4, 0.3).translate(0, ly, 0.05), '#5f5b55', x, y, z, yaw);
         }
       }
-      b.as('moss').add(new THREE.BoxGeometry(w, 0.5, deep).translate(0, h, -deep / 2), '#4d6a40', x, y, z, yaw);
+      b.as('moss').add(new THREE.BoxGeometry(w + 0.1, 0.5, deep + 0.1).translate(0, h, -deep / 2), '#4d6a40', x, y, z, yaw); // a little wider than the rock, so no faces line up
       a += step;
     }
   }
   // Two solid pillars of rock either side of the cave mouth, so its edges are clean.
   const r0 = faceAt(CAVE_A * 180 / Math.PI);
   for (const sgn of [-1, 1]) {
-    const lat = sgn * (OPEN_W + 1.3), [x, z] = polar(CAVE_A, r0);
+    const lat = sgn * (OPEN_W + 1.42), [x, z] = polar(CAVE_A, r0); // set back a little from the tunnel walls
     const px = x - Math.sin(CAVE_A) * lat, pz = z + Math.cos(CAVE_A) * lat;
-    b.as('stone').add(new THREE.BoxGeometry(2.6, 30, 7).translate(0, 15, -3.5), '#6e6a64', px, groundHeight(px, pz) - 1.5, pz, faceYaw(CAVE_A));
+    b.as('stone').add(new THREE.BoxGeometry(2.6, 30, 7).translate(0, 15, -3.5), '#6e6a64', px, groundHeight(px, pz) - 2.1, pz, faceYaw(CAVE_A));
   }
   // Fallen rocks at the foot (but not in front of the cave).
   b.as('stone');
@@ -1049,8 +1061,8 @@ function buildGate(solids) {
   for (let x = -30; x <= 30; x += 2) {
     if (Math.abs(x) < 2.6) continue;
     const gy = groundHeight(GATE.x + x, GATE.z) - y, h = 2.4 + ((x * 13) % 5) * 0.08;
-    b.as('blocks').add(new THREE.BoxGeometry(2.05, h + 1, 1.1).translate(0, (h - 1) / 2, 0), x % 4 ? '#6d7173' : '#646a6c', x, gy, 0);
-    b.as('moss').add(new THREE.BoxGeometry(2.1, 0.18, 1.2).translate(0, h, 0), '#4b6a41', x, gy, 0);
+    b.as('blocks').add(new THREE.BoxGeometry(2.05, h + 1, x % 4 ? 1.1 : 1.14).translate(0, (h - 1) / 2, 0), x % 4 ? '#6d7173' : '#646a6c', x, gy, 0); // every other block a little deeper, so their faces don't line up
+    b.as('moss').add(new THREE.BoxGeometry(1.94, x % 4 ? 0.18 : 0.22, 1.2).translate(0, h, 0), '#4b6a41', x, gy, 0); // no wider than its block, so it never lies on the next one
     if ((x * 7) % 3 === 0) b.add(new THREE.BoxGeometry(0.9, 0.6, 0.06).translate(0.3, h - 0.4, 0.56), '#4b6a41', x, gy, 0);
   }
   for (const side of [-1, 1]) {

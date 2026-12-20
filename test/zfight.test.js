@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { findZFights } from '../src/zfight.js';
+import { Batch } from '../src/build.js';
+import { buildRock } from '../src/meadow.js';
+import { GAMES, ARCH_IN, naturalEdge, angleOf, blockedAt } from '../src/zone.js';
+
+test('the checker spots two boxes sharing a face, and ignores ones that are apart', () => {
+  const b = new Batch();
+  b.add(new THREE.BoxGeometry(2, 1, 1), '#ff0000', 0, 0, 0);
+  b.add(new THREE.BoxGeometry(1, 0.5, 1), '#00ff00', 0, 0.25, 0); // same front, back and top faces
+  assert.ok(findZFights(b.parts).length > 0);
+  const c = new Batch();
+  c.add(new THREE.BoxGeometry(2, 1, 1), '#ff0000', 0, 0, 0);
+  c.add(new THREE.BoxGeometry(1, 0.5, 1.1), '#00ff00', 0, 0.3, 0); // pokes out a little everywhere
+  assert.deepEqual(findZFights(c.parts), []);
+});
+
+test('no z-fighting in the cliffs or the cave mouth', () => {
+  const fights = findZFights(buildRock().parts);
+  assert.deepEqual(fights, [], `${fights.length} pairs of surfaces flicker, first at ${JSON.stringify(fights[0]?.at)}`);
+});
+
+test('no z-fighting anywhere: the Meadow, the Whispering Wood and the Rumbling Cave', async () => {
+  // Just enough of a browser for the signs' canvases.
+  globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) }) };
+  globalThis.window ??= { innerWidth: 1000 };
+  // Check every Batch as it is turned into a mesh.
+  const problems = [], mesh = Batch.prototype.mesh;
+  Batch.prototype.mesh = function (...args) {
+    const fights = findZFights(this.parts);
+    if (fights.length) problems.push(`${fights.length} pair(s), first at ${fights[0].at.join(', ')} (${new Error().stack.split('\n')[2].trim()})`);
+    return mesh.apply(this, args);
+  };
+  try {
+    const { buildMeadow } = await import('../src/meadow.js');
+    const { buildWood } = await import('../src/wood.js');
+    const { buildCourse } = await import('../src/course.js');
+    const { buildCave } = await import('../src/cave.js');
+    const { buildDash } = await import('../src/runner.js');
+    const wood = (await import('../src/levels/whisperingWood.js')).default, cave = (await import('../src/levels/rumblingCave.js')).default;
+    buildMeadow();
+    buildWood(buildCourse(wood));
+    buildCave(buildDash(cave));
+  } finally {
+    Batch.prototype.mesh = mesh;
+  }
+  assert.deepEqual(problems, []);
+});
+
+test('the wood and cave archways stand at the edge, so Wren cannot get behind them', () => {
+  for (const g of GAMES.filter((x) => x.id !== 'mill')) {
+    const r = Math.hypot(g.x, g.z), edge = naturalEdge(angleOf(g.x, g.z)), all = new Set(GAMES.map((x) => x.id));
+    assert.ok(Math.abs(edge - r - ARCH_IN) < 0.05, g.id);
+    // Just behind the archway is already past the edge.
+    assert.notEqual(blockedAt((g.x / r) * (r + 0.6), (g.z / r) * (r + 0.6), all), null, g.id);
+  }
+});

@@ -6,12 +6,6 @@
 // each game's archway. Finishing a game lights its lantern, and the fog rolls back
 // from that side. Finish all three and the fog lifts from the Meadow completely.
 
-/** The games in the Meadow. The mill is still a placeholder. */
-export const GAMES = [
-  { id: 'wood', name: 'The Whispering Wood', x: -35, z: -5, ready: true },
-  { id: 'cave', name: 'The Rumbling Cave', x: -28, z: 22, ready: true },
-  { id: 'mill', name: 'The Old Mill', x: 31, z: 3, ready: false },
-];
 export const GATE = { x: 0, z: -34 };
 
 /** How far out the land goes, by direction (degrees, 0 = east, 90 = south): [angle, distance]. */
@@ -19,11 +13,28 @@ const NATURAL = [
   [-180, 38], [-150, 41], [-125, 46], [-90, 48], [-50, 46], [0, 46],
   [40, 40], [90, 36], [130, 39], [150, 38.5], [180, 38],
 ];
+export const ARCH_IN = 0.5; // how far inside the edge an archway stands
+
+/**
+ * The games in the Meadow. The mill is still a placeholder. The wood's and the cave's
+ * archways stand right on the edge of the land, so Wren can't walk round behind them.
+ */
+export const GAMES = [
+  { id: 'wood', name: 'The Whispering Wood', ...atEdge(-35, -5), ready: true },
+  { id: 'cave', name: 'The Rumbling Cave', ...atEdge(-28, 22), ready: true },
+  { id: 'mill', name: 'The Old Mill', x: 31, z: 3, ready: false },
+];
 /** Cliffs run from here to here (degrees); the rest of the edge is forest. */
 export const CLIFFS = [-45, 150];
 
 export const FOG_BASE = 33; // how far the fog lets her go before any game is finished
 const RANGE = 80; // how far a lit lantern pushes the fog back
+
+/** The point in the direction of (x, z) just inside the edge of the land (where the archways go). */
+function atEdge(x, z) {
+  const a = Math.atan2(z, x), r = naturalEdge(a * 180 / Math.PI) - ARCH_IN;
+  return { x: +(Math.cos(a) * r).toFixed(2), z: +(Math.sin(a) * r).toFixed(2) };
+}
 
 export const angleOf = (x, z) => Math.atan2(z, x) * 180 / Math.PI;
 const wrap = (d) => ((d + 540) % 360) - 180;

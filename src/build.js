@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { setSurface, textured } from './surfaces.js';
+import { findZFights } from './zfight.js';
 
 /** A repeatable random number generator, so the world looks the same every time. */
 export function seeded(seed = 1) {
@@ -125,7 +126,12 @@ export class Batch {
   }
   /** Adds an already placed geometry (its own matrix applied by the caller). */
   addPlaced(geo, color) { return this.add(geo, color); }
-  mesh(opts = {}) {
+  mesh(opts = {}, name = '') {
+    // While developing, warn about surfaces that would flicker (z-fighting).
+    if (import.meta.env?.DEV) {
+      const fights = findZFights(this.parts);
+      if (fights.length) console.warn(`z-fighting${name ? ` in ${name}` : ''}: ${fights.length} pair(s), e.g. at`, fights.slice(0, 5).map((f) => f.at.join(', ')).join(' | '));
+    }
     const geo = mergeGeometries(this.parts);
     for (const p of this.parts) p.dispose();
     this.parts = [];
@@ -135,6 +141,13 @@ export class Batch {
   }
 }
 
+/**
+ * A slight lean, different for every tree and every piece of it, worked out from where it
+ * stands. Pieces turned only about the upright axis can line up exactly with a neighbour's
+ * and flicker (z-fighting); a lean as well makes that practically impossible.
+ */
+const tilt = (x, z, i) => ((Math.abs(Math.sin(x * 12.9898 + z * 78.233 + i * 37.719) * 43758.5453) % 1) - 0.5) * 0.08;
+
 /** A tall dark fir: stacked cones of needles. */
 export function firTree(b, rand, x, y, z, s = 1) {
   const was = b.kind, h = (6 + rand() * 3) * s;
@@ -143,7 +156,7 @@ export function firTree(b, rand, x, y, z, s = 1) {
   const tiers = 4;
   for (let i = 0; i < tiers; i++) {
     const r = (2 - i * 0.4) * s, at = h * 0.25 + i * h * 0.18;
-    b.add(new THREE.ConeGeometry(r, h * 0.36, 7).translate(0, at + h * 0.18, 0), ['#2c4a37', '#325239', '#28432f'][i % 3], x, y, z, rand() * 6);
+    b.add(new THREE.ConeGeometry(r, h * 0.36, 7).rotateX(tilt(x, z, i)).translate(0, at + h * 0.18, 0), ['#2c4a37', '#325239', '#28432f'][i % 3], x, y, z, rand() * 6);
   }
   b.as(was);
   return h;
@@ -173,7 +186,8 @@ export function spookyTree(b, rand, x, y, z, s = 1, crown = ['#34503a', '#3d5a3c
   const blobs = 3 + Math.floor(rand() * 3);
   for (let i = 0; i < blobs; i++) {
     const r = (1.2 + rand() * 1.2) * s;
-    const blob = new THREE.IcosahedronGeometry(r, 0).scale(1, 0.75, 1).translate((rand() - 0.5) * 2.4 * s - Math.sin(lean) * h, h + (rand() - 0.3) * 1.6 * s, (rand() - 0.5) * 2.4 * s);
+    // Each blob turned its own way, so the faces of neighbouring blobs never line up and flicker.
+    const blob = new THREE.IcosahedronGeometry(r, 0).rotateY(i * 1.7 + r * 5).rotateX(tilt(x, z, i)).scale(1, 0.75, 1).translate((rand() - 0.5) * 2.4 * s - Math.sin(lean) * h, h + (rand() - 0.3) * 1.6 * s, (rand() - 0.5) * 2.4 * s);
     b.add(blob, crown[Math.floor(rand() * crown.length)], x, y, z, 0);
   }
   // A few strands of hanging moss
