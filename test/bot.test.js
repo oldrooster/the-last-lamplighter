@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { buildCourse, CourseSim, nearestOnPath } from '../src/course.js';
 import { Body, floorBelow, topOf, MOVE, toWorld, toLocal, turn } from '../src/physics.js';
 import wood from '../src/levels/whisperingWood.js';
+import mill from '../src/levels/oldMill.js';
 
 const DT = 1 / 120;
 
@@ -21,15 +22,15 @@ export function botRun(level, limit = 300) {
   const course = buildCourse(level), sim = new CourseSim(course), body = new Body();
   const start = course.checkpoints[0];
   body.place(start.x, start.y, start.z);
-  let t = 0, waiting = 0, hold = 0, target = null, at = 0;
-  const steps = course.solids.filter((s) => s.kind === 'box');
+  let t = 0, waiting = 0, hold = 0, target = null, at = 0, ground = start.y;
+  const steps = course.solids.filter((s) => s.kind === 'box' || s.look === 'gear');
 
   /** What to stand on near the path, d metres ahead: the solid nearest the middle there. */
   const footAt = (d, y) => {
     const sp = along(course, at, d);
     let best = null, bd = 2.6;
     for (const s of steps) {
-      if (s.off || topOf(s) > y + 2.2) continue;
+      if (s.off || topOf(s) > y + 2.2 || topOf(s) < y - 2.5) continue; // (not a floor far below, in the mill)
       if (s.kind === 'box' && toLocal({ x: s.o[0], z: s.o[1], yaw: s.yaw }, sp.x, sp.z).every((v, k) => v >= [s.min[0], s.min[2]][k] - 0.3 && v <= [s.max[0], s.max[2]][k] + 0.3)) return s;
       const [cx, cz] = centre(s), dd = Math.hypot(cx - sp.x, cz - sp.z);
       if (dd < bd) { bd = dd; best = s; }
@@ -44,11 +45,15 @@ export function botRun(level, limit = 300) {
     at = nearestOnPath(course, p.x, p.z, at);
     const here = course.spine[at];
     if (here.dist >= course.finish.dist) return { finished: true, t };
+    if (course.lever && here.dist > course.lever.dist) sim.power();
+    // In the mill, a drop of more than 4 m is a fall (onto a floor far below).
+    if (body.grounded) ground = p.y;
+    else if (p.y < ground - 4) return { finished: false, fell: true, dist: here.dist, t };
 
     // Head for the next thing to stand on, in the path's frame.
     const yaw = along(course, at, 2).yaw, frame = { x: p.x, z: p.z, yaw };
     const next = footAt(2.2, p.y) ?? footAt(0.8, p.y);
-    const aim = target ?? (next ? centre(next) : [here.x, here.z]);
+    const aim = target ? centre(target) : next ? centre(next) : [here.x, here.z];
     const [ax] = toLocal(frame, aim[0], aim[1]);
     const local = { x: Math.max(-1, Math.min(1, ax * 2)), z: -1 };
 
@@ -63,18 +68,24 @@ export function botRun(level, limit = 300) {
       let land = null;
       for (let d = 0.8; d <= 4.2 && edgeSoon; d += 0.1) {
         const s = footAt(d, p.y);
-        if (s && topOf(s) > p.y - 1.2 && topOf(s) <= p.y + 1.9 && !s.crumble?.state?.startsWith('f')) {
-          const [cx, cz] = centre(s);
-          if (Math.hypot(cx - p.x, cz - p.z) > 1) { land = s; break; }
+        // (A waterwheel's bucket only on its way up, and not too high yet.)
+        const rising = !s?.motion?.wheel || (Math.sin(s.motion.phase + (sim.t / s.motion.wheel.period) * Math.PI * 2) > 0.15 && topOf(s) < p.y + 0.8);
+        if (s && rising && topOf(s) > p.y - 1.2 && topOf(s) <= p.y + 1.9 && !s.crumble?.state?.startsWith('f')) {
+          const [cx, cz] = centre(s), [, ahead] = toLocal({ x: p.x, z: p.z, yaw }, cx, cz);
+          if (Math.hypot(cx - p.x, cz - p.z) > 1 && ahead < 0) { land = s; break; } // (only things in front)
         }
       }
-      if (wall) {
+      const ride = body.on?.motion?.wheel;
+      if (ride && topOf(body.on) < ride.y + ride.R * 2 - 0.4) {
+        local.z = 0; // riding a bucket up: stay on until it is near the top
+        local.x = 0;
+      } else if (wall) {
         hold = 0.5;
         body.pressJump();
       } else if (land && !edge) {
         // Run on to the edge, then jump.
       } else if (land) {
-        target = centre(land);
+        target = land; // (followed as it moves)
         hold = 0.5;
         body.pressJump();
         waiting = 0;
@@ -91,7 +102,7 @@ export function botRun(level, limit = 300) {
       if (hold <= 0) body.releaseJump();
       // Steer in the air towards the middle of where it means to land.
       if (target) {
-        const [tx, tz] = toLocal(frame, target[0], target[1]);
+        const [tx, tz] = toLocal(frame, ...centre(target));
         local.x = Math.max(-1, Math.min(1, tx * 1.5));
         local.z = Math.max(-1, Math.min(1, tz * 1.5));
       }
@@ -108,4 +119,11 @@ test('a simple bot can run the whole Whispering Wood', () => {
   assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
   assert.ok(r.t < wood.parTime, `bot took ${r.t.toFixed(1)} s, target is ${wood.parTime} s`);
   console.log(`  bot finished in ${r.t.toFixed(1)} s (target ${wood.parTime} s)`);
+});
+
+test('a simple bot can climb the whole Old Mill', () => {
+  const r = botRun(mill);
+  assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
+  assert.ok(r.t < mill.parTime, `bot took ${r.t.toFixed(1)} s, target is ${mill.parTime} s`);
+  console.log(`  bot finished the mill in ${r.t.toFixed(1)} s (target ${mill.parTime} s)`);
 });

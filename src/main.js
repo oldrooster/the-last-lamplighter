@@ -7,11 +7,14 @@ import { buildCave } from './cave.js';
 import caveLevel from './levels/rumblingCave.js';
 import { buildCourse, CourseSim, nearestOnPath } from './course.js';
 import { buildWood } from './wood.js';
+import { buildMill } from './mill.js';
+import { Follower } from './flicker.js';
 import { Wren } from './wren.js';
 import { Input } from './input.js';
 import { Graphics } from './graphics.js';
 import { wakeAudio, setMood, tickAudio, sfx, setMusic, setEffects } from './audio.js';
 import woodLevel from './levels/whisperingWood.js';
+import millLevel from './levels/oldMill.js';
 import { HEARTS, TASKS, GATE_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
@@ -31,6 +34,16 @@ const meadow = buildMeadow();
 const course = buildCourse(woodLevel);
 const wood = buildWood(course);
 const sim = new CourseSim(course);
+const millCourse = buildCourse(millLevel);
+const mill = buildMill(millCourse);
+const millSim = new CourseSim(millCourse);
+/** The games that are a path to follow: their course, how they look, and what moves on them. */
+const PATHS = {
+  wood: { level: woodLevel, course, view: wood, sim, cam: { up: 4.3, back: 7.8 }, start: 'Reach the great lantern!' },
+  mill: { level: millLevel, course: millCourse, view: mill, sim: millSim, cam: { up: 3.6, back: 7.0 }, start: 'Pull the lever, then climb!' },
+};
+let pc = PATHS.wood; // the path game being played (or last played)
+const flicker = new Follower(); // once freed from the mill, he follows Wren everywhere
 const dash = buildDash(caveLevel);
 const cave = buildCave(dash);
 const dashSim = new DashSim(dash);
@@ -38,13 +51,14 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [meadow.scene, wood.scene, cave.scene];
+graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
 function setTime(time) {
   const day = time !== 'night', exposure = meadow.setTime(day);
   wood.setTime(day);
+  mill.setTime(day);
   cave.setTime(day);
   renderer.toneMappingExposure = exposure;
   wren.lightPower = day ? 0 : 3;
@@ -61,13 +75,14 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, wood, cave };
+const PLACES = { meadow, wood, cave, mill };
 const scene = () => PLACES[place].scene;
-const world = () => (place === 'meadow' ? meadow.world : course);
+const world = () => (place === 'meadow' ? meadow.world : pc.course);
 
 /** What each game needs: its level, how many coins it has, and how to start it. */
 const PLAY = {
-  wood: { level: woodLevel, coins: () => course.coins.length, start: () => startRun(), finish: ['Reach the great lantern', 'Light it to finish'], none: 'Three embers wait in the wood.' },
+  wood: { level: woodLevel, coins: () => course.coins.length, start: () => startRun('wood'), finish: ['Reach the great lantern', 'Light it to finish'], none: 'Three embers wait in the wood.' },
+  mill: { level: millLevel, coins: () => millCourse.coins.length, start: () => startRun('mill'), finish: ['Climb to the lantern at the top', 'Light it to finish'], none: 'Three embers wait in the mill.' },
   cave: { level: caveLevel, coins: () => dash.coins.length, start: () => startDash(), finish: ['Reach the light at the end', 'And light the lantern there'], none: 'Three embers wait in the cave.' },
 };
 
@@ -76,11 +91,13 @@ function showProgress() {
   meadow.setProgress(save);
   wood.setCleared(!!save.embers.wood?.finish);
   cave.setCleared(!!save.embers.cave?.finish);
+  mill.setCleared(!!save.embers.mill?.finish);
 }
 
 function goTo(where) {
   place = where;
   wren.addTo(scene());
+  if (save.flicker) flicker.addTo(scene());
   setMood(where);
 }
 
@@ -98,6 +115,7 @@ for (const c of meadow.coins) if (save.meadowCoins.includes(c.id)) c.mesh.visibl
 if (save.gateOpen) meadow.gate.unlock(true);
 if (save.embers.wood?.secret) wood.hideSecret();
 if (save.embers.cave?.secret) cave.hideSecret();
+if (save.embers.mill?.secret) mill.hideSecret();
 showProgress();
 
 goTo('meadow');
@@ -371,7 +389,7 @@ function stepBody(dt, wish, w, before) {
 // --- Level card ------------------------------------------------------------
 const TASK_TEXT = {
   finish: () => PLAY[game].finish,
-  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, game === 'cave' ? 'Use the boost pads!' : 'Run, Wren, run!'],
+  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!' }[game] ?? 'Run, Wren, run!'],
   coins: () => [`Collect all ${PLAY[game].coins()} flame coins`, 'In a single run'],
 };
 function emberList(el, got, fresh = []) {
@@ -409,37 +427,39 @@ $('c-back').addEventListener('click', () => {
 $('c-go').addEventListener('click', () => { $('card').hidden = true; fade(PLAY[game].start); });
 
 // --- The run -----------------------------------------------------------------
-function startRun() {
+function startRun(id = game) {
   $('intro').hidden = $('title').hidden = true;
-  game = 'wood';
-  if (place !== 'wood') goTo('wood');
+  game = id;
+  pc = PATHS[id];
+  if (place !== id) goTo(id);
   state = 'run';
   paused = false;
-  Object.assign(run, { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, over: false });
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, over: false, cutscene: false });
   run.got.clear();
-  wood.reset();
-  sim.reset();
+  pc.view.reset(!!save.flicker);
+  pc.sim.restart();
   respawn();
   $('hud').hidden = false;
   $('timer').classList.remove('fast');
   $('timer').textContent = formatTime(0);
   hud();
-  toast('<b>The Whispering Wood</b>Reach the great lantern!', 2.6);
+  toast(`<b>${pc.level.name}</b>${pc.start}`, 2.6);
 }
 
 function respawn() {
-  const cp = course.checkpoints[run.checkpoint];
+  const course = pc.course, cp = course.checkpoints[run.checkpoint];
   body.place(cp.x, cp.y + 0.05, cp.z);
   wren.heading = cp.yaw + Math.PI;
   wren.tailReady = false;
-  sim.reset();
+  pc.sim.reset();
+  run.ground = cp.y;
   run.at = nearestOnPath(course, cp.x, cp.z);
   run.yaw = cp.yaw;
   cam.target.set(cp.x, cp.y, cp.z);
 }
 
 function playRun(dt) {
-  const m = input.move();
+  const { course, view, sim } = pc, m = input.move();
   if (!run.started && (m.x || m.y || body.held)) run.started = true;
   if (run.started && !run.over) run.time += dt;
 
@@ -454,7 +474,7 @@ function playRun(dt) {
     if (!run.got.has(i) && near(c, 0.95)) {
       run.got.add(i);
       run.coins++;
-      wood.coins[i].visible = false;
+      view.coins[i].visible = false;
       sfx.coin();
       hud();
     }
@@ -464,18 +484,25 @@ function playRun(dt) {
   for (let i = run.checkpoint + 1; i < course.checkpoints.length; i++) {
     if (here.dist > course.checkpoints[i].dist && body.grounded) {
       run.checkpoint = i;
-      wood.lightCheckpoint(i);
+      view.lightCheckpoint(i);
       sfx.checkpoint();
     }
   }
 
+  // The lever: the sluice opens, the wheel turns, and the whole mill wakes up.
+  if (course.lever && !sim.powered && here.dist > course.lever.dist) {
+    sim.power();
+    sfx.lever();
+    toast('<b>Clunk!</b>Water rushes into the race. The great wheel groans… and turns. Everything inside starts to move!', 4);
+  }
+
   // The hidden ember.
-  if (!save.embers.wood?.secret && near(course.secret, 1.3)) {
-    (save.embers.wood ??= {}).secret = true;
+  if (!save.embers[game]?.secret && near(course.secret, 1.3)) {
+    (save.embers[game] ??= {}).secret = true;
     persist();
-    wood.hideSecret();
+    view.hideSecret();
     sfx.ember();
-    toast('<b>A secret ember!</b>Hidden high above the path…', 4);
+    toast(`<b>A secret ember!</b>${game === 'mill' ? 'Up on the weathervane, above the whole mill…' : 'Hidden high above the path…'}`, 4);
     hud();
   }
 
@@ -485,7 +512,9 @@ function playRun(dt) {
     const hit = sim.hazardAt(body);
     if (hit) hurt(hit);
   }
-  if (body.pos.y < course.killY) {
+  // A long drop (off one floor of the mill onto another) counts as a fall.
+  if (body.grounded) run.ground = body.pos.y;
+  if (body.pos.y < course.killY || body.pos.y < run.ground - (pc.level.fallDrop ?? Infinity)) {
     sfx.fall();
     run.hearts--;
     hud();
@@ -508,8 +537,8 @@ function playRun(dt) {
   cam.target.x += (here.x + rx * lean + (body.pos.x - here.x - rx * side) - cam.target.x) * k;
   cam.target.z += (here.z + rz * lean + (body.pos.z - here.z - rz * side) - cam.target.z) * k;
   cam.target.y += (wantY - cam.target.y) * (1 - Math.exp(-dt * (body.grounded ? 5 : 2)));
-  const [bx, bz] = turn(run.yaw, 0, 7.8), [fx, fz] = turn(run.yaw, 0, -5);
-  camera.position.set(cam.target.x + bx, cam.target.y + 4.3, cam.target.z + bz);
+  const [bx, bz] = turn(run.yaw, 0, pc.cam.back), [fx, fz] = turn(run.yaw, 0, -5);
+  camera.position.set(cam.target.x + bx, cam.target.y + pc.cam.up, cam.target.z + bz);
   camera.lookAt(cam.target.x + fx, cam.target.y + 1, cam.target.z + fz);
 }
 
@@ -543,10 +572,33 @@ function finishRun() {
   persist();
   showProgress();
   hud();
+  if (game === 'mill' && !save.flicker) return freeFlicker(result);
   setTimeout(() => showResults(result), 1300);
 }
 
+/** The first time the mill's lantern is lit: Flicker flies out of it, and stays with Wren. */
+function freeFlicker(result) {
+  save.flicker = true;
+  persist();
+  const at = mill.flicker.getWorldPosition(new THREE.Vector3());
+  mill.freeFlicker();
+  flicker.addTo(mill.scene);
+  flicker.pos.copy(at);
+  flicker.ready = true;
+  flicker.wait = 1.2; // he blinks in the light for a moment first
+  run.cutscene = true;
+  wren.heading = Math.atan2(at.x - body.pos.x, at.z - body.pos.z); // she turns to look up at the lantern
+  const lines = [
+    '<b>A voice from the lantern</b>“Light! Real light! Oh, thank you, thank you!”',
+    '<b>Flicker</b>“I’m Flicker. Hazel left me here to keep the miller’s lantern burning… then the fog came, and snuffed me nearly out.”',
+    '<b>Flicker</b>“She went north, Wren. Through the old gate, into the fog. Let me come with you. We’ll find her together!”',
+  ];
+  lines.forEach((l, i) => setTimeout(() => { sfx.flicker(); toast(l, 4.2); }, 900 + i * 4400));
+  setTimeout(() => showResults(result), 900 + lines.length * 4400);
+}
+
 function showResults({ got, fresh }) {
+  run.cutscene = false;
   input.reset();
   $('r-title').textContent = fresh.length ? 'The lantern is lit!' : 'Lit again!';
   emberList($('r-embers'), save.embers[game], fresh);
@@ -730,8 +782,20 @@ function frame(now) {
   }
 
   if (place === 'meadow') meadow.update(time, dt);
-  else if (place === 'wood') wood.update(time, dt, sim);
+  else if (PATHS[place]) PATHS[place].view.update(time, dt, PATHS[place].sim, body);
   else cave.update(time, dt, dashSim);
+  flicker.mesh.visible = !!save.flicker && state !== 'title' && state !== 'intro';
+  if (flicker.mesh.visible) {
+    if (flicker.wait > 0) { flicker.wait -= dt; flicker.mesh.position.copy(flicker.pos); flicker.mesh.userData.update(time, dt); }
+    else flicker.update(time, paused ? 0 : dt, body.pos, wren.heading);
+  }
+  if (run.cutscene && state === 'panel') {
+    // Close up on Wren and Flicker, from in front of her.
+    const h = wren.heading, want = new THREE.Vector3(body.pos.x + Math.sin(h) * 4, body.pos.y + 2.2, body.pos.z + Math.cos(h) * 4);
+    camera.position.lerp(want, 1 - Math.exp(-dt * 2));
+    cam.look.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.5, body.pos.z), 1 - Math.exp(-dt * 3));
+    camera.lookAt(cam.look);
+  }
   const floor = place === 'cave' ? (dashSim.floorAt(dashSim.x, dashSim.z) ? 0 : -20) : floorBelow(world(), body.pos.x, body.pos.z, body.pos.y + 0.1).y;
   wren.update(paused ? 0 : dt, body.pos, body.vel, body.grounded, floor, run.hurt > 0 && place !== 'meadow' && Math.floor(time * 12) % 2 === 0);
   if (place !== 'meadow' && state === 'run' && !paused) {
@@ -754,4 +818,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { body, save, course, sim, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard };
+window.lamplighter = { body, save, course, sim, mill, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

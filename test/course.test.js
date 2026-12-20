@@ -91,3 +91,77 @@ test('the path bends, and its bends have no holes', () => {
     }
   }
 });
+
+// --- The Old Mill ------------------------------------------------------------
+import mill from '../src/levels/oldMill.js';
+import { MILLSTONE } from '../src/course.js';
+
+test('the Old Mill has a lever, gears, wheels, millstones, checkpoints, a finish and a secret', () => {
+  const c = buildCourse(mill);
+  assert.ok(c.lever && c.gears.length >= 6 && c.wheels.length >= 2 && c.sweeps.length >= 2);
+  assert.ok(c.coins.length >= 40, `${c.coins.length} coins`);
+  assert.ok(c.checkpoints.length >= 6 && c.finish && c.secret);
+});
+
+test('no floor of the mill runs over another with too little headroom', () => {
+  const c = buildCourse(mill), sp = c.spine;
+  for (let i = 0; i < sp.length; i++) {
+    for (let j = i + 40; j < sp.length; j++) {
+      const a = sp[i], b = sp[j];
+      if (Math.hypot(a.x - b.x, a.z - b.z) < mill.width + 1.2) assert.ok(Math.abs(a.y - b.y) >= 4.6, `floors at ${a.dist.toFixed(0)} m and ${b.dist.toFixed(0)} m are too close`);
+    }
+  }
+});
+
+test('every jump in the mill can be made, the target time is fair, and the secret is out of reach', () => {
+  const high = jumpHeight(5), c = buildCourse(mill);
+  for (const p of mill.pieces) {
+    if ('gap' in p && !('stones' in p) && !('gears' in p)) assert.ok(p.gap <= 3, `gap ${p.gap}`);
+    if ('gears' in p || 'stones' in p) assert.ok((p.gap ?? 1) <= 1.8, `gap ${p.gap}`);
+    if ('path' in p && p.rise) assert.ok(p.rise <= high - 0.6, `step up ${p.rise}`);
+    if ('wheel' in p) assert.ok(p.wheel / 2 - 1.1 <= 2.2, 'the buckets come close enough to step on');
+  }
+  const fastest = fastestTime(c);
+  assert.ok(mill.parTime > fastest * 1.3 && mill.parTime < fastest * 4, `par ${mill.parTime}, fastest ${fastest.toFixed(1)}`); // (more waiting for machinery than in the wood)
+  const pillar = c.solids.find((s) => s.look === 'pillar'), floor = c.secret.y - 1 - mill.pieces.find((p) => p.secret).secret.height;
+  assert.ok(pillar.top - floor > high + 1);
+});
+
+test('nothing in the mill moves until the lever is pulled', () => {
+  const c = buildCourse(mill), sim = new CourseSim(c), gear = c.gears[0], bucket = c.wheels[0].buckets[0];
+  const y = bucket.max[1];
+  sim.update(2, new Body());
+  assert.equal(gear.turnBy, 0);
+  assert.equal(bucket.max[1], y);
+  sim.power();
+  sim.update(1, new Body());
+  assert.notEqual(gear.turnBy, 0);
+  assert.notEqual(bucket.max[1], y);
+  sim.restart();
+  assert.ok(!sim.powered);
+});
+
+test('a gear carries her round, and a coin rides it', () => {
+  const c = buildCourse(mill), sim = new CourseSim(c), gear = c.gears[0], body = new Body();
+  sim.power();
+  body.place(gear.x + 1, gear.top + 0.01, gear.z);
+  sim.update(1 / 120, body);
+  body.step(1 / 120, { x: 0, z: 0 }, c);
+  for (let i = 0; i < 120; i++) { sim.update(1 / 120, body); body.step(1 / 120, { x: 0, z: 0 }, c); }
+  assert.ok(body.grounded && body.on === gear);
+  const turned = Math.atan2(body.pos.z - gear.z, body.pos.x - gear.x);
+  assert.ok(Math.abs(turned) > 0.5, `turned ${turned}`);
+  const coin = c.coins.find((k) => k.ride === gear), x = coin.x;
+  sim.update(0.5, body);
+  assert.notEqual(coin.x, x);
+});
+
+test("a millstone's arm knocks her unless she jumps it", () => {
+  const c = buildCourse(mill), sim = new CourseSim(c), sw = c.sweeps[0], body = new Body();
+  sim.power();
+  const [a] = sim.armsOf(sw), d = (MILLSTONE.r + sw.len) / 2;
+  body.place(sw.x + Math.cos(a) * d, sw.y, sw.z + Math.sin(a) * d);
+  assert.ok(sim.hazardAt(body));
+  body.pos.y += 1;
+  assert.equal(sim.hazardAt(body), null);
+});

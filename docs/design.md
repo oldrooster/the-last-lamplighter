@@ -29,8 +29,11 @@ at the edge of the light. It's spooky but not frightening, so it suits the ages 
 ### Mysteries to grow into
 
 - Hazel's notes, found in each area, get stranger the further you go. What did she find?
-- **Flicker**, a small ember spirit, joins Wren later (planned: after the first game).
-  Flicker is sarcastic and a bit cowardly, gives hints, and gets scared when the lantern dims.
+- **Flicker**, a small living flame, is trapped in the miller's dead lantern at the top of the
+  Old Mill. When Wren lights it the first time he flies out: Hazel left him there to keep the
+  lantern burning, and he tells Wren she went north, through the old gate, into the fog. From
+  then on he bobs beside Wren's shoulder everywhere she goes (saved as `flicker` in the save).
+  Later he can give hints, and get scared when the lantern dims.
 
 ## How the world works
 
@@ -90,7 +93,8 @@ until it's found.
    time lights its lantern, and the fog rolls back from that side (and thins inside that game
    on replays). Finish all three Meadow games and the fog lifts completely.
    The games: the **Whispering Wood** (west), the **Rumbling Cave** (south-west, a mine tunnel cut into the cliff face behind its archway)
-   and the **Old Mill** (east, by the river: a placeholder, boarded up for now).
+   and the **Old Mill** (east, by the river). Its waterwheel in the Meadow stands still until
+   Wren has started the mill.
    A **river** winds across the meadow between the lantern and the gate. Wren can wade
    through it (slowly, leaving ripples), or cross by the wooden bridge on the gate path, or
    by the stepping stones to the east (two coins there).
@@ -110,15 +114,30 @@ until it's found.
      If it reaches her, or her hearts run out, the run simply starts again.
    - a hidden ember on a ledge too high to reach (for now)
    - the layout is a list of rows in `src/levels/rumblingCave.js`, easy to change together
-5. **Score screen** with the embers earned.
-6. **The gate** opens once Wren has three embers. Beyond it, for now, the fog is still too thick.
-7. **Saving** in the browser.
+5. **Game 3: The Old Mill**, a climb. The wheel stopped when the fog came:
+   - outside, Wren crosses the still paddle boards of the mill pond to a **lever** by the door.
+     Passing it opens the sluice: the waterwheel turns, and everything inside starts moving.
+     Until then nothing in the mill moves.
+   - inside, plank walkways wind up the tower in a square spiral, a left turn at each corner,
+     each floor further in than the one below. Three floors and the open top, about 22 m up.
+   - flat **gears** that carry her round as she stands on them (coins ride on them too),
+     **bucket wheels** to ride up a floor, **sack lifts**, and **millstones** whose arm sweeps
+     round at ankle height: jump it.
+   - falling into the water, or dropping more than 4 m onto a lower floor, costs a heart and
+     sends her back to the last lantern.
+   - at the top, the miller's dead lantern, with Flicker inside. The hidden ember sits on top
+     of the mill's great upright shaft, under the weathervane: too high without the Boots.
+   - the layout is in `src/levels/oldMill.js`, with notes on how each side is measured so
+     floors never run into one another (the tests check this, and that a simple bot can climb it).
+6. **Score screen** with the embers earned.
+7. **The gate** opens once Wren has three embers. Beyond it, for now, the fog is still too thick.
+8. **Saving** in the browser.
 
 No enemies yet.
 
 ## Ideas for later
 
-- Flicker joins after the first game.
+- Flicker's hints along the way.
 - Hazel's notes as collectibles.
 - The Boots, and coming back for the hidden ember.
 - Each new area relights a lantern and visibly pushes the fog back.
@@ -132,6 +151,7 @@ No enemies yet.
 - `src/course.js` turns a level's layout into platforms, coins and hazards.
 - `src/rules.js` decides which embers a run earns.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.
+- `src/wood.js` and `src/mill.js` draw the path games; `src/flicker.js` is Flicker.
 - `src/runner.js` is the cave run's rules (lanes, jumps, boosts, the boulder); `src/cave.js` draws it.
 - `src/zfight.js` finds z-fighting (two surfaces in the same place, flickering). Every Batch checks itself
   while developing and warns in the console, and `test/zfight.test.js` builds every scene and fails if

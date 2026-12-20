@@ -350,6 +350,7 @@ export function buildMeadow() {
     setProgress(save) {
       done = gamesDone(save);
       for (const e of entrances) e.set(save.embers[e.game.id] ?? {}, done.has(e.game.id));
+      mill.on = done.has('mill');
       const edge = (a) => Math.min(fogEdge(a, done), 75);
       const lifted = fogLifted(done);
       for (const f of [fog, fog2]) { f.shape(edge); f.mesh.visible = !lifted; }
@@ -895,7 +896,7 @@ function woodDressing() {
   return g;
 }
 
-/** Placeholder: an old water mill by the river, beyond the boarded-up archway in the east. */
+/** The old water mill by the river, beyond its archway in the east. */
 function oldMill(scene) {
   const b = new Batch(), x = 37.5, z = 0.5, y = groundHeight(x, z);
   b.as('blocks').add(new THREE.BoxGeometry(5, 3.6, 4).translate(0, 1.8, 0), '#857c6f', x, y, z);
@@ -918,7 +919,11 @@ function oldMill(scene) {
   spin.add(wheel);
   spin.position.set(x, WATER_Y + 1.3, z - 2.9);
   scene.add(spin);
-  return (t) => { wheel.rotation.z = -t * 0.5; };
+  // Still since the fog came; it turns again once Wren has started the wheel inside.
+  let turned = 0;
+  const update = (t, dt = 0) => { if (update.on) turned += dt * 0.5; wheel.rotation.z = -turned; };
+  update.on = false;
+  return update;
 }
 
 // The cliffs are a sheer wall of rock just past where Wren has to stop, and the Rumbling

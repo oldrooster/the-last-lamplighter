@@ -380,7 +380,7 @@ function pillar(b, rand, s) {
 }
 
 /** A squat stone lantern beside the path. Lit when Wren passes: she relights it. */
-function stoneLantern() {
+export function stoneLantern() {
   const g = new THREE.Group(), stoneM = mat('#7a7870');
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.3, 6).translate(0, 0.15, 0), stoneM));
   g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.8, 6).translate(0, 0.7, 0), stoneM));

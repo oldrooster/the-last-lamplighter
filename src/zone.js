@@ -16,13 +16,13 @@ const NATURAL = [
 export const ARCH_IN = 0.5; // how far inside the edge an archway stands
 
 /**
- * The games in the Meadow. The mill is still a placeholder. The wood's and the cave's
+ * The games in the Meadow. The wood's and the cave's
  * archways stand right on the edge of the land, so Wren can't walk round behind them.
  */
 export const GAMES = [
   { id: 'wood', name: 'The Whispering Wood', ...atEdge(-35, -5), ready: true },
   { id: 'cave', name: 'The Rumbling Cave', ...atEdge(-28, 22), ready: true },
-  { id: 'mill', name: 'The Old Mill', x: 31, z: 3, ready: false },
+  { id: 'mill', name: 'The Old Mill', x: 31, z: 3, ready: true },
 ];
 /** Cliffs run from here to here (degrees); the rest of the edge is forest. */
 export const CLIFFS = [-45, 150];

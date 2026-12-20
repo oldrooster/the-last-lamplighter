@@ -7,6 +7,7 @@
 //   frame turned by yaw (radians, about y). That is how the path bends.
 //   { kind: 'cyl', x, z, r, bottom, top }        (an upright cylinder, like a tree stump)
 // A solid that moves sets `delta` ([dx, dy, dz] this frame) so Wren rides along on it.
+// An upright cylinder that turns (a gear) sets `turnBy` (radians this frame, about its middle).
 // A solid with `off: true` is ignored (a crumbled platform, an opened gate).
 
 export const MOVE = {
@@ -142,6 +143,12 @@ export class Body {
     // Ride whatever she is standing on.
     const d = this.grounded && this.on?.delta;
     if (d) { p.x += d[0]; p.y += d[1]; p.z += d[2]; }
+    const spin = this.grounded && this.on?.turnBy;
+    if (spin) {
+      const s = this.on, c = Math.cos(spin), n = Math.sin(spin), dx = p.x - s.x, dz = p.z - s.z;
+      p.x = s.x + dx * c - dz * n;
+      p.z = s.z + dx * n + dz * c;
+    }
 
     this.queued -= dt;
     this.air = this.grounded ? 0 : this.air + dt;

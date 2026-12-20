@@ -7,6 +7,9 @@
 import { MOVE, toWorld, toLocal, turn } from './physics.js';
 
 const STONE = 2.2, MOVER = 2.8, FALLER = 2.3, FALLER_GAP = 0.5, SLICE = 1.6;
+export const GEAR = 1.45; // a gear's radius
+export const BUCKET = 2.2; // a waterwheel bucket's size
+export const MILLSTONE = { r: 1.2, top: 0.3, arm: 0.35 }; // the stone, how high it stands, and its arm's height
 export const LOG_RADIUS = 0.45;
 export const SWING = { length: 3.6, weight: 0.5, period: 3.4, amp: 0.95 };
 export const CRUMBLE = { shake: 1.0, fall: 1.6, back: 4 };
@@ -14,14 +17,15 @@ const DEG = Math.PI / 180;
 
 export function buildCourse(level) {
   const W = level.width ?? 5.4;
-  const c = { solids: [], coins: [], logs: [], swings: [], checkpoints: [], trees: [], spine: [], secret: null, finish: null, length: 0, width: W };
+  const T = level.floor ?? 3; // how thick the path is (thin in the mill, so one floor can run above another)
+  const c = { solids: [], coins: [], logs: [], swings: [], gears: [], wheels: [], sweeps: [], checkpoints: [], trees: [], spine: [], secret: null, finish: null, lever: null, length: 0, width: W };
   const cur = { x: 0, z: 0, yaw: 0 }; // where the next piece starts, and which way it faces
   let y = 0, dist = 0, lowest = 0;
 
   const frame = () => ({ ...cur });
   const at = (f, lx, lz, ly = y) => { const [x, z] = toWorld(f, lx, lz); return { x, y: ly, z }; };
   const box = (f, x0, x1, top, z0, z1, extra = {}) => {
-    const s = { kind: 'box', min: [x0, top - 3, Math.min(z0, z1)], max: [x1, top, Math.max(z0, z1)], o: [f.x, f.z], yaw: f.yaw, ...extra };
+    const s = { kind: 'box', min: [x0, top - T, Math.min(z0, z1)], max: [x1, top, Math.max(z0, z1)], o: [f.x, f.z], yaw: f.yaw, ...extra };
     c.solids.push(s);
     lowest = Math.min(lowest, top);
     return s;
@@ -74,7 +78,7 @@ export function buildCourse(level) {
           cur.yaw += step;
         }
       }
-    } else if ('gap' in p && !('stones' in p)) {
+    } else if ('gap' in p && !('stones' in p) && !('gears' in p)) {
       const y0 = y;
       y += p.rise ?? 0;
       if (p.coins) coinArc(f, p.coins, p.gap, y0, y);
@@ -110,6 +114,46 @@ export function buildCourse(level) {
         z -= FALLER;
       }
       advance(-z + FALLER_GAP);
+    } else if ('gears' in p) {
+      // Gears lying flat, turning: stepping stones that carry her round. Coins ride on them.
+      const gap = p.gap ?? 0.9, speed = p.speed ?? 0.8;
+      let z = 0;
+      for (let i = 0; i < p.gears; i++) {
+        z -= gap + GEAR;
+        const sx = (i % 2 ? 1 : -1) * (p.zig ?? 0), spot = at(f, sx, z);
+        const g = { kind: 'cyl', x: spot.x, z: spot.z, r: GEAR, bottom: y - 0.5, top: y, look: 'gear', spin: (i % 2 ? -1 : 1) * speed, angle: i, turnBy: 0 };
+        c.solids.push(g);
+        c.gears.push(g);
+        if (p.coins && i < p.coins) c.coins.push({ x: spot.x, y: y + 1, z: spot.z, ride: g, r: GEAR * 0.62, a: i * 2 });
+        z -= GEAR;
+      }
+      advance(-z + gap);
+    } else if ('wheel' in p) {
+      // An upright wheel of level buckets: step on at the bottom, ride up, step off at the top.
+      const R = p.rise / 2, cz = -p.wheel / 2, n = p.buckets ?? 4, period = p.period ?? 11;
+      const wheel = { f, y, cz, R, n, period, buckets: [] };
+      for (let i = 0; i < n; i++) {
+        const b = { kind: 'box', min: [-BUCKET / 2, y - 0.4, cz - BUCKET / 2], max: [BUCKET / 2, y, cz + BUCKET / 2], o: [f.x, f.z], yaw: f.yaw, look: 'bucket', delta: [0, 0, 0], size: BUCKET, motion: { wheel, phase: (i / n) * Math.PI * 2 } };
+        c.solids.push(b);
+        wheel.buckets.push(b);
+      }
+      c.wheels.push(wheel);
+      if (p.coins) for (let i = 0; i < p.coins; i++) c.coins.push(at(f, 0, cz + R * Math.sin(((i + 1) / (p.coins + 1)) * Math.PI), y + 1 + R - R * Math.cos(((i + 1) / (p.coins + 1)) * Math.PI)));
+      advance(p.wheel);
+      y += p.rise;
+    } else if ('sweep' in p) {
+      // A turning millstone in the middle of the path, its arm sweeping round at ankle height.
+      const w = p.width ?? W;
+      box(f, -w / 2, w / 2, y, 0, -p.sweep, { look: 'path' });
+      const mid = at(f, 0, -p.sweep / 2), speed = p.speed ?? 1.1;
+      const stone = { kind: 'cyl', x: mid.x, z: mid.z, r: MILLSTONE.r, bottom: y - 0.2, top: y + MILLSTONE.top, look: 'millstone', spin: speed, angle: 0, turnBy: 0 };
+      c.solids.push(stone);
+      c.sweeps.push({ f, stone, x: mid.x, z: mid.z, y, len: w / 2 + 0.25, arms: p.arms ?? 1, speed });
+      if (p.coins) coinLine(f, p.coins, p.sweep);
+      advance(p.sweep);
+    } else if ('lever' in p) {
+      // The lever that opens the sluice: the wheel turns, and everything in the mill starts moving.
+      c.lever = { ...at(f, W / 2 - 0.4, -0.5), yaw: f.yaw, dist: dist + 0.5 };
     } else if ('checkpoint' in p) {
       c.checkpoints.push({ ...at(f, 0, -0.5), yaw: f.yaw, dist: dist + 0.5 });
     } else if ('secret' in p) {
@@ -123,7 +167,7 @@ export function buildCourse(level) {
     }
   }
   c.length = dist;
-  c.killY = lowest - 7;
+  c.killY = level.killY ?? lowest - 7; // below this she has fallen (into the mist, or the water)
   plantTrees(c, W);
   return c;
 }
@@ -169,6 +213,7 @@ export class CourseSim {
   constructor(course) {
     this.course = course;
     this.t = 0;
+    this.powered = !course.lever; // with a lever, nothing moves until it is pulled
   }
 
   /** Put crumbled platforms back, after a fall or a restart. */
@@ -176,28 +221,55 @@ export class CourseSim {
     for (const s of this.course.solids) if (s.crumble) this.#restore(s);
   }
 
+  /** Back to how it was at the very start: the lever up and everything still. */
+  restart() {
+    this.reset();
+    this.t = 0;
+    this.powered = !this.course.lever;
+    this.update(0, null);
+  }
+
+  /** The lever is pulled: the machinery starts. */
+  power() { this.powered = true; }
+
   update(dt, body) {
-    this.t += dt;
+    const run = this.powered ? dt : 0;
+    this.t += run;
     for (const s of this.course.solids) {
       if (s.motion) this.#move(s);
       if (s.crumble) this.#crumble(s, dt, body);
+      if (s.spin) { s.turnBy = s.spin * run; s.angle += s.turnBy; }
+    }
+    for (const c of this.course.coins) {
+      if (!c.ride) continue;
+      const a = c.a + c.ride.angle;
+      c.x = c.ride.x + Math.cos(a) * c.r;
+      c.z = c.ride.z + Math.sin(a) * c.r; // (the same way round as physics.js turns her; three.js's rotation.y is the other way)
     }
   }
 
   #move(s) {
-    const { from, to, period } = s.motion, k = (1 - Math.cos((this.t / period) * Math.PI * 2)) / 2, h = s.size / 2;
-    const now = [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * k);
+    const h = s.size / 2;
+    let now;
+    if (s.motion.wheel) {
+      // Round an upright circle, staying level, like a bucket on a waterwheel.
+      const w = s.motion.wheel, a = s.motion.phase + (this.t / w.period) * Math.PI * 2;
+      now = [0, w.y + w.R - w.R * Math.cos(a), w.cz + w.R * Math.sin(a)];
+    } else {
+      const { from, to, period } = s.motion, k = (1 - Math.cos((this.t / period) * Math.PI * 2)) / 2;
+      now = [0, 1, 2].map((i) => from[i] + (to[i] - from[i]) * k);
+    }
     const old = [(s.min[0] + s.max[0]) / 2, s.max[1], (s.min[2] + s.max[2]) / 2];
     const [dx, dz] = turn(s.yaw, now[0] - old[0], now[2] - old[2]);
     s.delta = [dx, now[1] - old[1], dz];
-    s.min = [now[0] - h, now[1] - 0.5, now[2] - h];
+    s.min = [now[0] - h, now[1] - (s.motion.wheel ? 0.4 : 0.5), now[2] - h];
     s.max = [now[0] + h, now[1], now[2] + h];
   }
 
   #crumble(s, dt, body) {
     const c = s.crumble;
     c.t += dt;
-    if (c.state === 'still' && body.grounded && body.on === s) { c.state = 'shake'; c.t = 0; }
+    if (c.state === 'still' && body?.grounded && body.on === s) { c.state = 'shake'; c.t = 0; }
     else if (c.state === 'shake' && c.t > CRUMBLE.shake) { c.state = 'fall'; c.t = 0; c.speed = 0; }
     else if (c.state === 'fall') {
       c.speed += 20 * dt;
@@ -256,7 +328,22 @@ export class CourseSim {
       const dx = p.x - w.x, dy = cy - w.y, dz = p.z - w.z;
       if (dx * dx + dy * dy + dz * dz < (SWING.weight * 0.9 + r) ** 2) return back(sw.f.yaw);
     }
+    for (const sw of c.sweeps) {
+      // The arm is a line from the stone's edge outwards. Jump over it, or ride the stone.
+      if (p.y > sw.y + MILLSTONE.arm + 0.15) continue;
+      const dx = p.x - sw.x, dz = p.z - sw.z, d = Math.hypot(dx, dz);
+      if (d < MILLSTONE.r || d > sw.len + r) continue;
+      for (const a of this.armsOf(sw)) {
+        const ax = Math.cos(a), az = Math.sin(a), along = dx * ax + dz * az, across = Math.abs(dx * az - dz * ax);
+        if (along > 0 && across < 0.22 + r) return back(sw.f.yaw);
+      }
+    }
     return null;
+  }
+
+  /** The angles of a millstone's arms now (radians: 0 along +x, turning towards +z, as physics.js turns her). */
+  armsOf(sw) {
+    return Array.from({ length: sw.arms }, (_, i) => sw.stone.angle + (i / sw.arms) * Math.PI * 2);
   }
 }
 
