@@ -272,7 +272,7 @@ export function buildWood(course) {
         pool.forEach((g, i) => {
           const l = now[i];
           g.visible = !!l;
-          if (l) { g.position.set(log.x, l.y, l.z); g.rotation.x = l.spin; }
+          if (l) { g.position.set(0, l.y, l.z); g.rotation.x = l.spin; } // in the path's own frame (the holder)
         });
       }
       for (const { sw, arm } of swings) arm.rotation.z = sim.swingOf(sw).angle;
