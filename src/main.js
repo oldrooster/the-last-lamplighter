@@ -648,7 +648,7 @@ function dashEvents(e) {
   if (e.boost) sfx.boost();
   if (e.hurt) dashHurt(sfx.hurt);
   if (e.fell) dashHurt(sfx.fall);
-  if (e.caught) dashHurt(sfx.rumble);
+  if (e.caught) { sfx.rumble(); flash(); dashRestart(); }
   // The hidden ember (out of reach for now).
   const s = dash.secret;
   if (!save.embers.cave?.secret && Math.abs(dashSim.x - s.x) < 1 && Math.abs(dashSim.z - s.z) < 1 && Math.abs(dashSim.y + 0.7 - s.y) < 1.3) {
@@ -668,10 +668,14 @@ function dashHurt(sound) {
   run.hearts--;
   run.hurt = DASH.safe;
   hud();
-  if (run.hearts > 0) return;
+  if (run.hearts <= 0) dashRestart();
+}
+
+/** Caught by the boulder, or out of hearts: a short beat, then the run starts again. */
+function dashRestart() {
+  if (state !== 'run') return;
   state = 'panel';
-  toast('<b>Flattened!</b>The boulder caught Wren. She pops back up, a bit dizzy. Try again!', 2.4);
-  setTimeout(() => fade(startDash), 1800);
+  setTimeout(() => fade(startDash), 700);
 }
 
 // --- Pause -------------------------------------------------------------------

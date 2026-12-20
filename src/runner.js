@@ -11,7 +11,7 @@ export const DASH = {
   slow: 0.45, // how slow, as a share of her speed
   laneTime: 0.16, // seconds to move one lane over
   gap: 9, // how far behind the boulder starts
-  caught: 2, // the boulder catches her this close
+  caught: 2, // the boulder catches her this close, and the run starts again
   safe: 1.5, // seconds she can't be hurt again after a knock
 };
 const LOW = 0.75, PIT = 2.6, DEPTH = { L: 0.8, T: 1.2, B: 3, P: PIT };
@@ -115,8 +115,11 @@ export class DashSim {
     const ran = before - this.z, roll = DASH.speed * dt + Math.max(0, this.boulder - DASH.gap) * 0.8 * dt;
     this.boulder += ran - roll;
     if (this.boulder < DASH.caught) {
-      this.boulder = DASH.gap - 2; // it bounces back off the tunnel wall
-      if (this.safe <= 0) { e.caught = true; this.knock(); }
+      // It catches her (even straight after a knock): the run is over and starts again.
+      this.boulder = DASH.caught;
+      this.done = true;
+      e.caught = true;
+      return e;
     }
 
     if (-this.z >= this.dash.length) { this.done = true; e.finished = true; }

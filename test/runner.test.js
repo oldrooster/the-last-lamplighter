@@ -83,3 +83,14 @@ test('knocks slow her down and let the boulder close in', () => {
   for (let i = 0; i < 600 && !sim.done; i++) sim.update(1 / 120);
   assert.ok(sim.gap < DASH.gap, `${sim.gap}`);
 });
+
+test('the boulder always catches her when it reaches her, even just after a knock', () => {
+  const sim = new DashSim(buildDash(cave));
+  sim.update(1 / 120);
+  sim.knock();
+  sim.boulder = DASH.caught + 0.01;
+  sim.stumble = 1; // she is slowed, so it closes in
+  let e = {};
+  for (let i = 0; i < 120 && !e.caught; i++) e = sim.update(1 / 120);
+  assert.ok(e.caught && sim.done);
+});

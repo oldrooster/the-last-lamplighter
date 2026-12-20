@@ -107,6 +107,7 @@ until it's found.
    - low logs to jump, tall rocks to dodge, holes in the floor to jump or go round
    - glowing **boost pads** make her run faster for a few seconds: the fast ember needs them
    - a knock costs a heart and slows her, so the boulder closes in (a meter shows how close).
+     If it reaches her, or her hearts run out, the run simply starts again.
      If it catches her it costs a heart too. Out of hearts: start the run again.
    - a hidden ember on a ledge too high to reach (for now)
    - the layout is a list of rows in `src/levels/rumblingCave.js`, easy to change together
