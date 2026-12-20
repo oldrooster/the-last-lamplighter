@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Body, floorBelow, turn, toLocal } from './physics.js';
-import { buildMeadow, groundHeight, INTRO, START, WOOD, GATE } from './meadow.js';
+import { buildMeadow, groundHeight, riverDistance, INTRO, START, WOOD, GATE, WATER_Y } from './meadow.js';
 import { buildCourse, CourseSim, nearestOnPath } from './course.js';
 import { buildWood } from './wood.js';
 import { Wren } from './wren.js';
@@ -31,6 +31,7 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
+graphics.scenes = [meadow.scene, wood.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -49,7 +50,8 @@ addEventListener('resize', () => { graphics.auto.reset(); graphics.resize(); });
 let state = 'title', paused = false, place = 'meadow', time = 0;
 const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vector3(), look: new THREE.Vector3() };
 const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
-let nearWood = false, gateHintAt = -99, signAt = -99;
+let nearWood = false, gateHintAt = -99, signAt = -99, splashAt = -99;
+const dry = new THREE.Vector3(START.x, 0, START.z); // the last place Wren stood on dry land
 
 const scene = () => (place === 'meadow' ? meadow.scene : wood.scene);
 const world = () => (place === 'meadow' ? meadow.world : course);
@@ -251,6 +253,16 @@ function playMeadow(dt) {
     body.pos.z = pz;
     body.vel.x = body.vel.z = 0;
     if (time - signAt > 4) { signAt = time; toast('The fog is too thick to go that way.'); }
+  }
+
+  // The river: too deep to wade, so a splash puts her back on the bank (no heart lost).
+  if (body.grounded && riverDistance(body.pos.x, body.pos.z) > 4) dry.copy(body.pos);
+  if (body.pos.y < WATER_Y - 0.3) {
+    meadow.splash(body.pos.x, body.pos.z);
+    sfx.fall();
+    body.place(dry.x, dry.y + 0.05, dry.z);
+    if (time - splashAt > 8) toast('<b>Splash!</b>Too deep to wade. Try the bridge, or the stepping stones.', 3.5);
+    splashAt = time;
   }
 
   for (const c of meadow.coins) {
@@ -579,6 +591,12 @@ function frame(now) {
     $('timer').classList.toggle('fast', t <= woodLevel.parTime);
   }
 
+  // Keep the sun's shadows around Wren (or the camera, before she is on screen).
+  const focus = state === 'title' || state === 'intro' ? cam.look.set(camera.position.x, 0, camera.position.z) : body.pos;
+  const sun = place === 'meadow' ? meadow.sun : wood.sun;
+  sun.target.position.copy(focus);
+  sun.position.copy(focus).addScaledVector(sun.userData.from, 60);
+
   graphics.render(scene());
   requestAnimationFrame(frame);
 }
@@ -587,4 +605,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { body, save, course, sim, get state() { return state; }, startRun, startMeadow, toast };
+window.lamplighter = { body, save, course, sim, cam, meadow, get state() { return state; }, startRun, startMeadow, toast };

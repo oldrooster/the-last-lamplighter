@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, flameCoin, emberMesh, spookyTree } from './build.js';
 import { LOG_RADIUS, SWING, clearOfPath } from './course.js';
 import { toWorld } from './physics.js';
-import { greatLantern } from './meadow.js';
+import { greatLantern, sunLight } from './meadow.js';
+import { setSurface, textured } from './surfaces.js';
 
 export const WOOD_FOG = '#151b28';
 
@@ -23,9 +24,8 @@ export function buildWood(course) {
 
   const hemi = new THREE.HemisphereLight('#5a6c98', '#151a18', 0.7);
   scene.add(hemi);
-  const moon = new THREE.DirectionalLight('#9fb2e2', 0.5);
-  moon.position.set(20, 40, 10);
-  scene.add(moon);
+  const moon = sunLight(scene);
+  moon.userData.from.set(20, 40, 10).normalize();
 
   // --- The path, stones and pillars ----------------------------------------
   for (const s of course.solids) {
@@ -38,7 +38,8 @@ export function buildWood(course) {
   // --- Trees on rock columns either side -----------------------------------
   for (const t of course.trees) {
     const h = 10 + rand() * 4;
-    b.add(new THREE.CylinderGeometry(1.4, 0.6, h, 7).translate(0, -h / 2 + 0.3, 0), ['#3b3f45', '#34383d'][t.seed % 2], t.x, t.y, t.z, rand() * 6);
+    b.as('stone').add(new THREE.CylinderGeometry(1.4, 0.6, h, 7).translate(0, -h / 2 + 0.3, 0), ['#55585c', '#4c5054'][t.seed % 2], t.x, t.y, t.z, rand() * 6);
+    b.as('moss').add(new THREE.CylinderGeometry(1.45, 1.42, 0.3, 7).translate(0, 0.2, 0), '#4b6540', t.x, t.y, t.z, rand() * 6);
     spookyTree(b, rand, t.x, t.y, t.z, 1.1 + rand() * 0.5);
   }
   // A far wall of trees in the fog, so the wood feels endless.
@@ -48,7 +49,7 @@ export function buildWood(course) {
     next = sp.dist + 5;
     for (const side of [-1, 1]) {
       const [x, z] = toWorld(sp, side * (16 + rand() * 12), rand() * 3);
-      if (clearOfPath(course, x, z, 13)) spookyTree(b, rand, x, sp.y - 4 + rand() * 3, z, 1.6 + rand() * 0.8, ['#151d1e', '#18211f']);
+      if (clearOfPath(course, x, z, 13)) spookyTree(b, rand, x, sp.y - 4 + rand() * 3, z, 1.6 + rand() * 0.8, ['#23302b', '#283629', '#1f2b27']);
     }
   }
   scene.add(b.mesh());
@@ -78,6 +79,7 @@ export function buildWood(course) {
   const movers = course.solids.filter((s) => s.motion).map((s) => {
     const m = new THREE.Group();
     const raft = new Batch();
+    raft.as('planks');
     for (let i = 0; i < 5; i++) raft.add(new THREE.BoxGeometry(0.46, 0.22, s.size).translate(-s.size / 2 + 0.24 + i * 0.48, -0.11, 0), ['#6b4b30', '#5d4129'][i % 2]);
     raft.add(new THREE.BoxGeometry(s.size, 0.12, 0.2).translate(0, -0.27, s.size / 2 - 0.3), '#3f2b1c');
     raft.add(new THREE.BoxGeometry(s.size, 0.12, 0.2).translate(0, -0.27, -s.size / 2 + 0.3), '#3f2b1c');
@@ -94,9 +96,10 @@ export function buildWood(course) {
   });
   const fallers = course.solids.filter((s) => s.crumble).map((s) => {
     const fb = new Batch(), w = s.max[0] - s.min[0], d = s.max[2] - s.min[2];
-    fb.add(new THREE.BoxGeometry(w, 0.6, d).translate(0, -0.3, 0), '#8b8678');
+    fb.as('stone').add(new THREE.BoxGeometry(w, 0.6, d).translate(0, -0.3, 0), '#8b8678');
     fb.add(new THREE.ConeGeometry(w * 0.45, 1.4, 6).rotateX(Math.PI).translate(0, -1.2, 0), '#6d695e');
     // Cracks
+    fb.as('plain');
     for (let i = 0; i < 3; i++) fb.add(new THREE.BoxGeometry(w * (0.3 + rand() * 0.5), 0.02, 0.05).translate((rand() - 0.5) * w * 0.4, 0.005, (rand() - 0.5) * d * 0.6), '#3a3630', 0, 0, 0, rand() * 3);
     const m = fb.mesh();
     scene.add(m);
@@ -106,7 +109,8 @@ export function buildWood(course) {
   });
 
   // Rolling logs: a pool for each stretch of path.
-  const logGeo = new THREE.CylinderGeometry(LOG_RADIUS, LOG_RADIUS, 1, 10).rotateZ(Math.PI / 2);
+  const logGeo = setSurface(new THREE.CylinderGeometry(LOG_RADIUS, LOG_RADIUS, 1, 10).rotateZ(Math.PI / 2), 'bark');
+  const barkMat = textured(new THREE.MeshStandardMaterial({ color: '#7a5638', roughness: 0.95 }));
   const endGeo = new THREE.CircleGeometry(LOG_RADIUS * 0.98, 10);
   const logs = course.logs.map((log) => {
     const pool = [], holder = new THREE.Group();
@@ -115,7 +119,8 @@ export function buildWood(course) {
     scene.add(holder);
     for (let i = 0; i < 12; i++) {
       const g = new THREE.Group();
-      const body = new THREE.Mesh(logGeo, mat('#7a5638'));
+      const body = new THREE.Mesh(logGeo, barkMat);
+      body.castShadow = true;
       body.scale.x = log.width;
       g.add(body);
       for (const side of [-1, 1]) {
@@ -144,7 +149,7 @@ export function buildWood(course) {
   // Swinging lanterns, hanging from beams across the path.
   const swings = course.swings.map((sw) => {
     const [px, pz] = toWorld(sw.f, 0, sw.lz), span = course.width / 2 + 0.6;
-    const bb = new Batch();
+    const bb = new Batch().as('bark');
     bb.add(new THREE.CylinderGeometry(0.2, 0.2, span * 2 + 0.6, 7).rotateZ(Math.PI / 2), '#3a2b20', 0, 0.1, 0);
     for (const side of [-1, 1]) bb.add(new THREE.CylinderGeometry(0.18, 0.24, SWING.length + 1.3, 7).translate(side * span, -(SWING.length + 1.3) / 2, 0), '#3a2b20', 0, 0.1, 0);
     const beam = bb.mesh();
@@ -252,6 +257,7 @@ export function buildWood(course) {
   return {
     scene,
     coins,
+    sun: moon,
     /** Draw the moving things where the simulation says they are. */
     update(t, dt, sim) {
       for (const u of updates) u(t, dt);
@@ -289,6 +295,7 @@ export function buildWood(course) {
       hemi.intensity = p.hemi[2];
       moon.color.set(p.sun[0]);
       moon.intensity = p.sun[1];
+      moon.userData.from.set(...(day ? [30, 60, 20] : [20, 40, 10])).normalize();
       mist.material.uniforms.color.value.set(p.mist);
       return p.exposure;
     },
@@ -320,35 +327,53 @@ function put(b, s, geo, color, lx, ly, lz, spin = 0) {
 
 function trail(b, rand, s) {
   const w = s.max[0] - s.min[0], d = s.max[2] - s.min[2], cx = (s.min[0] + s.max[0]) / 2, cz = (s.min[2] + s.max[2]) / 2, y = s.max[1];
-  put(b, s, new THREE.BoxGeometry(w, 0.5, d).translate(0, -0.25, 0), '#5c4632', cx, y, cz);
-  put(b, s, new THREE.BoxGeometry(w - 0.3, 0.06, d - 0.1), '#6d5a3c', cx, y, cz);
+  b.as('earth');
+  put(b, s, new THREE.BoxGeometry(w, 0.5, d).translate(0, -0.25, 0), '#6a523a', cx, y, cz);
+  put(b, s, new THREE.BoxGeometry(w - 0.3, 0.06, d - 0.1), '#7d6746', cx, y, cz);
   // Earth and rock underneath, tapering down into the mist.
-  put(b, s, new THREE.CylinderGeometry(1, 0.35, 8, 6).scale(w / 2, 1, d / 2).translate(0, -4.5, 0), '#3b3833', cx, y, cz);
-  // Mossy edges and stones.
+  b.as('stone');
+  put(b, s, new THREE.CylinderGeometry(1, 0.35, 8, 6).scale(w / 2, 1, d / 2).translate(0, -4.5, 0), '#55514a', cx, y, cz);
+  // Mossy edges, stones and ferns.
   for (const side of [-1, 1]) {
-    put(b, s, new THREE.BoxGeometry(0.35, 0.16, d), '#3d5634', cx + side * (w / 2 - 0.17), y + 0.05, cz);
+    b.as('moss');
+    put(b, s, new THREE.BoxGeometry(0.35, 0.16, d), '#4b6a3e', cx + side * (w / 2 - 0.17), y + 0.05, cz);
+    b.as('stone');
     for (let z = -d / 2 + 0.6; z < d / 2; z += 1.4 + rand() * 1.5) {
-      put(b, s, new THREE.DodecahedronGeometry(0.18 + rand() * 0.18, 0), ['#6e6e6c', '#5f615f'][Math.floor(rand() * 2)], cx + side * (w / 2 - 0.15), y + 0.05, cz + z, rand() * 6);
+      put(b, s, new THREE.DodecahedronGeometry(0.18 + rand() * 0.18, 0), ['#7e7e7b', '#6d706d'][Math.floor(rand() * 2)], cx + side * (w / 2 - 0.15), y + 0.05, cz + z, rand() * 6);
+    }
+    b.as('leaves');
+    for (let z = -d / 2 + 0.8; z < d / 2 - 0.4; z += 1.8 + rand() * 2.2) {
+      const fx = cx + side * (w / 2 + 0.05), sc = 0.7 + rand() * 0.6, hue = ['#4f7a3c', '#5b8442', '#46703a'][Math.floor(rand() * 3)];
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2 + rand();
+        put(b, s, new THREE.ConeGeometry(0.11 * sc, 0.8 * sc, 3).translate(0, 0.4 * sc, 0).rotateX(0.9).rotateY(a), hue, fx, y - 0.05, cz + z);
+      }
     }
   }
   // Roots across the path here and there (flat, just for looks).
+  b.as('bark');
   for (let z = -d / 2 + 2; z < d / 2 - 1; z += 4 + rand() * 4) {
-    put(b, s, new THREE.CylinderGeometry(0.07, 0.1, w * 0.8, 5).rotateZ(Math.PI / 2), '#3a2a1f', cx, y + 0.03, cz + z, (rand() - 0.5) * 0.5);
+    put(b, s, new THREE.CylinderGeometry(0.07, 0.1, w * 0.8, 5).rotateZ(Math.PI / 2), '#4a3626', cx, y + 0.03, cz + z, (rand() - 0.5) * 0.5);
   }
+  b.as('plain');
 }
 
 function stone(b, rand, s) {
   const w = s.max[0] - s.min[0], cx = (s.min[0] + s.max[0]) / 2, cz = (s.min[2] + s.max[2]) / 2, y = s.max[1];
-  put(b, s, new THREE.CylinderGeometry(w * 0.62, w * 0.5, 0.5, 7).translate(0, -0.25, 0), '#7d7a72', cx, y, cz, rand() * 6);
-  put(b, s, new THREE.CylinderGeometry(w * 0.5, 0.2, 7, 6).translate(0, -4, 0), '#4a4741', cx, y, cz, rand() * 6);
-  put(b, s, new THREE.CylinderGeometry(w * 0.45, w * 0.55, 0.06, 7), '#4a6a3e', cx, y + 0.01, cz, rand() * 6);
+  b.as('stone');
+  put(b, s, new THREE.CylinderGeometry(w * 0.62, w * 0.5, 0.5, 7).translate(0, -0.25, 0), '#8a867d', cx, y, cz, rand() * 6);
+  put(b, s, new THREE.CylinderGeometry(w * 0.5, 0.2, 7, 6).translate(0, -4, 0), '#5a5750', cx, y, cz, rand() * 6);
+  b.as('moss');
+  put(b, s, new THREE.CylinderGeometry(w * 0.45, w * 0.55, 0.06, 7), '#55753f', cx, y + 0.01, cz, rand() * 6);
+  b.as('plain');
 }
 
 function pillar(b, rand, s) {
-  b.add(new THREE.CylinderGeometry(s.r, s.r * 1.4, s.top - s.bottom, 8).translate(0, (s.top - s.bottom) / 2, 0), '#4e4b46', s.x, s.bottom, s.z, rand() * 6);
-  b.add(new THREE.CylinderGeometry(s.r * 0.95, s.r, 0.15, 8), '#4a6a3e', s.x, s.top, s.z);
+  b.as('stone').add(new THREE.CylinderGeometry(s.r, s.r * 1.4, s.top - s.bottom, 8).translate(0, (s.top - s.bottom) / 2, 0), '#5f5c56', s.x, s.bottom, s.z, rand() * 6);
+  b.as('moss').add(new THREE.CylinderGeometry(s.r * 0.95, s.r, 0.15, 8), '#55753f', s.x, s.top, s.z);
   // A small dead tree on top.
-  b.add(new THREE.CylinderGeometry(0.04, 0.12, 1.6, 5).translate(0, 0.8, 0).rotateZ(0.3), '#2c241f', s.x + 0.5, s.top, s.z - 0.3);
+  b.as('bark').add(new THREE.CylinderGeometry(0.04, 0.12, 1.6, 5).translate(0, 0.8, 0).rotateZ(0.3), '#2c241f', s.x + 0.5, s.top, s.z - 0.3);
+  b.as('plain');
 }
 
 /** A squat stone lantern beside the path. Lit when Wren passes: she relights it. */

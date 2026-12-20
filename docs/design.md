@@ -84,6 +84,9 @@ until it's found.
 2. **The Meadow**: Hazel's cottage, the last great lantern, tree stumps to practise high and
    low jumps with flame coins on top, a forest edge in the west, and a **sealed gate** in the
    north that needs one ember.
+   A **river** winds across the meadow between the lantern and the gate. It is too deep to
+   wade (falling in just splashes Wren back onto the bank, no heart lost). Cross by the
+   wooden bridge on the gate path, or by the stepping stones to the east (two coins there).
 3. **Game 1: The Whispering Wood**, a winding running path in the classic style, with the camera behind Wren
    following its bends:
    - gaps, stepping stones, platforms that move, a lift, crumbling platforms
@@ -112,4 +115,6 @@ No enemies yet.
 - `src/physics.js` handles movement and jumping. All the jump numbers are at the top.
 - `src/course.js` turns a level's layout into platforms, coins and hazards.
 - `src/rules.js` decides which embers a run earns.
+- `src/surfaces.js` paints the textures (bark, stone, earth, leaves, stone blocks, slates, planks)
+  in code. A shape picks one with `batch.as('stone')` before it is added.
 - `test/` holds the tests: run `npm test`.

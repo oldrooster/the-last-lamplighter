@@ -29,6 +29,17 @@ export class Wren {
     // Tunic under the cloak.
     body.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.26, 0.5, 12).translate(0, 0.82, 0), mat(TUNIC)));
 
+    // A leather belt with a brass buckle, and a satchel on a strap.
+    body.add(new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.215, 0.06, 14).translate(0, 0.72, 0), mat('#5a3a22')));
+    body.add(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.02).translate(0, 0.72, 0.212), mat(BRASS, { metalness: 0.7, roughness: 0.35 })));
+    const satchel = new THREE.Group();
+    satchel.position.set(0.25, 0.68, 0.04);
+    satchel.rotation.y = 0.25;
+    satchel.add(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.17, 0.2), mat('#7a5232')));
+    satchel.add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.21).translate(0, 0.055, 0), mat('#5f3e24')));
+    body.add(satchel);
+    body.add(new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.012, 4, 24, Math.PI * 0.9).rotateZ(Math.PI * 0.65).rotateY(0.15).translate(0.02, 0.95, 0.03), mat('#5f3e24')));
+
     // The cloak: a flared cone, open at the front, that billows when she runs.
     this.cloak = new THREE.Group();
     this.cloak.position.y = 1.18;
@@ -103,6 +114,8 @@ export class Wren {
     // A soft shadow under her, which makes it much easier to judge jumps.
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({ map: softDot('rgba(0,0,0,0.75)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false }));
+
+    root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 
     this.phase = 0;
     this.squash = 0;

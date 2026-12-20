@@ -4,6 +4,22 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+/** A gentle finishing touch: a touch more colour, and darker corners. */
+const GRADE = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      float grey = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+      c.rgb = mix(vec3(grey), c.rgb, 1.12);
+      vec2 d = vUv - 0.5;
+      c.rgb *= 1.0 - dot(d, d) * 0.55;
+      gl_FragColor = c;
+    }`,
+};
 
 const MAX_PIXELS = 1920 * 1200;
 
@@ -15,8 +31,11 @@ export class Graphics {
   quality = null;
   auto = new AutoScale();
 
+  scenes = [];
+
   constructor(renderer, camera) {
     Object.assign(this, { renderer, camera });
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
   }
@@ -30,7 +49,13 @@ export class Graphics {
       this.composer.addPass(this.pass);
       this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.5, 0.8));
       this.composer.addPass(new OutputPass());
+      this.composer.addPass(new ShaderPass(GRADE));
     }
+    // Shadows from the sun, on High only. Materials must be rebuilt to start or stop using them.
+    this.renderer.shadowMap.enabled = quality === 'high';
+    for (const scene of this.scenes) scene.traverse((o) => {
+      if (o.material) for (const m of [o.material].flat()) m.needsUpdate = true;
+    });
     this.auto.reset();
     this.resize();
   }

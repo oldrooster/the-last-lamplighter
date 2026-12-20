@@ -1,6 +1,7 @@
 // Small helpers for making things out of simple shapes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { setSurface, textured } from './surfaces.js';
 
 /** A repeatable random number generator, so the world looks the same every time. */
 export function seeded(seed = 1) {
@@ -107,9 +108,13 @@ export function emberMesh(color = '#ff7a2a') {
  */
 export class Batch {
   parts = [];
+  kind = 'plain';
+  /** What the next shapes are made of (see surfaces.js): 'bark', 'stone', 'planks'... */
+  as(kind) { this.kind = kind; return this; }
   add(geo, color, x = 0, y = 0, z = 0, ry = 0, s = 1) {
     const g = (geo.index ? geo.toNonIndexed() : geo.clone());
     g.deleteAttribute('uv');
+    setSurface(g, this.kind);
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s));
     g.applyMatrix4(m);
     const c = new THREE.Color(color), n = g.attributes.position.count, cols = new Float32Array(n * 3);
@@ -124,13 +129,30 @@ export class Batch {
     const geo = mergeGeometries(this.parts);
     for (const p of this.parts) p.dispose();
     this.parts = [];
-    return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, ...opts }));
+    const mesh = new THREE.Mesh(geo, textured(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, ...opts })));
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
   }
 }
 
+/** A tall dark fir: stacked cones of needles. */
+export function firTree(b, rand, x, y, z, s = 1) {
+  const was = b.kind, h = (6 + rand() * 3) * s;
+  b.as('bark').add(new THREE.CylinderGeometry(0.15 * s, 0.35 * s, h * 0.4, 6).translate(0, h * 0.2, 0), '#4a3a2e', x, y, z);
+  b.as('leaves');
+  const tiers = 4;
+  for (let i = 0; i < tiers; i++) {
+    const r = (2 - i * 0.4) * s, at = h * 0.25 + i * h * 0.18;
+    b.add(new THREE.ConeGeometry(r, h * 0.36, 7).translate(0, at + h * 0.18, 0), ['#2c4a37', '#325239', '#28432f'][i % 3], x, y, z, rand() * 6);
+  }
+  b.as(was);
+  return h;
+}
+
 /** A twisted, spooky tree: a leaning trunk, a few crooked branches, a dark crown. */
-export function spookyTree(b, rand, x, y, z, s = 1, crown = ['#1f2b2a', '#26332c', '#1b2427']) {
-  const bark = ['#2b2320', '#33291f', '#241e1c'][Math.floor(rand() * 3)];
+export function spookyTree(b, rand, x, y, z, s = 1, crown = ['#34503a', '#3d5a3c', '#2e4636', '#47603f']) {
+  const bark = ['#4a3a2e', '#54412f', '#433429'][Math.floor(rand() * 3)], was = b.kind;
+  b.as('bark');
   const lean = (rand() - 0.5) * 0.25, h = (5 + rand() * 4) * s;
   const trunk = new THREE.CylinderGeometry(0.22 * s, 0.55 * s, h, 7).translate(0, h / 2, 0).rotateZ(lean);
   b.add(trunk, bark, x, y, z, rand() * 6);
@@ -146,12 +168,20 @@ export function spookyTree(b, rand, x, y, z, s = 1, crown = ['#1f2b2a', '#26332c
     const br = new THREE.CylinderGeometry(0.04 * s, 0.12 * s, len, 5).translate(0, len / 2, 0).rotateZ(-0.9 - rand() * 0.5).translate(Math.sin(lean) * -at, at, 0);
     b.add(br, bark, x, y, z, a);
   }
-  // Ragged crown of dark leaves
+  // Ragged crown of leaves
+  b.as('leaves');
   const blobs = 3 + Math.floor(rand() * 3);
   for (let i = 0; i < blobs; i++) {
     const r = (1.2 + rand() * 1.2) * s;
     const blob = new THREE.IcosahedronGeometry(r, 0).scale(1, 0.75, 1).translate((rand() - 0.5) * 2.4 * s - Math.sin(lean) * h, h + (rand() - 0.3) * 1.6 * s, (rand() - 0.5) * 2.4 * s);
     b.add(blob, crown[Math.floor(rand() * crown.length)], x, y, z, 0);
   }
+  // A few strands of hanging moss
+  b.as('moss');
+  for (let i = 0; i < 3; i++) {
+    const a = rand() * Math.PI * 2, len = (0.8 + rand() * 1.4) * s;
+    b.add(new THREE.ConeGeometry(0.12 * s, len, 4).rotateX(Math.PI).translate(Math.cos(a) * 1.3 * s - Math.sin(lean) * h, h - 0.4 * s - len / 2, Math.sin(a) * 1.3 * s), '#7d8c6a', x, y, z, 0);
+  }
+  b.as(was);
   return h;
 }

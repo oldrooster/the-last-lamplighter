@@ -2,7 +2,8 @@
 // lantern, stumps to practise jumping on, the way into the Whispering Wood, and
 // the sealed gate out to the rest of the world.
 import * as THREE from 'three';
-import { Batch, seeded, mat, glow, softDot, canvasTexture, flameCoin, emberMesh, spookyTree } from './build.js';
+import { Batch, seeded, mat, glow, softDot, canvasTexture, flameCoin, emberMesh, spookyTree, firTree } from './build.js';
+import { setSurface, textured } from './surfaces.js';
 
 export const RADIUS = 43; // how far Wren can go before the fog stops her
 export const FOG = '#232a3a';
@@ -17,11 +18,48 @@ const FLAT = [
 ];
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/** Shortest distance from (x, z) to a line of points. */
+function lineDistance(line, x, z) {
+  let best = Infinity;
+  for (let i = 0; i < line.length - 1; i++) {
+    const [ax, az] = line[i], [bx, bz] = line[i + 1], dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}
+
+// --- The river: runs west to east across the meadow, south of the great lantern.
+export const WATER_Y = -0.4; // the water's surface (deeper than this and Wren is swimming)
+const RIVER_HALF = 2.5; // half the width of the river bed
+const RIVER = new THREE.CatmullRomCurve3([[-52, -25], [-25, -18], [-8, -15], [8, -18], [25, -10], [52, -1]]
+  .map(([x, z]) => new THREE.Vector3(x, 0, z))).getSpacedPoints(170).map((p) => [p.x, p.z]);
+
+/** How far (x, z) is from the middle of the river. */
+export function riverDistance(x, z) {
+  if (z > 5 || z < -33) return 99;
+  return lineDistance(RIVER, x, z);
+}
+
+/** The point in the middle of the river nearest to `x`, and which way the river runs there. */
+function riverAt(x) {
+  let i = 1;
+  while (i < RIVER.length - 2 && RIVER[i][0] < x) i++;
+  const [ax, az] = RIVER[i - 1], [bx, bz] = RIVER[i + 1], l = Math.hypot(bx - ax, bz - az);
+  return { x: RIVER[i][0], z: RIVER[i][1], tx: (bx - ax) / l, tz: (bz - az) / l };
+}
+
+/** Height of the water at (x, z): flat, rising only where the ground rises into the fog. */
+const waterHeight = (x, z) => WATER_Y + Math.max(0, Math.hypot(x, z) - 40) * 0.25;
+
 /** Height of the ground. */
 export function groundHeight(x, z) {
   let h = 0.7 * Math.sin(x * 0.08) * Math.cos(z * 0.07) + 0.45 * Math.sin(x * 0.15 + 1) * Math.sin(z * 0.12 + 2);
+  const dr = riverDistance(x, z);
+  h *= smooth(3, 10, dr); // the river's banks are level
   for (const f of FLAT) h *= smooth(f.r * 0.6, f.r, Math.hypot(x - f.x, z - f.z));
   h += 1.4 * Math.exp(-((x - LANTERN.x) ** 2 + (z - LANTERN.z) ** 2) / 50);
+  h -= 1.3 * (1 - smooth(RIVER_HALF * 0.5, RIVER_HALF + 0.8, dr)); // the river bed
   const r = Math.hypot(x, z);
   h += Math.max(0, r - 40) * 0.25;
   return h;
@@ -34,15 +72,7 @@ const PATHS = [
   [[-2.5, 2], [-14, 0], [-25, -4], [WOOD.x + 1, WOOD.z]],
 ];
 function pathDistance(x, z) {
-  let best = Infinity;
-  for (const line of PATHS) {
-    for (let i = 0; i < line.length - 1; i++) {
-      const [ax, az] = line[i], [bx, bz] = line[i + 1], dx = bx - ax, dz = bz - az;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-      best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
-    }
-  }
-  return best;
+  return Math.min(...PATHS.map((line) => lineDistance(line, x, z)));
 }
 
 /** The tree stumps for practising jumps, lowest first: [x, z, height]. */
@@ -61,47 +91,62 @@ export function buildMeadow() {
 
   const hemi = new THREE.HemisphereLight('#6d80ad', '#1b2120', 0.75);
   scene.add(hemi);
-  const moon = new THREE.DirectionalLight('#a9bde8', 0.55);
-  moon.position.set(-30, 40, -20);
-  scene.add(moon);
+  const sun = sunLight(scene); // the sun by day, the moon by night
 
   // --- Ground -------------------------------------------------------------
-  const size = 150, seg = 150;
-  const geo = new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3);
-  const grassA = new THREE.Color('#33502f'), grassB = new THREE.Color('#41603a'), dirt = new THREE.Color('#5a4a37'), c = new THREE.Color();
+  const size = 150, seg = 210;
+  const geo = setSurface(new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2), 'turf');
+  const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), surf = geo.attributes.surfA;
+  const grassA = new THREE.Color('#3b5a31'), grassB = new THREE.Color('#56703c'), dry = new THREE.Color('#6d7444'),
+    dirt = new THREE.Color('#6a5640'), mud = new THREE.Color('#4f4636'), bed = new THREE.Color('#3f4a3c'), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     pos.setY(i, groundHeight(x, z));
     c.copy(grassA).lerp(grassB, (Math.sin(x * 0.4) * Math.cos(z * 0.33) + 1) / 2 * 0.8 + rand() * 0.2);
-    const p = pathDistance(x, z);
-    if (p < 1.6) c.lerp(dirt, smooth(1.6, 0.7, p));
+    c.lerp(dry, Math.max(0, Math.sin(x * 0.11 + 2) * Math.sin(z * 0.09)) * 0.5);
+    const p = pathDistance(x, z), dr = riverDistance(x, z);
+    let earth = 0;
+    if (p < 1.6) { earth = smooth(1.6, 0.7, p); c.lerp(dirt, earth); }
+    if (dr < 3.6) { const k = smooth(3.6, 2.7, dr); c.lerp(mud, k); earth = Math.max(earth, k); }
+    if (dr < 2.4) c.lerp(bed, smooth(2.4, 1.4, dr));
+    surf.setXYZW(i, 0, 0, 0.45 + earth * 0.55, 0.45 * (1 - earth));
     cols.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   geo.computeVertexNormals();
-  scene.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
+  const ground = new THREE.Mesh(geo, textured(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // --- The river, its bridge and stepping stones ------------------------------
+  const water = river(scene);
+  updates.push((t) => water.update(t));
 
   // --- Grass and ghost flowers -------------------------------------------
-  const blade = new THREE.ConeGeometry(0.04, 0.34, 3).translate(0, 0.17, 0);
-  const tuft = new THREE.BufferGeometry().copy(blade);
-  const grass = new THREE.InstancedMesh(tuft, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), 5000);
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  let n = 0;
-  while (n < grass.count) {
-    const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 41, x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (pathDistance(x, z) < 1.3 || Math.hypot(x - COTTAGE.x, z - COTTAGE.z) < 4.5) continue;
-    e.set((rand() - 0.5) * 0.5, rand() * 6, (rand() - 0.5) * 0.5);
-    const s = 0.6 + rand() * 0.9;
-    m4.compose(new THREE.Vector3(x, groundHeight(x, z) - 0.05, z), q.setFromEuler(e), new THREE.Vector3(s, s * (0.7 + rand() * 0.8), s));
-    grass.setMatrixAt(n, m4);
-    grass.setColorAt(n, c.set('#3f6236').lerp(new THREE.Color('#6b8a45'), rand() * 0.7));
-    n++;
-  }
+  const grass = swayingGrass(rand, (x, z) => pathDistance(x, z) < 1.3 || Math.hypot(x - COTTAGE.x, z - COTTAGE.z) < 4.5 || riverDistance(x, z) < 2.9);
   scene.add(grass);
+  updates.push((t) => { grass.material.userData.time.value = t; });
+  const m4 = new THREE.Matrix4();
 
-  const flower = new THREE.IcosahedronGeometry(0.07, 0);
-  const flowers = new THREE.InstancedMesh(flower, new THREE.MeshBasicMaterial({ color: '#ffffff' }), 260);
+  // Wildflowers grow in little patches.
+  const stems = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.008, 0.012, 0.32, 3).translate(0, 0.16, 0), new THREE.MeshStandardMaterial({ color: '#4d6a34', roughness: 1 }), 720);
+  const heads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 0).scale(1, 0.45, 1).translate(0, 0.33, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 }), stems.count);
+  const petals = ['#f3f1e7', '#f4cf4a', '#b38ae0', '#e8738f', '#86a9ea', '#f3f1e7'];
+  for (let i = 0; i < stems.count;) {
+    const a = rand() * Math.PI * 2, r = 6 + Math.sqrt(rand()) * 34, cx = Math.cos(a) * r, cz = Math.sin(a) * r, col = petals[Math.floor(rand() * petals.length)];
+    if (pathDistance(cx, cz) < 2 || riverDistance(cx, cz) < 3.4 || Math.hypot(cx - COTTAGE.x, cz - COTTAGE.z) < 5) continue;
+    for (let k = 0; k < 9 && i < stems.count; k++, i++) {
+      const x = cx + (rand() - 0.5) * 2.4, z = cz + (rand() - 0.5) * 2.4, s = 0.7 + rand() * 0.6;
+      m4.makeRotationY(rand() * 6).scale(new THREE.Vector3(s, s, s)).setPosition(x, groundHeight(x, z) - 0.03, z);
+      stems.setMatrixAt(i, m4);
+      heads.setMatrixAt(i, m4);
+      heads.setColorAt(i, c.set(col).offsetHSL(0, 0, (rand() - 0.5) * 0.1));
+    }
+  }
+  scene.add(stems, heads);
+
+  // Ghost flowers glow faintly, only at night.
+  const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 160);
   for (let i = 0; i < flowers.count; i++) {
     const a = rand() * Math.PI * 2, r = 6 + Math.sqrt(rand()) * 34, x = Math.cos(a) * r, z = Math.sin(a) * r;
     m4.makeTranslation(x, groundHeight(x, z) + 0.25 + rand() * 0.15, z);
@@ -112,7 +157,7 @@ export function buildMeadow() {
 
   // --- Trees, rocks --------------------------------------------------------
   const trees = new Batch();
-  const clear = (x, z) => Math.hypot(x - GATE.x, z - GATE.z) > 14 && Math.hypot(x - WOOD.x, z - WOOD.z) > 5 && Math.hypot(x - COTTAGE.x, z - COTTAGE.z) > 9;
+  const clear = (x, z) => Math.hypot(x - GATE.x, z - GATE.z) > 14 && Math.hypot(x - WOOD.x, z - WOOD.z) > 5 && Math.hypot(x - COTTAGE.x, z - COTTAGE.z) > 9 && riverDistance(x, z) > 5;
   for (let i = 0; i < 190; i++) {
     const a = rand() * Math.PI * 2;
     // The west is the forest's edge, so trees crowd in closer there.
@@ -120,14 +165,16 @@ export function buildMeadow() {
     const r = 31 + rand() * 32 - west * 10;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (!clear(x, z) || pathDistance(x, z) < 3) continue;
-    spookyTree(trees, rand, x, groundHeight(x, z) - 0.2, z, 0.9 + rand() * 0.6);
+    if (rand() < 0.35) firTree(trees, rand, x, groundHeight(x, z) - 0.2, z, 0.9 + rand() * 0.5);
+    else spookyTree(trees, rand, x, groundHeight(x, z) - 0.2, z, 0.9 + rand() * 0.6);
     if (r < RADIUS + 2) solids.push({ kind: 'cyl', x, z, r: 0.6, bottom: -5, top: 30 });
   }
   // A few lone trees inside the meadow.
-  for (const [x, z] of [[-18, 14], [15, 4], [18, -12], [-16, -20], [12, -24], [-24, 20]]) {
+  for (const [x, z] of [[-18, 14], [15, 4], [21, -3], [-18, -28], [12, -25], [-24, 20]]) {
     spookyTree(trees, rand, x, groundHeight(x, z) - 0.2, z, 1.2);
     solids.push({ kind: 'cyl', x, z, r: 0.65, bottom: -5, top: 30 });
   }
+  trees.as('stone');
   for (let i = 0; i < 22; i++) {
     const a = rand() * Math.PI * 2, r = 10 + rand() * 30, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (!clear(x, z) || pathDistance(x, z) < 2.5 || Math.hypot(x - LANTERN.x, z - LANTERN.z) < 4) continue;
@@ -136,12 +183,29 @@ export function buildMeadow() {
     if (s > 0.7) solids.push({ kind: 'cyl', x, z, r: s, bottom: -5, top: groundHeight(x, z) + s * 0.6 });
   }
 
+  // Bushes, some with berries.
+  for (let i = 0; i < 60; i++) {
+    const a = rand() * Math.PI * 2, r = 8 + rand() * 30, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (!clear(x, z) || pathDistance(x, z) < 2.5 || Math.hypot(x - LANTERN.x, z - LANTERN.z) < 5 || Math.hypot(x + 9, z - 6.5) < 7 || Math.hypot(x - START.x, z - START.z) < 4) continue;
+    const s = 0.6 + rand() * 0.5, y = groundHeight(x, z);
+    trees.as('leaves');
+    for (let k = 0; k < 4; k++) {
+      const ox = (rand() - 0.5) * 1.2 * s, oz = (rand() - 0.5) * 1.2 * s;
+      trees.add(new THREE.IcosahedronGeometry((0.45 + rand() * 0.3) * s, 1).scale(1, 0.8, 1), ['#3e5f34', '#4a6b3a', '#355430'][k % 3], x + ox, y + 0.35 * s, z + oz, rand() * 6);
+    }
+    if (rand() < 0.4) {
+      trees.as('plain');
+      for (let k = 0; k < 6; k++) { const b = rand() * 6; trees.add(new THREE.IcosahedronGeometry(0.06, 0), '#b8323a', x + Math.cos(b) * 0.6 * s, y + (0.4 + rand() * 0.3) * s, z + Math.sin(b) * 0.6 * s); }
+    }
+    solids.push({ kind: 'cyl', x, z, r: 0.75 * s, bottom: y - 1, top: y + 0.8 * s });
+  }
+
   // --- Stumps for jump practice -------------------------------------------
   const coins = [];
   STUMPS.forEach(([x, z, h], i) => {
     const y0 = groundHeight(x, z);
-    trees.add(new THREE.CylinderGeometry(0.62, 0.75, h + 0.3, 10).translate(0, (h + 0.3) / 2 - 0.3, 0), '#5a4130', x, y0, z);
-    trees.add(new THREE.CylinderGeometry(0.6, 0.6, 0.04, 10).translate(0, h + 0.01, 0), '#b08a5a', x, y0, z);
+    trees.as('bark').add(new THREE.CylinderGeometry(0.62, 0.75, h + 0.3, 10).translate(0, (h + 0.3) / 2 - 0.3, 0), '#5a4130', x, y0, z);
+    trees.as('plain').add(new THREE.CylinderGeometry(0.6, 0.6, 0.04, 10).translate(0, h + 0.01, 0), '#b08a5a', x, y0, z);
     solids.push({ kind: 'cyl', x, z, r: 0.66, bottom: y0 - 1, top: y0 + h });
     coins.push({ id: `stump-${i + 1}`, x, y: y0 + h + 0.9, z });
   });
@@ -152,14 +216,21 @@ export function buildMeadow() {
   }
   {
     const x = 16, z = 14, y0 = groundHeight(x, z);
-    trees.add(new THREE.DodecahedronGeometry(1.2, 0).scale(1.3, 1.1, 1.1), '#6d7076', x, y0 + 0.5, z, 1);
+    trees.as('stone').add(new THREE.DodecahedronGeometry(1.2, 0).scale(1.3, 1.1, 1.1), '#6d7076', x, y0 + 0.5, z, 1);
     solids.push({ kind: 'cyl', x, z, r: 1.35, bottom: y0 - 2, top: y0 + 1.6 });
     coins.push({ id: 'rock-1', x, y: y0 + 2.5, z });
   }
 
+  // --- The bridge and the stepping stones ---------------------------------------
+  bridge(trees, solids);
+  stepStones(trees, solids, coins);
+  reeds(trees, rand);
+
   // --- Hazel's cottage -----------------------------------------------------
   cottage(trees, solids);
   scene.add(trees.mesh());
+  const smoke = chimneySmoke(scene);
+  updates.push(smoke);
   const window = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.8), glow('#ffb75e', 2.2));
   window.position.set(COTTAGE.x - 1.6, groundHeight(COTTAGE.x, COTTAGE.z) + 1.6, COTTAGE.z - 2.51);
   window.rotation.y = Math.PI;
@@ -230,7 +301,10 @@ export function buildMeadow() {
     world,
     coins,
     gate,
-    update(t, dt) { for (const u of updates) u(t, dt); for (const c of coins) if (c.mesh.visible) { c.mesh.rotation.y = t * 2.4 + c.x; c.mesh.position.y = c.y + Math.sin(t * 2 + c.z) * 0.08; } },
+    sun,
+    /** Splash where Wren fell in. */
+    splash: (x, z) => water.splash(x, z),
+    update(t, dt) { heavens.time(t); for (const u of updates) u(t, dt); for (const c of coins) if (c.mesh.visible) { c.mesh.rotation.y = t * 2.4 + c.x; c.mesh.position.y = c.y + Math.sin(t * 2 + c.z) * 0.08; } },
     /** Day or night: changes the sky, the light and the fog. */
     setTime(day) {
       const p = day ? DAY : NIGHT;
@@ -240,12 +314,14 @@ export function buildMeadow() {
       hemi.color.set(p.hemi[0]);
       hemi.groundColor.set(p.hemi[1]);
       hemi.intensity = p.hemi[2];
-      moon.color.set(p.sun[0]);
-      moon.intensity = p.sun[1];
-      moon.position.set(...p.sunAt);
+      sun.color.set(p.sun[0]);
+      sun.intensity = p.sun[1];
+      sun.userData.from.set(...p.sunAt).normalize();
       heavens.set(p);
+      water.set(day);
       for (const f of [fog, fog2]) f.mesh.material.uniforms.color.value.set(p.wall);
       flies.points.visible = !day;
+      flowers.visible = !day;
       return p.exposure;
     },
     /** Keeps Wren inside the fog. */
@@ -257,22 +333,33 @@ function sky(scene) {
   const geo = new THREE.SphereGeometry(400, 32, 16);
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color('#070b18') }, mid: { value: new THREE.Color('#1a2236') }, bottom: { value: new THREE.Color(FOG) } },
+    uniforms: {
+      top: { value: new THREE.Color('#070b18') }, mid: { value: new THREE.Color('#1a2236') }, bottom: { value: new THREE.Color(FOG) },
+      stars: { value: 1 }, cloud: { value: new THREE.Color('#ffffff') }, clouds: { value: 1 }, time: { value: 0 },
+    },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 top, mid, bottom; varying vec3 vP;
+    fragmentShader: `uniform vec3 top, mid, bottom, cloud; uniform float stars, clouds, time; varying vec3 vP;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { v += a * noise(p); p = p * 2.07 + 3.1; a *= 0.5; } return v; }
       void main(){
         float h = vP.y;
         vec3 c = mix(bottom, mid, smoothstep(-0.02, 0.18, h));
         c = mix(c, top, smoothstep(0.18, 0.7, h));
         vec3 cell = floor(vP * 260.0);
-        float s = step(0.9965, hash(cell)) * smoothstep(0.12, 0.4, h);
+        float s = step(0.9965, hash(cell)) * smoothstep(0.12, 0.4, h) * stars;
         c += vec3(0.8, 0.85, 1.0) * s * (0.5 + 0.5 * hash(cell + 1.0));
+        // Soft clouds drifting slowly over.
+        vec2 q = vP.xz / (h + 0.12) * 1.6 + vec2(time * 0.012, time * 0.004);
+        float n = fbm(q);
+        float cl = smoothstep(0.48, 0.78, n) * smoothstep(0.03, 0.25, h) * clouds;
+        vec3 shade = cloud * mix(0.78, 1.05, smoothstep(0.45, 0.9, fbm(q * 1.7 + 4.0)));
+        c = mix(c, shade, cl * 0.9);
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
-  m.uniforms.stars = { value: 1 };
-  m.fragmentShader = m.fragmentShader.replace('uniform vec3 top, mid, bottom;', 'uniform vec3 top, mid, bottom; uniform float stars;').replace('* smoothstep(0.12, 0.4, h);', '* smoothstep(0.12, 0.4, h) * stars;');
   const dome = new THREE.Mesh(geo, m);
   dome.renderOrder = -1;
   scene.add(dome);
@@ -296,36 +383,309 @@ function sky(scene) {
       m.uniforms.mid.value.set(p.sky[1]);
       m.uniforms.bottom.value.set(p.fog);
       m.uniforms.stars.value = p.stars;
+      m.uniforms.cloud.value.set(p.cloud[0]);
+      m.uniforms.clouds.value = p.cloud[1];
       moon.visible = p.stars > 0;
       sun.visible = !moon.visible;
     },
+    time(t) { m.uniforms.time.value = t; },
   };
 }
 
 /** How the Meadow looks by day and by night. */
-const NIGHT = { fog: FOG, density: 0.028, hemi: ['#6d80ad', '#1b2120', 0.75], sun: ['#a9bde8', 0.55], sunAt: [-30, 40, -20], sky: ['#070b18', '#1a2236'], stars: 1, wall: '#3a4356', exposure: 1.15 };
-const DAY = { fog: '#b9c3cc', density: 0.02, hemi: ['#e8eff5', '#5d6b4c', 1.5], sun: ['#fff1d6', 2.4], sunAt: [40, 60, 30], sky: ['#6f93bf', '#a9bccd'], stars: 0, wall: '#d3dae0', exposure: 1.0 };
+const NIGHT = { fog: FOG, density: 0.028, hemi: ['#6d80ad', '#1b2120', 0.75], sun: ['#a9bde8', 0.55], sunAt: [-30, 40, -20], sky: ['#070b18', '#1a2236'], stars: 1, cloud: ['#283046', 0.55], wall: '#3a4356', exposure: 1.15 };
+const DAY = { fog: '#b9c3cc', density: 0.02, hemi: ['#e8eff5', '#5d6b4c', 1.5], sun: ['#fff1d6', 2.4], sunAt: [40, 60, 30], sky: ['#5f87ba', '#a9bccd'], stars: 0, cloud: ['#f2f4f7', 1], wall: '#d3dae0', exposure: 1.0 };
 
 function cottage(b, solids) {
   const { x, z } = COTTAGE, y = groundHeight(x, z), w = 7, d = 5, h = 3;
-  b.add(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), '#7d7469', x, y, z);
-  b.add(new THREE.BoxGeometry(w + 0.3, 0.5, d + 0.3).translate(0, 0.25, 0), '#5f5850', x, y, z);
-  // Roof: a long triangular prism of dark slate.
+  b.as('blocks').add(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), '#8f8576', x, y, z);
+  b.as('stone').add(new THREE.BoxGeometry(w + 0.3, 0.5, d + 0.3).translate(0, 0.25, 0), '#625b52', x, y, z);
+  // Corner stones, bigger and paler.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let k = 0; k < 5; k++) {
+    b.add(new THREE.BoxGeometry(0.5, 0.42, 0.5).translate(sx * (w / 2 - 0.2), 0.6 + k * 0.5, sz * (d / 2 - 0.2)), k % 2 ? '#a39a8c' : '#958c7e', x, y, z);
+  }
+  // Roof: a long triangular prism of slate, with a ridge.
   const roof = new THREE.CylinderGeometry(0.01, 3.9, 2.4, 4, 1).rotateY(Math.PI / 4).scale(1.32, 1, 0.98).translate(0, h + 1.2, 0);
-  b.add(roof, '#39333d', x, y, z);
-  b.add(new THREE.BoxGeometry(0.8, 2.4, 0.8).translate(2, h + 1.6, 0.8), '#6b6159', x, y, z); // chimney
-  b.add(new THREE.BoxGeometry(1.2, 2, 0.12).translate(0, 1, -d / 2 - 0.04), '#4a3424', x, y, z); // door
+  b.as('slate').add(roof, '#4a4553', x, y, z);
+  b.add(new THREE.BoxGeometry(w + 0.4, 0.16, 0.22).translate(0, h + 2.38, 0), '#35313b', x, y, z);
+  b.as('blocks').add(new THREE.BoxGeometry(0.8, 2.4, 0.8).translate(2, h + 1.6, 0.8), '#7a6f66', x, y, z); // chimney
+  b.add(new THREE.BoxGeometry(0.95, 0.18, 0.95).translate(2, h + 2.85, 0.8), '#5e564f', x, y, z);
+  b.as('planks').add(new THREE.BoxGeometry(1.2, 2, 0.12).translate(0, 1, -d / 2 - 0.04), '#5a3d28', x, y, z); // door
   b.add(new THREE.BoxGeometry(1.5, 0.16, 0.5).translate(0, 2.08, -d / 2 - 0.2), '#3b2a1e', x, y, z);
-  for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(1.2, 1, 0.1).translate(s * 1.6, 1.6, -d / 2 - 0.03), '#3b2a1e', x, y, z);
-  // A lamp-post by the door, and a tall lantern hook on the tower side.
+  b.as('plain').add(new THREE.SphereGeometry(0.06, 6, 4).translate(0.4, 1, -d / 2 - 0.12), '#c9a44a', x, y, z); // door knob
+  for (const s of [-1, 1]) {
+    // Window frame, a cross of glazing bars, a sill and a box of flowers.
+    b.as('planks');
+    b.add(new THREE.BoxGeometry(1.36, 0.1, 0.12).translate(s * 1.6, 2.12, -d / 2 - 0.06), '#3b2a1e', x, y, z);
+    b.add(new THREE.BoxGeometry(0.1, 1.1, 0.12).translate(s * 1.6 - 0.63, 1.6, -d / 2 - 0.06), '#3b2a1e', x, y, z);
+    b.add(new THREE.BoxGeometry(0.1, 1.1, 0.12).translate(s * 1.6 + 0.63, 1.6, -d / 2 - 0.06), '#3b2a1e', x, y, z);
+    b.add(new THREE.BoxGeometry(0.06, 0.95, 0.06).translate(s * 1.6, 1.6, -d / 2 - 0.08), '#3b2a1e', x, y, z);
+    b.add(new THREE.BoxGeometry(1.2, 0.06, 0.06).translate(s * 1.6, 1.6, -d / 2 - 0.08), '#3b2a1e', x, y, z);
+    b.add(new THREE.BoxGeometry(1.4, 0.3, 0.35).translate(s * 1.6, 0.98, -d / 2 - 0.2), '#6b4a30', x, y, z);
+    b.as('leaves').add(new THREE.BoxGeometry(1.3, 0.14, 0.28).translate(s * 1.6, 1.18, -d / 2 - 0.2), '#3f6233', x, y, z);
+    b.as('plain');
+    for (let k = 0; k < 6; k++) b.add(new THREE.IcosahedronGeometry(0.08, 0).translate(s * 1.6 - 0.55 + k * 0.22, 1.28, -d / 2 - 0.2 + (k % 2 ? 0.06 : -0.06)), ['#e0485a', '#f2c14e', '#f2f0e8'][k % 3], x, y, z);
+  }
+  // A lamp-post by the door.
   b.add(new THREE.CylinderGeometry(0.07, 0.09, 2.6, 6).translate(-1.2, 1.3, -d / 2 - 1.2), '#2c2a2e', x, y, z);
+  // A water barrel and a woodpile by the side wall.
+  b.as('planks').add(new THREE.CylinderGeometry(0.42, 0.38, 0.95, 10).translate(w / 2 + 0.55, 0.47, -1.2), '#6b4a30', x, y, z);
+  b.as('plain').add(new THREE.TorusGeometry(0.42, 0.03, 4, 12).rotateX(Math.PI / 2).translate(w / 2 + 0.55, 0.75, -1.2), '#3a3634', x, y, z);
+  b.as('bark');
+  for (let row = 0; row < 3; row++) for (let k = 0; k < 4 - row; k++) {
+    b.add(new THREE.CylinderGeometry(0.17, 0.17, 1.4, 7).rotateX(Math.PI / 2).translate(w / 2 + 0.35, 0.17 + row * 0.3, 0.6 + k * 0.36 + row * 0.18), '#6a4c34', x, y, z);
+  }
   solids.push({ kind: 'box', min: [x - w / 2, y - 2, z - d / 2], max: [x + w / 2, y + h + 3, z + d / 2] });
+  solids.push({ kind: 'box', min: [x + w / 2, y - 2, z - 1.7], max: [x + w / 2 + 1, y + 1, z + 1.9] });
   // A garden fence.
+  b.as('planks');
   for (let i = 0; i <= 10; i++) {
     const fx = x - 5 + i, fz = z - 6;
     if (Math.abs(fx - (x - 1.5)) < 1.2) continue; // gap for the path
-    b.add(new THREE.BoxGeometry(0.12, 0.9, 0.12).translate(0, 0.45, 0), '#4f3e2e', fx, groundHeight(fx, fz), fz);
-    if (i < 10 && Math.abs(fx + 0.5 - (x - 1.5)) >= 1.2) b.add(new THREE.BoxGeometry(1, 0.08, 0.06).translate(0.5, 0.65, 0), '#5c4836', fx, groundHeight(fx, fz), fz);
+    b.add(new THREE.BoxGeometry(0.12, 0.9, 0.12).translate(0, 0.45, 0), '#5e4a36', fx, groundHeight(fx, fz), fz);
+    if (i < 10 && Math.abs(fx + 0.5 - (x - 1.5)) >= 1.2) {
+      b.add(new THREE.BoxGeometry(1, 0.08, 0.06).translate(0.5, 0.65, 0), '#6c5640', fx, groundHeight(fx, fz), fz);
+      b.add(new THREE.BoxGeometry(1, 0.08, 0.06).translate(0.5, 0.3, 0), '#6c5640', fx, groundHeight(fx, fz), fz);
+    }
+  }
+  b.as('plain');
+}
+
+/** Wisps of grey smoke curling up from the cottage chimney. */
+function chimneySmoke(scene) {
+  const tex = softDot('rgba(220,222,226,0.7)', 'rgba(200,204,210,0)'), puffs = [];
+  const top = new THREE.Vector3(COTTAGE.x + 2, groundHeight(COTTAGE.x, COTTAGE.z) + 6, COTTAGE.z + 0.8);
+  for (let i = 0; i < 10; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }));
+    scene.add(s);
+    puffs.push(s);
+  }
+  return (t) => puffs.forEach((s, i) => {
+    const age = (t * 0.18 + i / puffs.length) % 1;
+    s.position.set(top.x + age * 2.2 + Math.sin(t * 0.7 + i) * 0.25 * age, top.y + age * 5, top.z - age * 0.8);
+    s.scale.setScalar(0.6 + age * 2.6);
+    s.material.opacity = Math.sin(age * Math.PI) * 0.45;
+  });
+}
+
+/** The sun (or moon) light. It can cast shadows; main.js keeps the shadows near Wren. */
+export function sunLight(scene) {
+  const sun = new THREE.DirectionalLight('#fff1d6', 2.4);
+  sun.userData.from = new THREE.Vector3(40, 60, 30).normalize();
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 140 });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.04;
+  sun.shadow.intensity = 0.6; // a misty day: soft, pale shadows
+  sun.shadow.radius = 3;
+  scene.add(sun, sun.target);
+  return sun;
+}
+
+/** Grass tufts that sway in the wind, darker at the root. */
+function swayingGrass(rand, skip) {
+  const blades = [];
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    blades.push(new THREE.ConeGeometry(0.045, 0.42, 3).translate(0, 0.21, 0).rotateZ(0.25).rotateY(a).translate(Math.cos(a) * 0.05, 0, -Math.sin(a) * 0.05));
+  }
+  const tuft = mergeAll(blades);
+  const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 });
+  const time = { value: 0 };
+  material.userData.time = time;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.time = time;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float time; varying float vTip;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vTip = clamp(position.y / 0.42, 0.0, 1.0);
+        vec3 root = vec3(instanceMatrix[3][0], 0.0, instanceMatrix[3][2]);
+        float gust = sin(time * 1.3 + root.x * 0.15 + root.z * 0.1) * 0.5 + 0.5;
+        float wave = sin(time * 2.6 + root.x * 0.7 + root.z * 0.5);
+        transformed.x += (wave * 0.05 + gust * 0.08) * vTip * vTip;
+        transformed.z += wave * 0.03 * vTip * vTip;`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vTip;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(0.5, 1.2, vTip);');
+  };
+  material.customProgramCacheKey = () => 'grass';
+  const grass = new THREE.InstancedMesh(tuft, material, 11000);
+  grass.receiveShadow = true;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), tip = new THREE.Color('#7d9a4c');
+  for (let n = 0; n < grass.count;) {
+    const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * 41, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (skip(x, z)) continue;
+    e.set((rand() - 0.5) * 0.3, rand() * 6, (rand() - 0.5) * 0.3);
+    const s = 0.6 + rand() * 0.8;
+    m4.compose(new THREE.Vector3(x, groundHeight(x, z) - 0.04, z), q.setFromEuler(e), new THREE.Vector3(s, s * (0.7 + rand() * 0.8), s));
+    grass.setMatrixAt(n, m4);
+    grass.setColorAt(n, c.set('#46693a').lerp(tip, rand() * 0.75));
+    n++;
+  }
+  return grass;
+}
+
+function mergeAll(geos) {
+  const g = new THREE.BufferGeometry(), parts = geos.map((x) => (x.index ? x.toNonIndexed() : x));
+  const pos = [], nor = [];
+  for (const p of parts) { pos.push(...p.attributes.position.array); nor.push(...p.attributes.normal.array); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+}
+
+/** The river's water: a ribbon along its middle with ripples flowing downstream. */
+function river(scene) {
+  const n = RIVER.length, w = RIVER_HALF + 1.3, pos = [], uv = [], idx = [];
+  let along = 0;
+  for (let i = 0; i < n; i++) {
+    const [x, z] = RIVER[i], [ax, az] = RIVER[Math.max(0, i - 1)], [bx, bz] = RIVER[Math.min(n - 1, i + 1)];
+    const l = Math.hypot(bx - ax, bz - az), tx = (bx - ax) / l, tz = (bz - az) / l;
+    if (i) along += Math.hypot(x - RIVER[i - 1][0], z - RIVER[i - 1][1]);
+    for (const s of [-1, 1]) {
+      const px = x - tz * w * s, pz = z + tx * w * s;
+      pos.push(px, waterHeight(px, pz), pz);
+      uv.push(along, s);
+    }
+    if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  const m = new THREE.ShaderMaterial({
+    transparent: true, fog: true, side: THREE.DoubleSide,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
+      time: { value: 0 }, deep: { value: new THREE.Color() }, shallow: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, glint: { value: 1 },
+    }]),
+    vertexShader: `varying vec2 vUv; varying vec3 vW;
+      #include <fog_pars_vertex>
+      void main(){
+        vUv = uv;
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vW = w.xyz;
+        vec4 mvPosition = viewMatrix * w;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform float time, glint; uniform vec3 deep, shallow, sky; varying vec2 vUv; varying vec3 vW;
+      #include <fog_pars_fragment>
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.1 + 1.3; a *= 0.5; } return v; }
+      void main(){
+        float across = abs(vUv.y);
+        float n = fbm(vec2(vUv.x * 0.6 - time * 0.45, vUv.y * 1.6));
+        float r = noise(vec2(vUv.x * 2.2 - time * 1.2, vUv.y * 6.0 + sin(vUv.x * 0.8) * 0.5));
+        vec3 c = mix(deep, shallow, smoothstep(0.15, 0.75, across) * 0.8 + (n - 0.5) * 0.35);
+        // Ribbons of light flowing downstream, and foam along the banks.
+        c = mix(c, sky, 0.12 + smoothstep(0.6, 0.85, r) * 0.35 * (1.0 - across * 0.5));
+        c += vec3(0.9) * smoothstep(0.52, 0.7, across) * smoothstep(0.55, 0.8, n + r * 0.3) * 0.35;
+        // Little glints of sun.
+        float g = noise(vW.xz * 4.0 + vec2(-time * 1.4, time * 0.3)) * noise(vW.xz * 3.1 + vec2(time * 0.9, -time * 0.6));
+        c += vec3(1.0, 0.98, 0.9) * smoothstep(0.62, 0.8, g) * glint;
+        gl_FragColor = vec4(c, 0.86);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.renderOrder = 1;
+  scene.add(mesh);
+
+  // Rings of ripples where something falls in.
+  const ringMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 32).rotateX(-Math.PI / 2), ringMat);
+  ring.visible = false;
+  scene.add(ring);
+  let splashAt = -10, now = 0;
+  return {
+    update(t) {
+      now = t;
+      m.uniforms.time.value = t;
+      const age = t - splashAt;
+      ring.visible = age < 1.2;
+      if (ring.visible) { ring.scale.setScalar(0.4 + age * 2); ringMat.opacity = 0.7 * (1 - age / 1.2); }
+    },
+    splash(x, z) { splashAt = now; ring.position.set(x, waterHeight(x, z) + 0.03, z); },
+    set(day) {
+      m.uniforms.deep.value.set(day ? '#2c4f57' : '#0e1a26');
+      m.uniforms.shallow.value.set(day ? '#5b8a84' : '#1c3040');
+      m.uniforms.sky.value.set(day ? '#c9d8e2' : '#3a4a66');
+      m.uniforms.glint.value = day ? 0.9 : 0.25;
+    },
+  };
+}
+
+/** A wooden bridge arching over the river where the path to the gate crosses it. */
+function bridge(b, solids) {
+  const bx = -1, half = 4.8, step = 0.5, w = 2.3;
+  const z0 = riverAt(bx).z;
+  const g0 = groundHeight(bx, z0 - half), g1 = groundHeight(bx, z0 + half);
+  const topAt = (m) => g0 + (g1 - g0) * ((m + half) / (2 * half)) + 0.14 + 0.95 * (1 - (m / half) ** 2);
+  b.as('planks');
+  let i = 0;
+  for (let s = -half; s < half - 1e-6; s += step, i++) {
+    const m = s + step / 2, top = topAt(m);
+    b.add(new THREE.BoxGeometry(w, 0.14, step - 0.04).translate(0, -0.07, 0), i % 3 ? '#7a5a3c' : '#6c4f35', bx, top, z0 + m);
+    // The beams underneath, on each side.
+    for (const side of [-1, 1]) b.add(new THREE.BoxGeometry(0.2, 0.3, step + 0.02).translate(0, -0.27, 0), '#4f3a28', bx + side * (w / 2 - 0.15), top, z0 + m);
+    solids.push({ kind: 'box', min: [bx - w / 2, top - 0.35, z0 + s], max: [bx + w / 2, top, z0 + s + step] });
+  }
+  // Posts and hand rails.
+  const posts = 9;
+  for (const side of [-1, 1]) {
+    const px = bx + side * (w / 2 - 0.08);
+    for (let k = 0; k < posts; k++) {
+      const m = -half + 0.35 + k * ((2 * half - 0.7) / (posts - 1)), top = topAt(m);
+      b.add(new THREE.BoxGeometry(0.14, 1.0, 0.14).translate(0, 0.5, 0), '#5a4230', px, top - 0.05, z0 + m);
+      if (k < posts - 1) {
+        const m2 = -half + 0.35 + (k + 1) * ((2 * half - 0.7) / (posts - 1)), t2 = topAt(m2), len = Math.hypot(m2 - m, t2 - top);
+        const rail = new THREE.BoxGeometry(0.1, 0.1, len).rotateX(-Math.atan2(t2 - top, m2 - m));
+        b.add(rail, '#6c5038', px, (top + t2) / 2 + 0.9, z0 + (m + m2) / 2);
+      }
+    }
+    solids.push({ kind: 'box', min: [px - 0.08, -3, z0 - half + 0.3], max: [px + 0.08, topAt(0) + 1, z0 + half - 0.3] });
+  }
+  b.as('plain');
+}
+
+/** Flat stones across the river, with coins over them. */
+function stepStones(b, solids, coins) {
+  const r = riverAt(16), nx = -r.tz, nz = r.tx;
+  b.as('stone');
+  [-2.4, -0.8, 0.8, 2.4].forEach((o, i) => {
+    const x = r.x + nx * o, z = r.z + nz * o, rad = 0.58, top = WATER_Y + 0.38 + (i % 2) * 0.06;
+    b.add(new THREE.CylinderGeometry(rad * 0.92, rad * 1.1, 1.4, 9).translate(0, top - 0.7, 0), ['#7d7f80', '#6f7273'][i % 2], x, 0, z, i);
+    b.as('moss').add(new THREE.CylinderGeometry(rad * 1.12, rad * 1.12, 0.12, 9).translate(0, WATER_Y - 0.02, 0), '#4d6440', x, 0, z, i);
+    b.as('stone');
+    solids.push({ kind: 'cyl', x, z, r: rad, bottom: -5, top });
+    if (Math.abs(o) < 1) coins.push({ id: `river-${i}`, x, y: top + 0.9, z });
+  });
+  b.as('plain');
+}
+
+/** Reeds and bulrushes along the banks, and lily pads on the water. */
+function reeds(b, rand) {
+  b.as('plain');
+  for (let i = 0; i < 520; i++) {
+    const [x, z] = RIVER[Math.floor(rand() * RIVER.length)];
+    if (Math.abs(x + 1) < 3.2 || Math.abs(x - 16) < 3 || Math.hypot(x, z) > 44) continue;
+    const a = rand() * Math.PI * 2, o = 2.4 + rand() * 0.9, px = x + Math.cos(a) * o, pz = z + Math.sin(a) * o;
+    if (riverDistance(px, pz) < 2.3) continue;
+    const h = 0.7 + rand() * 0.8, y = groundHeight(px, pz);
+    b.add(new THREE.ConeGeometry(0.03, h, 3).translate(0, h / 2, 0).rotateX((rand() - 0.5) * 0.3).rotateZ((rand() - 0.5) * 0.3), rand() < 0.5 ? '#6c7f42' : '#7f8c4a', px, y - 0.05, pz);
+    if (rand() < 0.25) b.add(new THREE.CylinderGeometry(0.05, 0.05, 0.22, 5).translate(0, h * 0.85, 0), '#5a3c26', px, y - 0.05, pz);
+  }
+  for (let i = 0; i < 34; i++) {
+    const [x, z] = RIVER[Math.floor(rand() * RIVER.length)];
+    if (Math.abs(x + 1) < 4 || Math.abs(x - 16) < 3 || Math.hypot(x, z) > 42) continue;
+    const a = rand() * Math.PI * 2, o = 0.6 + rand() * 1.4, px = x + Math.cos(a) * o, pz = z + Math.sin(a) * o, s = 0.25 + rand() * 0.2;
+    b.add(new THREE.CylinderGeometry(s, s, 0.02, 9, 1, false, 0.4, Math.PI * 1.8), '#4f7a3a', px, WATER_Y + 0.02, pz, rand() * 6);
+    if (rand() < 0.35) b.add(new THREE.IcosahedronGeometry(0.08, 0).scale(1, 0.6, 1), rand() < 0.5 ? '#f3eef0' : '#efb6c8', px, WATER_Y + 0.08, pz);
   }
 }
 
@@ -364,13 +724,14 @@ function woodEntrance() {
   const g = new THREE.Group(), b = new Batch(), rand = seeded(31);
   for (const side of [-1, 1]) {
     const trunk = new THREE.CylinderGeometry(0.45, 0.95, 9, 8).translate(0, 4.5, 0).rotateZ(side * 0.22);
-    b.add(trunk, '#2a221e', side * 2.3, 0, 0);
+    b.as('bark').add(trunk, '#3d3027', side * 2.3, 0, 0);
     const arm = new THREE.CylinderGeometry(0.18, 0.4, 3.4, 6).translate(0, 1.7, 0).rotateZ(side * 1.1).translate(side * 1.4, 5.6, 0);
-    b.add(arm, '#2a221e', 0, 0, 0);
-    for (let i = 0; i < 4; i++) b.add(new THREE.IcosahedronGeometry(1.6 + rand(), 0), '#1c2624', side * (1.5 + rand() * 2), 8 + rand() * 2, (rand() - 0.5) * 2);
+    b.add(arm, '#3d3027', 0, 0, 0);
+    b.as('leaves');
+    for (let i = 0; i < 4; i++) b.add(new THREE.IcosahedronGeometry(1.6 + rand(), 1), '#2b3d31', side * (1.5 + rand() * 2), 8 + rand() * 2, (rand() - 0.5) * 2);
   }
   // Signpost
-  b.add(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 6).translate(3.4, 1.1, 1.3), '#4a3626');
+  b.as('planks').add(new THREE.CylinderGeometry(0.08, 0.1, 2.2, 6).translate(3.4, 1.1, 1.3), '#4a3626');
   g.add(b.mesh());
   const board = signBoard(['The Whispering Wood']);
   board.position.set(3.4, 1.9, 1.38);
@@ -409,17 +770,18 @@ function buildGate(solids) {
   for (let x = -30; x <= 30; x += 2) {
     if (Math.abs(x) < 2.6) continue;
     const gy = groundHeight(GATE.x + x, GATE.z) - y, h = 2.4 + ((x * 13) % 5) * 0.08;
-    b.add(new THREE.BoxGeometry(2.05, h + 1, 1.1).translate(0, (h - 1) / 2, 0), x % 4 ? '#5b5f62' : '#53585a', x, gy, 0);
-    b.add(new THREE.BoxGeometry(2.1, 0.18, 1.2).translate(0, h, 0), '#3d5a3a', x, gy, 0);
+    b.as('blocks').add(new THREE.BoxGeometry(2.05, h + 1, 1.1).translate(0, (h - 1) / 2, 0), x % 4 ? '#6d7173' : '#646a6c', x, gy, 0);
+    b.as('moss').add(new THREE.BoxGeometry(2.1, 0.18, 1.2).translate(0, h, 0), '#4b6a41', x, gy, 0);
+    if ((x * 7) % 3 === 0) b.add(new THREE.BoxGeometry(0.9, 0.6, 0.06).translate(0.3, h - 0.4, 0.56), '#4b6a41', x, gy, 0);
   }
   for (const side of [-1, 1]) {
-    b.add(new THREE.BoxGeometry(1.1, 4, 1.4).translate(0, 2, 0), '#676b6e', side * 2.2, 0, 0);
-    b.add(new THREE.BoxGeometry(1.3, 0.3, 1.6).translate(0, 4.1, 0), '#4c5053', side * 2.2, 0, 0);
+    b.as('blocks').add(new THREE.BoxGeometry(1.1, 4, 1.4).translate(0, 2, 0), '#7a7e80', side * 2.2, 0, 0);
+    b.as('stone').add(new THREE.BoxGeometry(1.3, 0.3, 1.6).translate(0, 4.1, 0), '#5c6063', side * 2.2, 0, 0);
     solids.push({ kind: 'box', min: [GATE.x + side * 2.2 - 0.55, y - 2, GATE.z - 0.7], max: [GATE.x + side * 2.2 + 0.55, y + 8, GATE.z + 0.7] });
     solids.push({ kind: 'box', min: [GATE.x + (side < 0 ? -32 : 2.75), y - 4, GATE.z - 0.55], max: [GATE.x + (side < 0 ? -2.75 : 32), y + 4, GATE.z + 0.55] });
   }
   // The ember bowl in front of the gate.
-  b.add(new THREE.CylinderGeometry(0.35, 0.5, 1, 8).translate(0, 0.5, 0), '#5a5d60', 0, 0, 2.6);
+  b.as('stone').add(new THREE.CylinderGeometry(0.35, 0.5, 1, 8).translate(0, 0.5, 0), '#6a6d70', 0, 0, 2.6);
   b.add(new THREE.CylinderGeometry(0.5, 0.3, 0.3, 10).translate(0, 1.15, 0), '#3c3a3e', 0, 0, 2.6);
   g.add(b.mesh());
   solids.push({ kind: 'cyl', x: GATE.x, z: GATE.z + 2.6, r: 0.5, bottom: y - 2, top: y + 1.3 });
