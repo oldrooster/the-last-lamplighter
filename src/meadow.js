@@ -17,6 +17,8 @@ export { GATE };
 export const START = { x: 4.4, z: 12, heading: Math.PI * 0.95 };
 
 /** The causeway from the Meadow's gate to the Fen's: she keeps to it, between its low walls. */
+/** Where the ember bowl stands, from the middle of the gate. */
+const BOWL = { x: -2.5, z: 2.6 };
 export const LANE = { z0: GATE.z - 0.6, half: 1.35 };
 /** Is (x, z) past the Meadow's wall, out where the Fen is? (No meadow trees or flowers there.) */
 export const pastWall = (x, z) => z < GATE.z - 0.4 && Math.abs(x) < 52;
@@ -1265,11 +1267,12 @@ function buildGate(solids) {
       b.as('moss').add(new THREE.BoxGeometry(k % 2 ? 0.6 : 0.66, 0.12, 1.1).translate(0, h + 0.05, 0), '#4b6a41', side * 2.1, gy, z);
     }
   }
-  // The ember bowl in front of the gate.
-  b.as('stone').add(new THREE.CylinderGeometry(0.35, 0.5, 1, 8).translate(0, 0.5, 0), '#6a6d70', 0, 0, 2.6);
-  b.add(new THREE.CylinderGeometry(0.5, 0.3, 0.3, 10).translate(0, 1.15, 0), '#3c3a3e', 0, 0, 2.6);
+  // The ember bowl in front of the gate, off to the west side so the way through stays clear.
+  const bowlY = groundHeight(GATE.x + BOWL.x, GATE.z + BOWL.z) - y;
+  b.as('stone').add(new THREE.CylinderGeometry(0.35, 0.5, 1.4, 8).translate(0, 0.3, 0), '#6a6d70', BOWL.x, bowlY, BOWL.z);
+  b.add(new THREE.CylinderGeometry(0.5, 0.3, 0.3, 10).translate(0, 1.15, 0), '#3c3a3e', BOWL.x, bowlY, BOWL.z);
   g.add(b.mesh());
-  solids.push({ kind: 'cyl', x: GATE.x, z: GATE.z + 2.6, r: 0.5, bottom: y - 2, top: y + 1.3 });
+  solids.push({ kind: 'cyl', x: GATE.x + BOWL.x, z: GATE.z + BOWL.z, r: 0.5, bottom: y - 2, top: y + bowlY + 1.3 });
 
   // Two iron doors that swing open.
   const iron = mat('#2a2830', { metalness: 0.6, roughness: 0.5 });
@@ -1307,7 +1310,7 @@ function buildGate(solids) {
     return f;
   });
   const ember = emberMesh();
-  ember.position.set(0, 1.8, 2.6);
+  ember.position.set(BOWL.x, bowlY + 1.8, BOWL.z);
   ember.visible = false;
   g.add(ember);
   const light = new THREE.PointLight('#ff9a4a', 0, 18, 1.5);
@@ -1318,7 +1321,7 @@ function buildGate(solids) {
   return {
     group: g,
     get open() { return open; },
-    near: (x, z) => Math.hypot(x - GATE.x, z - (GATE.z + 2.6)) < 3.2,
+    near: (x, z) => Math.hypot(x - (GATE.x + BOWL.x), z - (GATE.z + BOWL.z)) < 3.2,
     /** Places an ember and swings the doors open. `instant` skips the animation (loading a save). */
     unlock(instant = false) {
       open = true;
