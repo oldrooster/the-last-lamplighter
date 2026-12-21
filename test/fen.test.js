@@ -74,3 +74,21 @@ test('Wren can walk from the gate along the boardwalk to the village without get
   assert.ok(lowest > HIGH, `lowest ${lowest.toFixed(2)}`);
   assert.ok(Math.abs(body.pos.x) < WALK_W / 2);
 });
+
+test('the Meadow and the Fen are one world: the causeway runs smoothly over the Fen wall', async () => {
+  const { groundHeight, GATE, LANE } = await import('../src/meadow.js');
+  const { SEAM, FEN_O, SEAM_LOCAL } = await import('../src/fenWorld.js');
+  // The ground never jumps more than a step on the walk north from the gate into the Fen.
+  let last = groundHeight(GATE.x, GATE.z + 2);
+  for (let z = GATE.z + 2; z > SEAM - 12; z -= 0.25) {
+    const y = groundHeight(GATE.x, z);
+    assert.ok(Math.abs(y - last) < 0.2, `a jump in the ground at z ${z.toFixed(2)}`);
+    last = y;
+  }
+  // The Fen's broken south wall leaves a gap at least as wide as the causeway.
+  const lane = { x: GATE.x - FEN_O.x, z: SEAM_LOCAL + 0.5 };
+  for (const dx of [-LANE.half, 0, LANE.half]) {
+    assert.ok(!fenSolids().some((s) => overlaps(s, lane.x + dx, lane.z, 0.32)), `the wall blocks the causeway at x ${dx}`);
+  }
+  assert.equal(SEAM, FEN_O.z + SEAM_LOCAL);
+});

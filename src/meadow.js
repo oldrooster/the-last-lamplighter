@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, canvasTexture, flameCoin, emberMesh, spookyTree, firTree, flamePath } from './build.js';
 import { setSurface, textured } from './surfaces.js';
 import { GAMES, GATE, CLIFFS, naturalEdge, fogEdge, fogLifted, blockedAt, keepInside, gamesDone } from './zone.js';
+import { SEAM, fenGroundWorld } from './fenWorld.js';
 
 export const FOG = '#232a3a';
 export const COTTAGE = { x: 7, z: 21 };
@@ -14,6 +15,12 @@ export const LANTERN = { x: 0, z: 2 };
 export const WOOD = GAMES[0]; // the way into the Whispering Wood
 export { GATE };
 export const START = { x: 4.4, z: 12, heading: Math.PI * 0.95 };
+
+/** The causeway from the Meadow's gate to the Fen's: she keeps to it, between its low walls. */
+export const LANE = { z0: GATE.z - 0.6, half: 1.35 };
+/** Is (x, z) past the Meadow's wall, out where the Fen is? (No meadow trees or flowers there.) */
+export const pastWall = (x, z) => z < GATE.z - 0.4 && Math.abs(x) < 52;
+
 
 const FLAT = [
   { ...COTTAGE, r: 8 }, { ...GATE, r: 9 }, { x: -9, z: 6, r: 9 }, ...GAMES.map((g) => ({ ...g, r: 7 })),
@@ -57,7 +64,21 @@ const waterHeight = (x, z) => WATER_Y + Math.max(0, Math.hypot(x, z) - 40) * 0.2
 /** Height of the ground. */
 const CAVE_AT = GAMES.find((g) => g.id === 'cave');
 
+/**
+ * Height of the ground, anywhere in the one world. South of the gate's wall it is the Meadow's;
+ * north of the Fen's south wall (SEAM) it is the Fen's; between them, along the causeway,
+ * one turns smoothly into the other.
+ */
 export function groundHeight(x, z) {
+  const wall = LANE.z0;
+  if (z >= wall) return meadowGround(x, z);
+  if (z <= SEAM) return fenGroundWorld(x, z);
+  // (South of its wall the Fen's ground drops into deep water, so blend towards its height at the wall.)
+  const fen = fenGroundWorld(x, SEAM), h = meadowGround(x, z);
+  return h + (fen - h) * smooth(wall, SEAM, z);
+}
+
+function meadowGround(x, z) {
   let h = 0.7 * Math.sin(x * 0.08) * Math.cos(z * 0.07) + 0.45 * Math.sin(x * 0.15 + 1) * Math.sin(z * 0.12 + 2);
   const dr = riverDistance(x, z);
   h *= smooth(3, 10, dr); // the river's banks are level
@@ -75,7 +96,7 @@ export function groundHeight(x, z) {
 // Dirt paths between the places that matter.
 const PATHS = [
   [[COTTAGE.x - 1.5, COTTAGE.z - 4], [3, 9], [1.5, 4.5]],
-  [[-1, 0], [-1, -14], [0, -26], [GATE.x, GATE.z + 1]],
+  [[-1, 0], [-1, -14], [0, -26], [GATE.x, GATE.z + 1], [GATE.x, SEAM]],
   [[-2.5, 2], [-14, 0], [-25, -4], [WOOD.x + 1, WOOD.z]],
 ];
 function pathDistance(x, z) {
@@ -108,7 +129,7 @@ export function buildMeadow() {
     dirt = new THREE.Color('#6a5640'), mud = new THREE.Color('#4f4636'), bed = new THREE.Color('#3f4a3c'), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    pos.setY(i, groundHeight(x, z));
+    pos.setY(i, groundHeight(x, z) - Math.max(0, SEAM - z) * 0.6); // (north of the Fen's wall, the Fen's own ground is on top)
     c.copy(grassA).lerp(grassB, (Math.sin(x * 0.4) * Math.cos(z * 0.33) + 1) / 2 * 0.8 + rand() * 0.2);
     c.lerp(dry, Math.max(0, Math.sin(x * 0.11 + 2) * Math.sin(z * 0.09)) * 0.5);
     const p = pathDistance(x, z), dr = riverDistance(x, z);
@@ -130,7 +151,7 @@ export function buildMeadow() {
   updates.push((t) => water.update(t));
 
   // --- Grass and ghost flowers -------------------------------------------
-  const grass = swayingGrass(rand, (x, z) => pathDistance(x, z) < 1.3 || Math.hypot(x - COTTAGE.x, z - COTTAGE.z) < 4.5 || riverDistance(x, z) < 2.9);
+  const grass = swayingGrass(rand, (x, z) => pastWall(x, z) || pathDistance(x, z) < 1.3 || Math.hypot(x - COTTAGE.x, z - COTTAGE.z) < 4.5 || riverDistance(x, z) < 2.9);
   scene.add(grass);
   updates.push((t) => { grass.material.userData.time.value = t; });
   const m4 = new THREE.Matrix4();
@@ -141,7 +162,7 @@ export function buildMeadow() {
   const petals = ['#f3f1e7', '#f4cf4a', '#b38ae0', '#e8738f', '#86a9ea', '#f3f1e7'];
   for (let i = 0; i < stems.count;) {
     const a = rand() * Math.PI * 2, r = 6 + Math.sqrt(rand()) * 34, cx = Math.cos(a) * r, cz = Math.sin(a) * r, col = petals[Math.floor(rand() * petals.length)];
-    if (pathDistance(cx, cz) < 2 || riverDistance(cx, cz) < 3.4 || Math.hypot(cx - COTTAGE.x, cz - COTTAGE.z) < 5) continue;
+    if (pastWall(cx, cz + 1.5) || pathDistance(cx, cz) < 2 || riverDistance(cx, cz) < 3.4 || Math.hypot(cx - COTTAGE.x, cz - COTTAGE.z) < 5) continue;
     for (let k = 0; k < 9 && i < stems.count; k++, i++) {
       const x = cx + (rand() - 0.5) * 2.4, z = cz + (rand() - 0.5) * 2.4, s = 0.7 + rand() * 0.6;
       m4.makeRotationY(rand() * 6).scale(new THREE.Vector3(s, s, s)).setPosition(x, groundHeight(x, z) - 0.03, z);
@@ -155,7 +176,9 @@ export function buildMeadow() {
   // Ghost flowers glow faintly, only at night.
   const flowers = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.07, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' }), 160);
   for (let i = 0; i < flowers.count; i++) {
-    const a = rand() * Math.PI * 2, r = 6 + Math.sqrt(rand()) * 34, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const a = rand() * Math.PI * 2, r = 6 + Math.sqrt(rand()) * 34, x = Math.cos(a) * r;
+    let z = Math.sin(a) * r;
+    if (pastWall(x, z)) z = -z; // (none out past the wall)
     m4.makeTranslation(x, groundHeight(x, z) + 0.25 + rand() * 0.15, z);
     flowers.setMatrixAt(i, m4);
     flowers.setColorAt(i, c.set(['#bfe4ff', '#d8ccff', '#e8f6ff'][i % 3]));
@@ -164,7 +187,7 @@ export function buildMeadow() {
 
   // --- Trees, rocks --------------------------------------------------------
   const trees = new Batch();
-  const clear = (x, z) => Math.hypot(x - GATE.x, z - GATE.z) > 14 && Math.hypot(x - COTTAGE.x, z - COTTAGE.z) > 9 && riverDistance(x, z) > 5
+  const clear = (x, z) => !pastWall(x, z + 1) && Math.hypot(x - GATE.x, z - GATE.z) > 14 && Math.hypot(x - COTTAGE.x, z - COTTAGE.z) > 9 && riverDistance(x, z) > 5
     && GAMES.every((g) => Math.hypot(x - g.x, z - g.z) > 7) && !inCliffs(x, z) && !nearFalls(x, z)
     && Math.hypot(x - CAVE_AT.x * 1.12, z - CAVE_AT.z * 1.12) > 10; // the cave mouth, in the cliff behind its archway
   for (let i = 0; i < 190; i++) {
@@ -295,10 +318,9 @@ export function buildMeadow() {
 
   // Beyond the gate: a signpost pointing north.
   const sign = signpost(['The Lantern Fen', '', 'North, through the fog.', '', 'Mind the deep water.']);
-  sign.position.set(GATE.x + 1.5, groundHeight(GATE.x, GATE.z - 6), GATE.z - 6);
+  sign.position.set(GATE.x - 3.8, groundHeight(GATE.x - 3.8, GATE.z - 1.6), GATE.z - 1.6);
   sign.rotation.y = 0.15;
   scene.add(sign);
-  solids.push({ kind: 'box', min: [-4, -5, GATE.z - 10.5], max: [4, 30, GATE.z - 9.5] }); // the fog is a wall, for now
 
   // --- Fog -------------------------------------------------------------------
   const fog = fogWall(26, 0, 3);
@@ -349,15 +371,34 @@ export function buildMeadow() {
       flowers.visible = !d;
       return p.exposure;
     },
+    /**
+     * Blends the Meadow's air and light towards another place's (the Fen's), by `w` (0 to 1),
+     * as she walks from one into the other. Returns the exposure to use.
+     */
+    mix(o, w) {
+      const p = day ? DAY : NIGHT, k = new THREE.Color();
+      scene.fog.color.set(p.fog).lerp(k.set(o.fog), w);
+      scene.fog.density = p.density * thin * (1 - w) + o.density * w;
+      scene.background.copy(scene.fog.color);
+      hemi.color.set(p.hemi[0]).lerp(k.set(o.hemi[0]), w);
+      hemi.groundColor.set(p.hemi[1]).lerp(k.set(o.hemi[1]), w);
+      hemi.intensity = p.hemi[2] + (o.hemi[2] - p.hemi[2]) * w;
+      sun.color.set(p.sun[0]).lerp(k.set(o.sun[0]), w);
+      sun.intensity = p.sun[1] + (o.sun[1] - p.sun[1]) * w;
+      heavens.horizon(scene.fog.color);
+      return p.exposure + (o.exposure - p.exposure) * w;
+    },
     /** Lights the lanterns of finished games, shows the embers on each archway, and rolls back the fog. */
     setProgress(save) {
       done = gamesDone(save);
       for (const e of entrances) e.set(save.embers[e.game.id] ?? {}, done.has(e.game.id));
       mill.on = done.has('mill');
-      const edge = (a) => Math.min(fogEdge(a, done), 75);
+      // North, the fog hangs just beyond the gate's wall, over the causeway (the Fen has its own).
+      const north = (a) => { const s = Math.sin(a * Math.PI / 180); return s < -0.25 ? (-GATE.z + 2.5) / -s : Infinity; };
+      const edge = (a) => Math.min(fogEdge(a, done), 75, north(a));
       const lifted = fogLifted(done);
-      for (const f of [fog, fog2]) { f.shape(edge); f.mesh.visible = !lifted; }
-      puffs.shape(edge, lifted);
+      for (const f of [fog, fog2]) { f.shape(edge); f.part(save.gateOpen ? 1 : 0); f.mesh.visible = !lifted; }
+      puffs.shape(edge, lifted, !!save.gateOpen);
       thin = lifted ? 0.5 : 1 - done.size * 0.13;
       this.setTime(day);
     },
@@ -428,6 +469,7 @@ function sky(scene) {
       sun.visible = !moon.visible;
     },
     time(t) { m.uniforms.time.value = t; },
+    horizon(c) { m.uniforms.bottom.value.copy(c); },
   };
 }
 
@@ -1192,7 +1234,7 @@ function denseForest(b, rand) {
     // Leave the way into the wood open.
     const t = -((x - WOOD.x) * away.x + (z - WOOD.z) * away.z), side = Math.abs((x - WOOD.x) * away.z - (z - WOOD.z) * away.x);
     if (t > -1 && t < 12 && side < 3.2) continue;
-    if (GAMES.some((g) => Math.hypot(x - g.x, z - g.z) < 5) || riverDistance(x, z) < 4 || nearFalls(x, z)) continue;
+    if (GAMES.some((g) => Math.hypot(x - g.x, z - g.z) < 5) || riverDistance(x, z) < 4 || nearFalls(x, z) || pastWall(x, z + 1)) continue;
     if (rand() < 0.4) firTree(b, rand, x, groundHeight(x, z) - 0.2, z, 0.9 + rand() * 0.6);
     else spookyTree(b, rand, x, groundHeight(x, z) - 0.2, z, 0.9 + rand() * 0.7);
   }
@@ -1214,6 +1256,14 @@ function buildGate(solids) {
     b.as('stone').add(new THREE.BoxGeometry(1.3, 0.3, 1.6).translate(0, 4.1, 0), '#5c6063', side * 2.2, 0, 0);
     solids.push({ kind: 'box', min: [GATE.x + side * 2.2 - 0.55, y - 2, GATE.z - 0.7], max: [GATE.x + side * 2.2 + 0.55, y + 8, GATE.z + 0.7] });
     solids.push({ kind: 'box', min: [GATE.x + (side < 0 ? -38 : 2.75), y - 4, GATE.z - 0.55], max: [GATE.x + (side < 0 ? -2.75 : 38), y + 4, GATE.z + 0.55] });
+  }
+  // Beyond it, the causeway's low walls, out to the Fen's broken gate.
+  for (const side of [-1, 1]) {
+    for (let k = 0; k < 5; k++) {
+      const z = -0.75 - k * 1.2 - 0.6, gy = groundHeight(GATE.x + side * 2.1, GATE.z + z) - y, h = 0.9 + (k % 2) * 0.12;
+      b.as('blocks').add(new THREE.BoxGeometry(k % 2 ? 0.7 : 0.76, h + 1.4, 1.2).translate(0, (h - 1.4) / 2, 0), k % 2 ? '#6d7173' : '#646a6c', side * 2.1, gy, z);
+      b.as('moss').add(new THREE.BoxGeometry(k % 2 ? 0.6 : 0.66, 0.12, 1.1).translate(0, h + 0.05, 0), '#4b6a41', side * 2.1, gy, z);
+    }
   }
   // The ember bowl in front of the gate.
   b.as('stone').add(new THREE.CylinderGeometry(0.35, 0.5, 1, 8).translate(0, 0.5, 0), '#6a6d70', 0, 0, 2.6);
@@ -1316,9 +1366,9 @@ function signpost(lines) {
 function fogWall(height, offset, extra) {
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-    uniforms: { time: { value: 0 }, color: { value: new THREE.Color('#3a4356') }, offset: { value: offset } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform float time, offset; uniform vec3 color; varying vec2 vUv;
+    uniforms: { time: { value: 0 }, color: { value: new THREE.Color('#3a4356') }, offset: { value: offset }, part: { value: 0 }, gate: { value: new THREE.Vector2(GATE.x, GATE.z) } },
+    vertexShader: 'varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float time, offset, part; uniform vec3 color; uniform vec2 gate; varying vec2 vUv; varying vec3 vW;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -1327,6 +1377,8 @@ function fogWall(height, offset, extra) {
         vec2 p = vec2(vUv.x * 48.0, vUv.y * 5.0);
         float n = fbm(p + vec2(time * 0.07 + offset, -time * 0.03));
         float a = (0.55 + 0.6 * n) * (1.0 - smoothstep(0.25, 1.0, vUv.y + n * 0.25));
+        // Once the gate is open, the fog parts over the causeway north.
+        a *= 1.0 - part * (1.0 - smoothstep(3.0, 9.0 + n * 3.0, abs(vW.x - gate.x))) * step(vW.z, gate.y);
         gl_FragColor = vec4(color * (0.75 + n * 0.5), clamp(a, 0.0, 0.97));
       }`,
   });
@@ -1339,6 +1391,8 @@ function fogWall(height, offset, extra) {
   return {
     mesh,
     update: (t) => { m.uniforms.time.value = t; },
+    /** Parts the fog over the causeway (1), or closes it (0). */
+    part: (k) => { m.uniforms.part.value = k; },
     /** `edge(angle in degrees)` is how far out the fog is that way. */
     shape(edge) {
       dirs.forEach((a, i) => { const r = edge(a * 180 / Math.PI) + extra; pos.setX(i, Math.cos(a) * r); pos.setZ(i, Math.sin(a) * r); });
@@ -1351,7 +1405,7 @@ function fogWall(height, offset, extra) {
 function fogPuffs(scene, rand) {
   const tex = softDot('rgba(150,165,190,0.55)', 'rgba(120,135,160,0)');
   const items = [];
-  let edge = () => 40, gone = false;
+  let edge = () => 40, gone = false, part = false;
   for (let i = 0; i < 60; i++) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true, opacity: 0.5 }));
     s.scale.set(9 + rand() * 6, 3 + rand() * 2, 1);
@@ -1359,13 +1413,14 @@ function fogPuffs(scene, rand) {
     scene.add(s);
   }
   return {
-    shape(fn, lifted) { edge = fn; gone = lifted; },
+    shape(fn, lifted, parted = false) { edge = fn; gone = lifted; part = parted; },
     update(t) {
       for (const p of items) {
         p.s.visible = !gone;
         if (gone) continue;
         const a = p.a + t * p.speed, r = edge(a * 180 / Math.PI) + p.off, x = Math.cos(a) * r, z = Math.sin(a) * r;
         p.s.position.set(x, groundHeight(x, z) + p.y, z);
+        if (part && z < GATE.z && Math.abs(x - GATE.x) < 7) p.s.visible = false; // (the causeway, once the gate is open)
       }
     },
   };

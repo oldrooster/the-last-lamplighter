@@ -6,6 +6,15 @@
 // out to the ferryman's hut; at high tide they are under water.
 // Deep water can't be waded: step into it and Wren is back on the last dry spot.
 
+// Everything here is measured from the Fen's own middle (its village). In the world, the Fen
+// lies straight north of the Meadow: its middle is at FEN_O, and a short causeway runs from the
+// Meadow's gate to the Fen's broken south wall. (fen.js draws it there; main.js converts.)
+export const FEN_O = { x: 0, z: -87 };
+export const SEAM_LOCAL = 45; // the front of the Fen's south wall: north of this is the Fen
+export const SEAM = FEN_O.z + SEAM_LOCAL; // the same, in the world
+/** The Fen's ground at a place in the world. */
+export const fenGroundWorld = (x, z) => groundAt(x - FEN_O.x, z - FEN_O.z);
+
 export const FEN_GATE = { x: 0, z: 44 }; // the way back to the Meadow, in the south
 export const FEN_ARRIVE = { x: 0, z: 40, heading: Math.PI }; // where she comes in, facing north
 export const BOTTOM = -2.4; // the bottom of the deep water
@@ -122,6 +131,8 @@ export function fenSolids() {
   // The causeway north: a few blocks, then nothing.
   for (const [z, top] of [[-38.5, 0.75], [-40.6, 0.65], [-42.7, 0.5]]) solids.push({ kind: 'box', min: [-1.4, BOTTOM, z - 0.9], max: [1.4, top, z + 0.9], look: 'causeway' });
   for (const p of POSTS) if (groundAt(p.x, p.z) > -0.6) solids.push({ kind: 'cyl', x: p.x, z: p.z, r: 0.22, bottom: -3, top: 6 });
+  // The broken south wall, either side of its gateway (the way to the Meadow).
+  for (const side of [-1, 1]) solids.push({ kind: 'box', min: [side < 0 ? -15 : 1.7, -3, SEAM_LOCAL], max: [side < 0 ? -1.7 : 15, 6, SEAM_LOCAL + 1] });
   return solids;
 }
 

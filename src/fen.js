@@ -3,31 +3,32 @@
 import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, flameCoin, spookyTree } from './build.js';
 import { toWorld } from './physics.js';
-import { archway, greatLantern, sunLight } from './meadow.js';
+import { archway, greatLantern } from './meadow.js';
 import {
   ISLANDS, HUMMOCKS, FEN_GAMES, PLACES, POSTS, FEN_COINS, BOTTOM, DECK, WALK_W, STONE,
-  walks, tideStones, groundAt, fenSolids, waterAt, stonesUp, FEN_GATE,
+  walks, tideStones, groundAt, fenSolids, waterAt, stonesUp, FEN_GATE, FEN_O, SEAM_LOCAL, fenGroundWorld,
 } from './fenWorld.js';
 
 export const FEN_FOG = '#18201d';
 
+/**
+ * The Fen is drawn in a group of its own, placed north of the Meadow (at FEN_O), and added to
+ * the Meadow's scene: one world. Inside the group everything is measured from the Fen's middle,
+ * as in fenWorld.js. Its light and fog come from the Meadow's (main.js blends them).
+ */
 export function buildFen() {
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(FEN_FOG, 0.04);
-  scene.background = new THREE.Color(FEN_FOG);
+  const scene = new THREE.Group();
+  scene.position.set(FEN_O.x, 0, FEN_O.z);
   const rand = seeded(71), b = new Batch(), updates = [];
-  const solids = fenSolids(), world = { solids, groundAt };
-
-  const hemi = new THREE.HemisphereLight('#a9b8a8', '#1d241c', 0.9);
-  scene.add(hemi);
-  const sun = sunLight(scene);
+  const solids = fenSolids();
 
   // --- Ground and water ------------------------------------------------------------
   const size = 150, n = 150, geo = new THREE.PlaneGeometry(size, size, n, n).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = groundAt(x, z) + (rand() - 0.5) * 0.06;
-    pos.setY(i, y);
+    // South of the wall is the Meadow's ground: the Fen's sinks away under it.
+    pos.setY(i, y - Math.max(0, z - SEAM_LOCAL) * 0.6);
     c.set(y > 0.2 ? (rand() < 0.5 ? '#56603d' : '#5d673f') : y > -0.6 ? '#4a4030' : '#2a2a22');
     cols.set([c.r, c.g, c.b], i * 3);
   }
@@ -36,7 +37,9 @@ export function buildFen() {
   const groundMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#1f2c27', roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.92 }));
+  // (The water reaches south to the Meadow's wall, either side of the causeway, and no further.)
+  const reach = -FEN_O.z - 34.6;
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(size, size / 2 + reach).rotateX(-Math.PI / 2).translate(0, 0, (reach - size / 2) / 2), new THREE.MeshStandardMaterial({ color: '#1f2c27', roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.92 }));
   scene.add(water);
 
   // --- Boardwalks on stilts -----------------------------------------------------------
@@ -155,7 +158,7 @@ export function buildFen() {
   const crowns = ['#3a4232', '#343c2e', '#41483a'];
   for (let i = 0; i < 70; i++) {
     const a = rand() * Math.PI * 2, r = 30 + rand() * 32, x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Object.values(ISLANDS).some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 4) || Math.abs(x) < 5 || nearWalk(x, z, 4)) continue;
+    if (Object.values(ISLANDS).some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 4) || Math.abs(x) < 5 || nearWalk(x, z, 4) || z > SEAM_LOCAL) continue;
     spookyTree(b, rand, x, groundAt(x, z) - 0.3, z, 0.9 + rand() * 0.7, crowns);
   }
   for (const [x, z] of HUMMOCKS) spookyTree(b, rand, x, groundAt(x, z) - 0.3, z, 0.8 + rand() * 0.4, crowns);
@@ -170,7 +173,7 @@ export function buildFen() {
     const x = (rand() - 0.5) * 120, z = (rand() - 0.5) * 120, y = groundAt(x, z), r = Math.hypot(x, z);
     const shore = y > -1.4 && y < 0.35, edge = r > 45 && r < 58;
     if (!(shore || edge) || nearWalk(x, z, 1.6) || tideStones.some((s) => Math.hypot(x - s.x, z - s.z) < 1.4) || POSTS.some((p) => Math.hypot(x - p.x, z - p.z) < 0.6)) continue;
-    if (FEN_COINS.some((cn) => Math.hypot(x - cn.x, z - cn.z) < 0.8) || (Math.abs(x) < 3 && z > 38)) continue;
+    if (FEN_COINS.some((cn) => Math.hypot(x - cn.x, z - cn.z) < 0.8) || (Math.abs(x) < 3 && z > 38) || z > reach - 1) continue;
     const h = edge ? 2.2 + rand() * 1.8 : 1.1 + rand() * 1.2;
     e.set((rand() - 0.5) * 0.3, 0, (rand() - 0.5) * 0.3);
     m4.compose(new THREE.Vector3(x, Math.max(y, -1.2) - 0.1, z), q.setFromEuler(e), new THREE.Vector3(1 + rand(), h, 1 + rand()));
@@ -228,12 +231,21 @@ export function buildFen() {
     wisps.push({ s, x: (near ? ISLANDS.wisp.x : 0) + Math.cos(a) * r, z: (near ? ISLANDS.wisp.z : 0) + Math.sin(a) * r, p: rand() * 10 });
   }
 
+  // Wren walks about in the world, so the solids move out to where the Fen is.
+  const move = ([x, z]) => [x + FEN_O.x, z + FEN_O.z];
+  for (const s of solids) {
+    if (s.kind === 'cyl') [s.x, s.z] = move([s.x, s.z]);
+    else if (s.o) s.o = move(s.o);
+    else { [s.min[0], s.min[2]] = move([s.min[0], s.min[2]]); [s.max[0], s.max[2]] = move([s.max[0], s.max[2]]); }
+  }
+  const world = { solids, groundAt: fenGroundWorld };
+
   let tide = waterAt(0);
   return {
-    scene,
+    /** The Fen's group: everything in it, placed north of the Meadow. */
+    root: scene,
     world,
     coins,
-    sun,
     entrances,
     /** The water's height now. */
     get water() { return tide; },
@@ -251,20 +263,13 @@ export function buildFen() {
     /** Light a lantern post. */
     lightPost(i) { const p = posts[i]; p.lit = true; p.halo.visible = true; p.fire.material.emissiveIntensity = 3.2; },
     isLit: (i) => posts[i].lit,
+    /** Day or night. Returns how the Fen's air and light look, for main.js to blend into the Meadow's. */
     setTime(day) {
       const p = day
         ? { fog: '#8f9b92', density: 0.032, hemi: ['#d6e0d2', '#3a4234', 1.3], sun: ['#f2efe0', 1.5], water: '#2f4038', exposure: 1.0 }
         : { fog: FEN_FOG, density: 0.04, hemi: ['#55687a', '#141a16', 0.7], sun: ['#9fb2e2', 0.45], water: '#141d1a', exposure: 1.15 };
-      scene.fog.color.set(p.fog);
-      scene.fog.density = p.density;
-      scene.background.set(p.fog);
-      hemi.color.set(p.hemi[0]);
-      hemi.groundColor.set(p.hemi[1]);
-      hemi.intensity = p.hemi[2];
-      sun.color.set(p.sun[0]);
-      sun.intensity = p.sun[1];
       water.material.color.set(p.water);
-      return p.exposure;
+      return p;
     },
     /** The games' signs and lanterns show the embers earned. */
     setProgress(save) { for (const en of entrances) en.set(save.embers[en.game.id] ?? {}, !!save.embers[en.game.id]?.finish); },

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Body, floorBelow, turn, toLocal } from './physics.js';
-import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT } from './meadow.js';
+import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT, LANE } from './meadow.js';
 import { GAMES } from './zone.js';
 import { buildDash, DashSim, DASH } from './runner.js';
 import { buildCave } from './cave.js';
@@ -14,7 +14,7 @@ import { buildBellTower } from './bellTower.js';
 import { buildFerry } from './ferry.js';
 import { buildRiver, FerrySim, FERRY, RAFT } from './ferryWorld.js';
 import { BellSim, BELLS, COINS as BELL_COINS, START as BELL_START, LANTERN as BELL_LANTERN, SECRET as BELL_SECRET, PAR_TIME as BELL_PAR, FALL_HURT, TOWER } from './bellWorld.js';
-import { FEN_ARRIVE, FEN_GATE, FEN_GAMES, PLACES as FEN_PLACES, DEEP, keepInFen, groundAt as fenGround } from './fenWorld.js';
+import { FEN_ARRIVE, FEN_GAMES, PLACES as FEN_PLACES, DEEP, keepInFen, groundAt as fenGround, FEN_O, SEAM } from './fenWorld.js';
 import { Wren } from './wren.js';
 import { Input } from './input.js';
 import { Graphics } from './graphics.js';
@@ -49,7 +49,16 @@ const PATHS = {
   mill: { level: millLevel, course: millCourse, view: mill, sim: millSim, cam: { up: 3.6, back: 7.0 }, start: 'Pull the lever, then climb!' },
 };
 let pc = PATHS.wood; // the path game being played (or last played)
+// The Fen lies north of the Meadow, in the same world: one scene, one sky, one sun.
 const fen = buildFen();
+meadow.scene.add(fen.root);
+Object.assign(fen, { scene: meadow.scene, sun: meadow.sun });
+let fenLook = fen.setTime(true); // the Fen's air and light, blended in as Wren walks north
+// (Far into one, the other isn't drawn at all.)
+const meadowBits = meadow.scene.children.filter((o) => !o.isLight && o !== fen.root && o.renderOrder !== -1 && !(o.isSprite && o.material.fog === false));
+/** The Fen's own measurements (from its middle) to the world's, and back. */
+const fenToWorld = (p) => ({ x: p.x + FEN_O.x, y: p.y, z: p.z + FEN_O.z });
+const worldToFen = (p) => ({ x: p.x - FEN_O.x, y: p.y, z: p.z - FEN_O.z });
 const bell = buildBellTower();
 const bellSim = new BellSim();
 const river = buildRiver();
@@ -65,7 +74,7 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, fen.scene, bell.scene, ferry.scene];
+graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, bell.scene, ferry.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -73,7 +82,7 @@ function setTime(time) {
   const day = time !== 'night', exposure = meadow.setTime(day);
   wood.setTime(day);
   mill.setTime(day);
-  fen.setTime(day);
+  fenLook = fen.setTime(day);
   bell.setTime(day);
   ferry.setTime(day);
   cave.setTime(day);
@@ -317,40 +326,66 @@ $('intro').addEventListener('pointerdown', (e) => { if (e.target.id !== 'i-skip'
 
 // --- The Meadow ------------------------------------------------------------
 // --- The Lantern Fen ----------------------------------------------------------------
-let travelling = false;
-/** Fade out, go somewhere, fade in. */
-function travel(arrive) {
-  if (travelling) return;
-  travelling = true;
-  state = 'panel';
-  input.reset();
-  fade(() => { arrive(); state = 'meadow'; travelling = false; hud(); });
+// The Fen is part of the same world as the Meadow, north of it, along the causeway from the gate.
+// Walking over the Fen's broken south wall (SEAM) she is in the Fen; back over it, the Meadow.
+
+/** The causeway is narrow: she keeps between its low walls. */
+function keepToLane() {
+  const lim = LANE.half;
+  if (Math.abs(body.pos.x - GATE.x) <= lim) return null;
+  const side = Math.sign(body.pos.x - GATE.x);
+  body.pos.x = GATE.x + side * lim;
+  if (body.vel.x * side > 0) body.vel.x = 0;
+  return 'wall';
 }
 
+/** On the causeway the camera stays between its walls (and out of the gate's pillars). */
+function laneCamera() {
+  const c = camera.position;
+  if (c.z > GATE.z + 1 || c.z < SEAM - 6 || body.pos.z < SEAM - 4 || Math.abs(body.pos.x - GATE.x) > 2) return;
+  const lim = LANE.half - 0.1;
+  if (Math.abs(c.x - GATE.x) > lim) { c.x = GATE.x + Math.sign(c.x - GATE.x) * lim; camera.lookAt(cam.target); }
+}
+
+/** Over the Fen's wall, from the causeway. */
+function arriveInFen() {
+  place = 'fen';
+  setMood('fen');
+  Object.assign(fenSafe, body.pos);
+  nearFen = null;
+  const first = !save.seenFen;
+  save.seenFen = true;
+  persist();
+  hud();
+  toast(first ? '<b>The Lantern Fen</b>A drowned land of reeds and black water. Somewhere out there, Hazel walked this way.' : '<b>The Lantern Fen</b>', first ? 5 : 2.5);
+}
+
+/** Back over the Fen's wall, onto the causeway to the Meadow. */
+function leaveFen() {
+  place = 'meadow';
+  setMood('meadow');
+  hud();
+  toast('<b>The Meadow</b>', 2.5);
+}
+
+/** Straight to the Fen, just inside its gate (after a Fen game, or from the console). */
 function enterFen() {
-  goTo('fen');
-  body.place(FEN_ARRIVE.x, fenGround(FEN_ARRIVE.x, FEN_ARRIVE.z) + 0.05, FEN_ARRIVE.z);
+  if (place !== 'fen') goTo('fen');
+  const a = fenToWorld(FEN_ARRIVE);
+  body.place(a.x, fenGround(FEN_ARRIVE.x, FEN_ARRIVE.z) + 0.05, a.z);
   wren.heading = FEN_ARRIVE.heading;
   cam.yaw = FEN_ARRIVE.heading - Math.PI;
   cam.pitch = 0.3;
   cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
   wren.tailReady = false;
-  fenSafe.x = body.pos.x; fenSafe.y = body.pos.y; fenSafe.z = body.pos.z;
-  const first = !save.seenFen;
+  Object.assign(fenSafe, body.pos);
   save.seenFen = true;
   persist();
-  toast(first ? '<b>The Lantern Fen</b>A drowned land of reeds and black water. Somewhere out there, Hazel walked this way.' : '<b>The Lantern Fen</b>', first ? 5 : 2.5);
-}
-
-function leaveFen() {
-  goTo('meadow');
-  placeInMeadow(GATE.x, GATE.z + 3.5, 0);
-  setMood('meadow');
-  toast('<b>The Meadow</b>', 2.5);
 }
 
 const fenSafe = { x: 0, y: 0, z: 0 }; // the last dry place she stood, in case she steps into deep water
 let nearFen = null, fenHintAt = -99;
+
 function playFen(dt) {
   const [lx, ly] = input.takeLook();
   cam.yaw -= lx;
@@ -360,7 +395,9 @@ function playFen(dt) {
   const water = fen.water;
   if (body.pos.y < water - 0.1) { wish.x *= 0.6; wish.z *= 0.6; } // wading is slower
   stepBody(dt, wish, fen.world);
-  keepInFen(body.pos, body.vel);
+  // The Fen's edge is measured from its middle.
+  const lp = worldToFen(body.pos);
+  if (keepInFen(lp, body.vel)) { body.pos.x = lp.x + FEN_O.x; body.pos.z = lp.z + FEN_O.z; }
 
   // Deep water: a splash, and she is back on the last dry spot. (No hearts lost out here.)
   if (body.grounded && body.pos.y > water - 0.2 && body.on?.look !== 'tide') Object.assign(fenSafe, body.pos);
@@ -373,8 +410,10 @@ function playFen(dt) {
     return;
   }
 
+  // (Coins, posts and places are measured from the Fen's middle too.)
+  const nearHere = (c, r) => { const dx = lp.x - c.x, dz = lp.z - c.z, dy = body.pos.y + 0.7 - c.y; return dx * dx + dz * dz + dy * dy * 0.5 < r * r; };
   for (const c of fen.coins) {
-    if (c.mesh.visible && near(c, 0.95)) {
+    if (c.mesh.visible && nearHere(c, 0.95)) {
       c.mesh.visible = false;
       save.fenCoins.push(c.id);
       persist();
@@ -386,21 +425,21 @@ function playFen(dt) {
   // Dark lantern posts: Flicker darts over and lights them from a little way off. Without her, Wren must go right up close.
   const reach = save.flicker ? 7 : 2.4;
   fen.posts.forEach((p, i) => {
-    if (fen.isLit(i) || Math.hypot(body.pos.x - p.x, body.pos.z - p.z) > reach) return;
+    if (fen.isLit(i) || Math.hypot(lp.x - p.x, lp.z - p.z) > reach) return;
     fen.lightPost(i);
     save.fenLit.push(i);
     persist();
-    if (save.flicker) { flicker.visit(p, 1.1); sfx.flicker(); } else sfx.checkpoint();
+    if (save.flicker) { flicker.visit(fenToWorld(p), 1.1); sfx.flicker(); } else sfx.checkpoint();
     if (save.fenLit.length === 1) toast(save.flicker ? '<b>Flicker</b>“Leave these to me!” The lantern posts show the way through the fog.' : 'The lantern post flares into light. They show the way through the fog.', 4);
     hud();
   });
 
   // The ferryman's hut, the boathouse, the fallen causeway, and the games.
-  const at = (p, r) => Math.hypot(body.pos.x - p.x, body.pos.z - p.z) < r;
+  const at = (p, r) => Math.hypot(lp.x - p.x, lp.z - p.z) < r;
   let here = null;
   if (at(FEN_PLACES.hut.door, 2.4)) here = 'hut';
   else if (at(FEN_PLACES.boathouse.door, 2.6)) here = 'boathouse';
-  else if (body.pos.z < -41) here = 'causeway';
+  else if (lp.z < -41) here = 'causeway';
   for (const g of FEN_GAMES) if (at(g, 2.2)) here = g.id;
   if (here !== nearFen) {
     nearFen = here;
@@ -411,14 +450,15 @@ function playFen(dt) {
     if (g) { if (g.ready) openCard(g.id); else toast(`<b>${g.name}</b>Coming soon. The way in is boarded up… for now.`, 3.5); }
   }
 
-  // Back through the gate to the Meadow.
-  if (body.pos.z > FEN_GATE.z - 1 && Math.abs(body.pos.x - FEN_GATE.x) < 3) return travel(leaveFen);
+  // Back over the Fen's wall, onto the causeway to the Meadow.
+  if (body.pos.z > SEAM) return leaveFen();
 
   // Camera: orbits behind Wren, never below the ground or the water.
   cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
   const d = 6.2, cp = Math.cos(cam.pitch);
   camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * d, cam.target.y + Math.sin(cam.pitch) * d, cam.target.z + Math.cos(cam.yaw) * cp * d);
-  camera.position.y = Math.max(camera.position.y, Math.max(fenGround(camera.position.x, camera.position.z), water) + 0.5);
+  camera.position.y = Math.max(camera.position.y, Math.max(groundHeight(camera.position.x, camera.position.z), water) + 0.5);
+  laneCamera();
   camera.lookAt(cam.target);
 }
 
@@ -468,7 +508,8 @@ function playMeadow(dt) {
   }
   stepBody(dt, wish, meadow.world);
   // The edge (cliffs, forest or fog) is a wall: she stops at it and slides along it.
-  const stop = meadow.keepInside(body.pos, body.vel);
+  // Out past the gate, on the causeway, she keeps between its walls.
+  const stop = body.pos.z < LANE.z0 ? keepToLane() : meadow.keepInside(body.pos, body.vel);
   // Only the fog says anything: it rolls back as she lights lanterns.
   if (stop) {
     if (stop === 'fog' && time - signAt > 6) { signAt = time; toast('The fog is too thick to go that way. Light more lanterns to push it back.'); }
@@ -500,6 +541,7 @@ function playMeadow(dt) {
       meadow.gate.unlock();
       save.gateOpen = true;
       persist();
+      showProgress(); // (the fog parts over the causeway)
       sfx.gate();
       toast(`<b>The gate opens</b>Wren sets ${GATE_EMBERS} embers in the bowl. The old lock melts away.`, 4);
       hud();
@@ -508,14 +550,15 @@ function playMeadow(dt) {
       toast(`<b>A sealed gate</b>There is an empty bowl, shaped for flames. It needs ${GATE_EMBERS} embers. Wren has ${emberCount(save)}.`, 4);
     }
   }
-  // Through the open gate, and north: the Lantern Fen.
-  if (meadow.gate.open && body.pos.z < GATE.z - 4.5 && Math.abs(body.pos.x - GATE.x) < 6) return travel(enterFen);
+  // Along the causeway, and over the Fen's broken wall: the Lantern Fen.
+  if (body.pos.z < SEAM) return arriveInFen();
 
   // Camera: orbits behind Wren and never dips into the ground.
   cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
   const d = 6.2, cp = Math.cos(cam.pitch);
   camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * d, cam.target.y + Math.sin(cam.pitch) * d, cam.target.z + Math.cos(cam.yaw) * cp * d);
   camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 0.5);
+  laneCamera();
   camera.lookAt(cam.target);
 }
 
@@ -571,9 +614,9 @@ $('c-back').addEventListener('click', () => {
   $('card').hidden = true;
   state = 'meadow';
   // Step back out of the archway, towards the middle of the Meadow (or the Fen).
-  const d = Math.hypot(body.pos.x, body.pos.z) || 1;
-  body.vel.x = (-body.pos.x / d) * 5;
-  body.vel.z = (-body.pos.z / d) * 5;
+  const mid = place === 'fen' ? FEN_O : { x: 0, z: 0 }, dx = body.pos.x - mid.x, dz = body.pos.z - mid.z, d = Math.hypot(dx, dz) || 1;
+  body.vel.x = (-dx / d) * 5;
+  body.vel.z = (-dz / d) * 5;
 });
 $('c-go').addEventListener('click', () => { $('card').hidden = true; fade(PLAY[game].start); });
 
@@ -785,8 +828,8 @@ function backToMeadow() {
 function backToFen() {
   const g = FEN_GAMES.find((x) => x.id === game), d = Math.hypot(g.x, g.z);
   enterFen();
-  const x = g.x - (g.x / d) * 4.5, z = g.z - (g.z / d) * 4.5, heading = Math.atan2(-g.x, -g.z);
-  body.place(x, fenGround(x, z) + 0.05, z);
+  const lx = g.x - (g.x / d) * 4.5, lz = g.z - (g.z / d) * 4.5, heading = Math.atan2(-g.x, -g.z), { x, z } = fenToWorld({ x: lx, z: lz });
+  body.place(x, fenGround(lx, lz) + 0.05, z);
   wren.heading = heading;
   cam.yaw = heading - Math.PI;
   cam.target.set(x, body.pos.y + 1.3, z);
@@ -1129,6 +1172,21 @@ $('p-title-screen').addEventListener('click', () => { resume(); fade(showTitle);
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 // --- Loop ----------------------------------------------------------------------
+/**
+ * The Meadow and the Fen are one world. As the camera goes north along the causeway the air and light
+ * turn to the Fen's, and whichever land is far behind is not drawn.
+ */
+function updateHub(dt) {
+  const z = camera.position.z, open = !!save.gateOpen;
+  const w = open ? Math.min(1, Math.max(0, (GATE.z - 2 - z) / 14)) : 0;
+  renderer.toneMappingExposure = meadow.mix(fenLook, w);
+  fen.root.visible = open && z < 0;
+  const showMeadow = z > SEAM - 43;
+  for (const o of meadowBits) o.visible = showMeadow;
+  meadow.update(time, dt);
+  if (fen.root.visible) fen.update(time, dt);
+}
+
 let last = performance.now();
 const fallsDir = new THREE.Vector3();
 function frame(now) {
@@ -1155,8 +1213,7 @@ function frame(now) {
     else if (state === 'run') ({ cave: playDash, bell: playBell, ferry: playFerry }[place] ?? playRun)(dt);
   }
 
-  if (place === 'meadow') meadow.update(time, dt);
-  else if (place === 'fen') fen.update(time, dt);
+  if (HUBS[place] || state === 'title' || state === 'intro') updateHub(dt);
   else if (place === 'bell') bell.update(time, dt, bellSim);
   else if (place === 'ferry') ferry.update(time, dt, ferrySim, state === 'run' && !paused ? run.push : 0);
   else if (PATHS[place]) PATHS[place].view.update(time, dt, PATHS[place].sim, body);
@@ -1202,4 +1259,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { get place() { return place; }, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
