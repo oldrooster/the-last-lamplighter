@@ -10,6 +10,8 @@ import { buildWood } from './wood.js';
 import { buildMill } from './mill.js';
 import { Follower } from './flicker.js';
 import { buildFen } from './fen.js';
+import { buildBellTower } from './bellTower.js';
+import { BellSim, BELLS, COINS as BELL_COINS, START as BELL_START, LANTERN as BELL_LANTERN, SECRET as BELL_SECRET, PAR_TIME as BELL_PAR, FALL_HURT, TOWER } from './bellWorld.js';
 import { FEN_ARRIVE, FEN_GATE, FEN_GAMES, PLACES as FEN_PLACES, DEEP, keepInFen, groundAt as fenGround } from './fenWorld.js';
 import { Wren } from './wren.js';
 import { Input } from './input.js';
@@ -46,6 +48,9 @@ const PATHS = {
 };
 let pc = PATHS.wood; // the path game being played (or last played)
 const fen = buildFen();
+const bell = buildBellTower();
+const bellSim = new BellSim();
+const bellLevel = { id: 'bell', name: 'The Sunken Bell Tower', blurb: 'The tower is flooded to the doorway. Ring its bells to bring the water up, float up with it, and climb to the lantern in the belfry.', parTime: BELL_PAR };
 const flicker = new Follower(); // once freed from the mill, she follows Wren everywhere
 const dash = buildDash(caveLevel);
 const cave = buildCave(dash);
@@ -54,7 +59,7 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, fen.scene];
+graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, fen.scene, bell.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -63,6 +68,7 @@ function setTime(time) {
   wood.setTime(day);
   mill.setTime(day);
   fen.setTime(day);
+  bell.setTime(day);
   cave.setTime(day);
   renderer.toneMappingExposure = exposure;
   wren.lightPower = day ? 0 : 3;
@@ -79,16 +85,17 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, wood, cave, mill, fen };
+const PLACES = { meadow, wood, cave, mill, fen, bell };
 const HUBS = { meadow, fen }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
-const world = () => (HUBS[place]?.world ?? pc.course);
+const world = () => (place === 'bell' ? bellSim.world : HUBS[place]?.world ?? pc.course);
 
 /** What each game needs: its level, how many coins it has, and how to start it. */
 const PLAY = {
   wood: { level: woodLevel, coins: () => course.coins.length, start: () => startRun('wood'), finish: ['Reach the great lantern', 'Light it to finish'], none: 'Three embers wait in the wood.' },
   mill: { level: millLevel, coins: () => millCourse.coins.length, start: () => startRun('mill'), finish: ['Climb to the lantern at the top', 'Light it to finish'], none: 'Three embers wait in the mill.' },
   cave: { level: caveLevel, coins: () => dash.coins.length, start: () => startDash(), finish: ['Reach the light at the end', 'And light the lantern there'], none: 'Three embers wait in the cave.' },
+  bell: { level: bellLevel, coins: () => BELL_COINS.length, start: () => startBell(), finish: ['Climb to the belfry', 'And light the lantern there'], none: 'Three embers wait in the tower.' },
 };
 
 /** Lanterns, ember signs and fog in the Meadow, and clearer air in games already won. */
@@ -97,6 +104,7 @@ function showProgress() {
   wood.setCleared(!!save.embers.wood?.finish);
   cave.setCleared(!!save.embers.cave?.finish);
   mill.setCleared(!!save.embers.mill?.finish);
+  bell.setCleared(!!save.embers.bell?.finish);
   fen.setProgress(save);
 }
 
@@ -124,6 +132,7 @@ if (save.gateOpen) meadow.gate.unlock(true);
 if (save.embers.wood?.secret) wood.hideSecret();
 if (save.embers.cave?.secret) cave.hideSecret();
 if (save.embers.mill?.secret) mill.hideSecret();
+if (save.embers.bell?.secret) bell.hideSecret();
 showProgress();
 
 goTo('meadow');
@@ -132,7 +141,7 @@ placeInMeadow(START.x, START.z, START.heading);
 // --- Input -----------------------------------------------------------------
 const input = new Input($('game'), {
   active: () => (state === 'meadow' || state === 'run') && !paused,
-  steers: () => state === 'meadow' && !paused,
+  steers: () => (state === 'meadow' || (state === 'run' && place === 'bell')) && !paused,
   lanes: () => place === 'cave' && state === 'run',
   onLane: (dir) => { if (!paused && run.intro <= 0) dashSim.move(dir); },
   onJump: () => (place === 'cave' ? dashSim.pressJump() : body.pressJump()),
@@ -521,7 +530,7 @@ function stepBody(dt, wish, w, before) {
 // --- Level card ------------------------------------------------------------
 const TASK_TEXT = {
   finish: () => PLAY[game].finish,
-  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!' }[game] ?? 'Run, Wren, run!'],
+  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!', bell: 'Think quickly!' }[game] ?? 'Run, Wren, run!'],
   coins: () => [`Collect all ${PLAY[game].coins()} flame coins`, 'In a single run'],
 };
 function emberList(el, got, fresh = []) {
@@ -551,7 +560,7 @@ function openCard(id) {
 $('c-back').addEventListener('click', () => {
   $('card').hidden = true;
   state = 'meadow';
-  // Step back out of the archway, towards the middle of the Meadow.
+  // Step back out of the archway, towards the middle of the Meadow (or the Fen).
   const d = Math.hypot(body.pos.x, body.pos.z) || 1;
   body.vel.x = (-body.pos.x / d) * 5;
   body.vel.z = (-body.pos.z / d) * 5;
@@ -691,7 +700,7 @@ function hurt(dir) {
 /** Out of hearts: a short beat, then the whole run starts again from the beginning. */
 function outOfHearts() {
   state = 'panel';
-  setTimeout(() => fade(startRun), 700);
+  setTimeout(() => fade(PLAY[game].start), 700);
 }
 
 function finishRun() {
@@ -737,6 +746,7 @@ function showResults({ got, fresh }) {
   const total = PLAY[game].coins(), best = save.best[game];
   $('r-facts').innerHTML = `<dt>Time</dt><dd>${formatTime(run.time)}${got.fast ? ' 🔥' : ''}</dd><dt>Coins</dt><dd>${run.coins} / ${total}</dd><dt>Best time</dt><dd>${formatTime(best.time)}</dd>`;
   $('r-secret').hidden = !save.embers[game]?.secret;
+  $('r-back').textContent = FEN_GAMES.some((g) => g.id === game) ? 'Back to the Fen' : 'Back to the meadow';
   $('r-secret').textContent = 'And one secret ember, found where no one thought to look.';
   $('toast').hidden = true;
   $('results').hidden = false;
@@ -746,6 +756,7 @@ $('r-again').addEventListener('click', () => { $('results').hidden = true; fade(
 $('r-back').addEventListener('click', () => { $('results').hidden = true; fade(backToMeadow); });
 
 function backToMeadow() {
+  if (FEN_GAMES.some((g) => g.id === game)) return backToFen();
   goTo('meadow');
   // Come out in front of the game's archway, facing the middle of the Meadow.
   const g = GAMES.find((x) => x.id === game), d = Math.hypot(g.x, g.z);
@@ -758,6 +769,148 @@ function backToMeadow() {
     sfx.ember();
     setTimeout(() => toast(`<b>A lantern is lit!</b>The lantern by ${g.name} blazes into life, and the fog rolls back.`, 5), 600);
   }
+}
+
+/** Out of a Fen game, in front of its archway, facing the middle of the Fen. */
+function backToFen() {
+  const g = FEN_GAMES.find((x) => x.id === game), d = Math.hypot(g.x, g.z);
+  enterFen();
+  const x = g.x - (g.x / d) * 4.5, z = g.z - (g.z / d) * 4.5, heading = Math.atan2(-g.x, -g.z);
+  body.place(x, fenGround(x, z) + 0.05, z);
+  wren.heading = heading;
+  cam.yaw = heading - Math.PI;
+  cam.target.set(x, body.pos.y + 1.3, z);
+  Object.assign(fenSafe, body.pos);
+  nearFen = g.id;
+  state = 'meadow';
+  $('hud').hidden = false;
+  showProgress();
+  hud();
+  if (run.lit) {
+    run.lit = false;
+    sfx.ember();
+    setTimeout(() => toast(`<b>A lantern is lit!</b>The lantern by ${g.name} blazes into life.`, 5), 600);
+  }
+}
+
+// --- The Sunken Bell Tower (a puzzle climb in a flooded tower) --------------------------
+function startBell() {
+  $('intro').hidden = $('title').hidden = true;
+  game = 'bell';
+  if (place !== 'bell') goTo('bell');
+  state = 'run';
+  paused = false;
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: -1, hurt: 0, over: false, cutscene: false, rope: -1, peak: 0, swim: false, rung: 0 });
+  run.got.clear();
+  bell.reset();
+  bellSim.reset(-1.5);
+  bellRespawn();
+  $('hud').hidden = false;
+  $('timer').classList.remove('fast');
+  $('timer').textContent = formatTime(0);
+  hud();
+  toast(`<b>${bellLevel.name}</b>Find a bell rope, and ring it!`, 3);
+}
+
+/** Back at the doorway, or at the last bell she rang, with the water at its mark. */
+function bellRespawn() {
+  const b = BELLS[run.checkpoint], [x, z] = b ? b.spot : [BELL_START.x, BELL_START.z], y = b ? b.ledge : BELL_START.y;
+  if (b) bellSim.reset(b.level);
+  body.place(x, Math.max(y, bellSim.water - 0.55) + 0.05, z);
+  wren.heading = b ? Math.atan2(-x, -z) : Math.PI;
+  wren.tailReady = false;
+  cam.yaw = wren.heading - Math.PI;
+  cam.pitch = 0.35;
+  cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
+  run.peak = body.pos.y;
+  run.rope = bellSim.ropeAt(body.pos);
+}
+
+const BELL_LINES = [
+  ['<b>Dong!</b>Water gushes in through the walls… It’s rising to the green mark!', '<b>Dong!</b>The water drains away, back down to the green mark.'],
+  ['<b>Dong!</b>The water rises again, up to the gold mark.', '<b>Dong!</b>The water drains away, down to the gold mark.'],
+  ['<b>Dong!</b>The water rises to the red mark, right up under the belfry. Those barrels might help…', ''],
+];
+function ringBell(i) {
+  const was = bellSim.target, moves = bellSim.ring(i);
+  bell.ring(i);
+  sfx.bell(i, moves);
+  if (!moves) return;
+  run.checkpoint = i;
+  run.rung++;
+  const up = BELLS[i].level > was;
+  if (run.rung <= 3 || !up) toast(BELL_LINES[i][up ? 0 : 1] || '<b>Dong!</b>', 3.5);
+}
+
+function playBell(dt) {
+  const [lx, ly] = input.takeLook();
+  cam.yaw -= lx;
+  cam.pitch = Math.min(1.2, Math.max(-0.25, cam.pitch + ly));
+  const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  if (!run.started && (m.x || m.y || body.held)) run.started = true;
+  if (run.started && !run.over) run.time += dt;
+  run.hurt = Math.max(0, run.hurt - dt);
+  const wish = { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y };
+  if (run.swim) { wish.x *= 0.6; wish.z *= 0.6; } // swimming is slower
+  stepBody(dt, wish, bellSim.world, (s) => bellSim.update(s));
+
+  // In the water (floating on it), or on something solid?
+  const swim = body.grounded && !body.on;
+  if (swim && !run.swim && run.peak - body.pos.y > 0.4) { sfx.splash(); bell.splash(body.pos.x, body.pos.z); }
+  if (swim && Math.hypot(body.vel.x, body.vel.z) > 0.6 && time - rippleAt > 0.4) { rippleAt = time; bell.splash(body.pos.x, body.pos.z); }
+  run.swim = swim;
+  // A long drop onto stone (not into the water) costs a heart.
+  if (body.grounded) {
+    if (body.on && run.peak - body.pos.y > FALL_HURT) {
+      sfx.fall();
+      flash();
+      run.hearts--;
+      hud();
+      if (run.hearts <= 0) return outOfHearts();
+      run.hurt = 1;
+      return bellRespawn();
+    }
+    run.peak = body.pos.y;
+  } else run.peak = Math.max(run.peak, body.pos.y);
+
+  // Bell ropes: walk (or swim) into one to ring it.
+  const rope = bellSim.ropeAt(body.pos);
+  if (rope !== run.rope) { run.rope = rope; if (rope >= 0) ringBell(rope); }
+
+  // Coins
+  BELL_COINS.forEach((c, i) => {
+    if (!run.got.has(i) && near(c, 0.95)) {
+      run.got.add(i);
+      run.coins++;
+      bell.coins[i].visible = false;
+      sfx.coin();
+      hud();
+    }
+  });
+
+  // The hidden ember.
+  if (!save.embers.bell?.secret && near(BELL_SECRET, 1.3)) {
+    (save.embers.bell ??= {}).secret = true;
+    persist();
+    bell.hideSecret();
+    sfx.ember();
+    toast('<b>A secret ember!</b>Up on the old stone post, above the whole tower…', 4);
+    hud();
+  }
+
+  // The lantern in the belfry.
+  if (!run.over && body.pos.y > BELL_LANTERN.y - 0.2 && Math.hypot(body.pos.x - BELL_LANTERN.x, body.pos.z - BELL_LANTERN.z) < 1.9) return finishRun();
+
+  // Camera: orbits behind her, but always inside the tower's walls and above the water.
+  cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
+  // Against a wall, it comes in closer along the same line, and rises a little so it isn't right on top of her.
+  const lim = TOWER.half - 0.45, t = cam.target, ox = Math.sin(cam.yaw) * Math.cos(cam.pitch), oz = Math.cos(cam.yaw) * Math.cos(cam.pitch);
+  let d = 6;
+  for (const [p, o] of [[t.x, ox], [t.z, oz]]) if (Math.abs(o) > 1e-6) d = Math.min(d, Math.max(0, (Math.sign(o) * lim - p) / o));
+  const rise = Math.sqrt(Math.max(0, 3.2 ** 2 - d * d));
+  camera.position.set(t.x + ox * d, t.y + Math.sin(cam.pitch) * d + rise, t.z + oz * d);
+  camera.position.y = Math.max(camera.position.y, bellSim.water + 0.4);
+  camera.lookAt(cam.target);
 }
 
 // --- The Rumbling Cave (a three-lane run) ---------------------------------------------
@@ -911,11 +1064,12 @@ function frame(now) {
     stepBody(dt, { x: 0, z: 0 }, meadow.world);
   } else if (!paused) {
     if (state === 'meadow') (place === 'fen' ? playFen : playMeadow)(dt);
-    else if (state === 'run') (place === 'cave' ? playDash : playRun)(dt);
+    else if (state === 'run') (place === 'cave' ? playDash : place === 'bell' ? playBell : playRun)(dt);
   }
 
   if (place === 'meadow') meadow.update(time, dt);
   else if (place === 'fen') fen.update(time, dt);
+  else if (place === 'bell') bell.update(time, dt, bellSim);
   else if (PATHS[place]) PATHS[place].view.update(time, dt, PATHS[place].sim, body);
   else cave.update(time, dt, dashSim);
   flicker.mesh.visible = !!save.flicker && state !== 'title' && state !== 'intro';
@@ -959,4 +1113,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { body, save, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { body, save, bell, bellSim, startBell, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

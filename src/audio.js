@@ -125,6 +125,16 @@ export const sfx = {
   rumble: () => { burst({ dur: 0.9, vol: 0.4, freq: 180, to: 50 }); tone({ freq: 55, to: 35, dur: 0.9, type: 'sine', vol: 0.3 }); },
   lever: () => { burst({ dur: 0.15, vol: 0.3, freq: 1200, to: 300 }); burst({ dur: 2.4, vol: 0.25, freq: 160, to: 70 }); tone({ freq: 73, dur: 2.4, type: 'sine', vol: 0.2, at: 0.2 }); },
   flicker: () => [784, 988, 1175, 1568].forEach((f, i) => tone({ freq: f, dur: 0.5, type: 'sine', vol: 0.08, at: i * 0.07 })),
+  /** One of the tower's bells (0 the lowest, 2 the highest), and the water starting to move. */
+  bell: (i, moves) => {
+    const f = [147, 196, 247][i] ?? 196;
+    tone({ freq: f, dur: 3.5, type: 'sine', vol: 0.22 });
+    tone({ freq: f * 2.76, dur: 2.2, type: 'sine', vol: 0.07 });
+    tone({ freq: f * 5.4, dur: 1.2, type: 'sine', vol: 0.04 });
+    burst({ dur: 0.08, vol: 0.12, freq: 2400, to: 900 });
+    if (moves) burst({ dur: 3, vol: 0.18, freq: 500, to: 220 }); // the water rushing
+  },
+  splash: () => burst({ dur: 0.35, vol: 0.16, freq: 1400, to: 300 }),
   click: () => tone({ freq: 880, dur: 0.06, type: 'triangle', vol: 0.06 }),
   start: () => [262, 392, 523].forEach((f, i) => tone({ freq: f, dur: 1.2, type: 'sine', vol: 0.1, at: i * 0.15, out: music })),
 };
@@ -136,6 +146,7 @@ const MOODS = {
   intro: { root: 55, notes: [0, 3, 7, 12, 15, 19], wind: 0.05, bells: 2.2 },
   mill: { root: 46, notes: [0, 2, 3, 7, 10, 12], wind: 0.07, bells: 3.0 },
   fen: { root: 44, notes: [0, 3, 5, 7, 10, 15], wind: 0.08, bells: 4.2 },
+  bell: { root: 43, notes: [0, 3, 7, 10, 14, 15], wind: 0.06, bells: 5.0 },
   cave: { root: 41, notes: [0, 1, 3, 7, 8, 12], wind: 0.14, bells: 1.6 },
 };
 

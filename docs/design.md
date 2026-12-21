@@ -149,6 +149,16 @@ that rises and falls with a slow **tide** (about 40 seconds round), and a ruined
   Wisp Chase (north, in a ring of standing stones).
 - **Hazel's boathouse** (north-west) is padlocked. Finishing all three Fen games opens it: the Boots.
 - **A fallen causeway** leads north out of the Fen, for later (six embers or the Boots).
+- **The Sunken Bell Tower** (west), a puzzle climb inside a flooded tower, open to the sky.
+  Three bells hang inside, each with a rope and a coloured tuft to grab. Walking (or swimming)
+  into a rope rings its bell, and the water rises or drains to that bell's mark, painted round
+  the walls in its colour. Wren floats on the water and rises with it, and can climb out onto
+  ledges just above it. Two barrels float too: stand on one to jump higher.
+  The doorway ledge (low bell) → the west and north ledges (middle bell) → the east ledge and
+  steps to the south ledge (high bell) → a barrel → the belfry, and the lantern. Each ledge is
+  just out of reach until its bell has rung. A drop of more than 6 m onto stone costs a heart;
+  water is always safe. The secret ember is on a stone post above the belfry.
+  Layout and rules in `src/bellWorld.js`, drawing in `src/bellTower.js`.
 - 19 flame coins round the hub. The layout lives in `src/fenWorld.js`; `src/fen.js` draws it.
 
 No enemies yet.
@@ -169,6 +179,7 @@ No enemies yet.
 - `src/course.js` turns a level's layout into platforms, coins and hazards.
 - `src/rules.js` decides which embers a run earns.
 - `src/fenWorld.js` is the Fen's layout and tide; `src/fen.js` draws it.
+- `src/bellWorld.js` is the Bell Tower's layout, water and bells; `src/bellTower.js` draws it.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.
 - `src/wood.js` and `src/mill.js` draw the path games; `src/flicker.js` is Flicker.
 - `src/runner.js` is the cave run's rules (lanes, jumps, boosts, the boulder); `src/cave.js` draws it.

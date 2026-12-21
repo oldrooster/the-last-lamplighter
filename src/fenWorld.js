@@ -29,7 +29,7 @@ export const HUMMOCKS = [[-14, -14, 3], [14, -16, 2.5], [-12, 15, 2], [24, 9, 2.
 
 /** The games in the Fen: an archway on the far side of each island. */
 export const FEN_GAMES = [
-  { id: 'bell', name: 'The Sunken Bell Tower', x: -34.5, z: 2, ready: false },
+  { id: 'bell', name: 'The Sunken Bell Tower', x: -34.5, z: 2, ready: true },
   { id: 'ferry', name: 'The Ferry Race', x: 33.5, z: -4, ready: false },
   { id: 'wisp', name: 'The Wisp Chase', x: 0, z: -33.5, ready: false },
 ];
