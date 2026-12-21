@@ -66,6 +66,24 @@ export function fogEdge(a, done) {
 
 export const fogLifted = (done) => GAMES.every((g) => done.has(g.id));
 
+/** How far out from the middle Wren can go at (x, z): the fog or the land's edge, whichever is nearer. */
+export const limitAt = (x, z, done) => Math.min(fogEdge(angleOf(x, z), done), naturalEdge(angleOf(x, z)));
+
+/**
+ * The edge is a wall: if `p` has gone past it, put her back on it, and keep only the part of
+ * her speed `v` that runs along it, so she slides instead of sticking. Says what stopped her.
+ */
+export function keepInside(p, v, done) {
+  const stop = blockedAt(p.x, p.z, done);
+  if (!stop) return null;
+  const r = Math.hypot(p.x, p.z), nx = p.x / r, nz = p.z / r, lim = limitAt(p.x, p.z, done) - 0.01;
+  p.x = nx * lim;
+  p.z = nz * lim;
+  const out = v.x * nx + v.z * nz;
+  if (out > 0) { v.x -= out * nx; v.z -= out * nz; }
+  return stop;
+}
+
 /** What stops Wren at (x, z): null if nothing, else 'fog', 'cliff' or 'trees'. */
 export function blockedAt(x, z, done) {
   const a = angleOf(x, z), r = Math.hypot(x, z), fog = fogEdge(a, done), land = naturalEdge(a);

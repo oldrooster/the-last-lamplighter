@@ -305,14 +305,12 @@ function playMeadow(dt) {
     wish.z *= 0.6;
     if (Math.hypot(body.vel.x, body.vel.z) > 0.5 && time - rippleAt > 0.45) { rippleAt = time; meadow.splash(body.pos.x, body.pos.z); }
   }
-  const px = body.pos.x, pz = body.pos.z;
   stepBody(dt, wish, meadow.world);
-  const stop = meadow.blocked(body.pos.x, body.pos.z);
+  // The edge (cliffs, forest or fog) is a wall: she stops at it and slides along it.
+  const stop = meadow.keepInside(body.pos, body.vel);
+  // Only the fog says anything: it rolls back as she lights lanterns.
   if (stop) {
-    body.pos.x = px;
-    body.pos.z = pz;
-    body.vel.x = body.vel.z = 0;
-    if (time - signAt > 4) { signAt = time; toast(BLOCKED[stop]); }
+    if (stop === 'fog' && time - signAt > 6) { signAt = time; toast('The fog is too thick to go that way. Light more lanterns to push it back.'); }
   }
 
   for (const c of meadow.coins) {
@@ -361,12 +359,6 @@ function playMeadow(dt) {
   camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 0.5);
   camera.lookAt(cam.target);
 }
-
-const BLOCKED = {
-  fog: 'The fog is too thick to go that way. Light more lanterns to push it back.',
-  trees: 'The trees grow too thick to get through.',
-  cliff: 'The cliffs are far too steep to climb.',
-};
 
 const near = (p, r) => {
   const dx = body.pos.x - p.x, dz = body.pos.z - p.z, dy = body.pos.y + 0.7 - p.y;

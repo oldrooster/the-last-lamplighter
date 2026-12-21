@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, canvasTexture, flameCoin, emberMesh, spookyTree, firTree, flamePath } from './build.js';
 import { setSurface, textured } from './surfaces.js';
-import { GAMES, GATE, CLIFFS, naturalEdge, fogEdge, fogLifted, blockedAt, gamesDone } from './zone.js';
+import { GAMES, GATE, CLIFFS, naturalEdge, fogEdge, fogLifted, blockedAt, keepInside, gamesDone } from './zone.js';
 
 export const FOG = '#232a3a';
 export const COTTAGE = { x: 7, z: 21 };
@@ -190,7 +190,7 @@ export function buildMeadow() {
     if (!clear(x, z) || pathDistance(x, z) < 2.5 || Math.hypot(x - LANTERN.x, z - LANTERN.z) < 4) continue;
     const s = 0.4 + rand() * 0.9;
     trees.add(new THREE.DodecahedronGeometry(s, 0).scale(1.2, 0.7, 1), ['#6f7277', '#5d6066', '#7c7a74'][i % 3], x, groundHeight(x, z) + s * 0.25, z, rand() * 6);
-    if (s > 0.7) solids.push({ kind: 'cyl', x, z, r: s, bottom: -5, top: groundHeight(x, z) + s * 0.6 });
+    solids.push({ kind: 'cyl', x, z, r: s, bottom: -5, top: groundHeight(x, z) + s * 0.6 }); // even small ones: she goes round or over, never through
   }
 
   // Bushes, some with berries.
@@ -284,7 +284,7 @@ export function buildMeadow() {
   updates.push(mill);
 
   // --- Cliffs from the east round to behind the cottage, with the cave in them ---
-  scene.add(buildRock().mesh());
+  scene.add(buildRock(solids).mesh());
 
   // --- The sealed gate ----------------------------------------------------
   const gate = buildGate(solids);
@@ -360,6 +360,8 @@ export function buildMeadow() {
     },
     /** What stops Wren at (x, z): null if nothing, else 'fog', 'cliff' or 'trees'. */
     blocked: (x, z) => blockedAt(x, z, done),
+    /** Keeps her inside the edge, sliding along it (see zone.js). */
+    keepInside: (p, v) => keepInside(p, v, done),
   };
 }
 
@@ -976,9 +978,9 @@ const faceYaw = (ang) => -ang - Math.PI / 2;
 const caveFloor = () => { const [x, z] = polar(CAVE_A, faceAt(CAVE_A * 180 / Math.PI)); return groundHeight(x, z); }; // turns a box's x along the face (its z then points in)
 
 /** The cliffs and the cave mouth, as one Batch, always the same (so the tests check exactly what is drawn). */
-export function buildRock() {
+export function buildRock(solids = []) {
   const rock = new Batch(), rand = seeded(53);
-  cliffs(rock, rand);
+  cliffs(rock, rand, solids);
   caveMouth(rock);
   return rock;
 }
@@ -1026,7 +1028,7 @@ function caveMouth(b) {
 }
 
 /** A sheer wall of cliffs from the east round to the south-west, closing in the Meadow. */
-function cliffs(b, rand) {
+function cliffs(b, rand, solids) {
   const was = b.kind, greys = ['#7b7670', '#6e6a64', '#857f76', '#736d66', '#68645e'];
   const span = (CLIFFS[1] - CLIFFS[0]) * Math.PI / 180;
   // Two rows: the face, and taller rock behind it, so the top edge is ragged.
@@ -1072,6 +1074,7 @@ function cliffs(b, rand) {
     const [x, z] = polar(ang, r);
     if (Math.abs(ang - CAVE_A) * r < OPEN_W + 3) continue;
     b.add(new THREE.DodecahedronGeometry(s, 0).scale(1.2, 0.8, 1), greys[i % 4], x, groundHeight(x, z) + s * 0.3, z, rand() * 6);
+    solids.push({ kind: 'cyl', x, z, r: s * 1.1, bottom: -5, top: groundHeight(x, z) + s * 1.2 }); // solid, so she runs into them, not through
   }
   b.as(was);
 }
