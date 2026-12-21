@@ -64,10 +64,14 @@ export class Follower {
   /** Puts her into a scene (moving her out of the last one). */
   addTo(scene) { scene.add(this.mesh); this.ready = false; }
 
+  /** Fly to `spot` (a lantern to light) for a moment, then come back. */
+  visit(spot, seconds) { this.spot = spot; this.away = seconds; }
+
   update(t, dt, wrenPos, heading) {
     // Beside her left shoulder, a little behind, circling slowly.
     const side = heading + Math.PI / 2 + Math.sin(t * 0.7) * 0.5;
     const want = new THREE.Vector3(wrenPos.x + Math.sin(side) * 0.6 - Math.sin(heading) * 0.25, wrenPos.y + 1.6 + Math.sin(t * 1.9) * 0.12, wrenPos.z + Math.cos(side) * 0.6 - Math.cos(heading) * 0.25);
+    if (this.away > 0) { this.away -= dt; want.set(this.spot.x, this.spot.y + Math.sin(t * 6) * 0.1, this.spot.z); }
     if (!this.ready) { this.pos.copy(want); this.ready = true; }
     this.pos.lerp(want, 1 - Math.exp(-dt * 4));
     this.mesh.position.copy(this.pos);

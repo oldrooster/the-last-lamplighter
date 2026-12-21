@@ -9,6 +9,8 @@ import { buildCourse, CourseSim, nearestOnPath } from './course.js';
 import { buildWood } from './wood.js';
 import { buildMill } from './mill.js';
 import { Follower } from './flicker.js';
+import { buildFen } from './fen.js';
+import { FEN_ARRIVE, FEN_GATE, FEN_GAMES, PLACES as FEN_PLACES, DEEP, keepInFen, groundAt as fenGround } from './fenWorld.js';
 import { Wren } from './wren.js';
 import { Input } from './input.js';
 import { Graphics } from './graphics.js';
@@ -43,6 +45,7 @@ const PATHS = {
   mill: { level: millLevel, course: millCourse, view: mill, sim: millSim, cam: { up: 3.6, back: 7.0 }, start: 'Pull the lever, then climb!' },
 };
 let pc = PATHS.wood; // the path game being played (or last played)
+const fen = buildFen();
 const flicker = new Follower(); // once freed from the mill, she follows Wren everywhere
 const dash = buildDash(caveLevel);
 const cave = buildCave(dash);
@@ -51,7 +54,7 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene];
+graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, fen.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -59,6 +62,7 @@ function setTime(time) {
   const day = time !== 'night', exposure = meadow.setTime(day);
   wood.setTime(day);
   mill.setTime(day);
+  fen.setTime(day);
   cave.setTime(day);
   renderer.toneMappingExposure = exposure;
   wren.lightPower = day ? 0 : 3;
@@ -75,9 +79,10 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, wood, cave, mill };
+const PLACES = { meadow, wood, cave, mill, fen };
+const HUBS = { meadow, fen }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
-const world = () => (place === 'meadow' ? meadow.world : pc.course);
+const world = () => (HUBS[place]?.world ?? pc.course);
 
 /** What each game needs: its level, how many coins it has, and how to start it. */
 const PLAY = {
@@ -92,6 +97,7 @@ function showProgress() {
   wood.setCleared(!!save.embers.wood?.finish);
   cave.setCleared(!!save.embers.cave?.finish);
   mill.setCleared(!!save.embers.mill?.finish);
+  fen.setProgress(save);
 }
 
 function goTo(where) {
@@ -112,6 +118,8 @@ function placeInMeadow(x, z, heading) {
 
 // Coins already picked up stay picked up.
 for (const c of meadow.coins) if (save.meadowCoins.includes(c.id)) c.mesh.visible = false;
+for (const c of fen.coins) if (save.fenCoins.includes(c.id)) c.mesh.visible = false;
+for (const i of save.fenLit) fen.lightPost(i);
 if (save.gateOpen) meadow.gate.unlock(true);
 if (save.embers.wood?.secret) wood.hideSecret();
 if (save.embers.cave?.secret) cave.hideSecret();
@@ -150,12 +158,14 @@ const heart = '<svg><use href="#heart"/></svg>';
 const flame = '<svg><use href="#flame"/></svg>';
 function hud() {
   $('embers').textContent = emberCount(save);
-  const inRun = place !== 'meadow';
+  const inRun = !HUBS[place];
   $('hearts').hidden = $('timer').hidden = !inRun;
   $('rumble').hidden = place !== 'cave';
   if (inRun) {
     $('coins').textContent = `${run.coins} / ${PLAY[game].coins()}`;
     $('hearts').innerHTML = Array.from({ length: HEARTS }, (_, i) => heart.replace('<svg', `<svg class="${i < run.hearts ? '' : 'lost'}"`)).join('');
+  } else if (place === 'fen') {
+    $('coins').textContent = `${save.fenCoins.length} / ${fen.coins.length}`;
   } else {
     $('coins').textContent = `${save.meadowCoins.length} / ${meadow.coins.length}`;
   }
@@ -164,10 +174,14 @@ function hud() {
 
 function goal() {
   const n = emberCount(save);
+  if (place === 'fen') {
+    if (!save.notes.includes('fen-hut')) return save.fenLit.length < 3 ? (save.flicker ? 'Flicker can light the dark lantern posts. Find the way through the fog.' : 'Light the dark lantern posts to find the way through the fog.') : 'Someone lived in a hut out on the water, to the east. Wait for low tide.';
+    return 'Light the Fen\'s three lanterns, and Hazel\'s boathouse will open.';
+  }
   if (!n) return 'Find the way into the Whispering Wood, to the west.';
   if (!save.gateOpen && n < GATE_EMBERS) return `The sealed gate in the north needs ${GATE_EMBERS} embers. You have ${n}.`;
   if (!save.gateOpen) return 'Take your embers to the sealed gate, in the north.';
-  return 'The gate is open… but the fog beyond is thick. More to come!';
+  return 'The gate is open. Hazel went north, into the Lantern Fen.';
 }
 
 let toastTimer = 0;
@@ -199,7 +213,7 @@ function showTitle() {
   state = 'title';
   paused = false;
   input.unlock();
-  for (const id of ['hud', 'intro', 'card', 'results', 'pause']) $(id).hidden = true;
+  for (const id of ['hud', 'intro', 'card', 'results', 'pause', 'note']) $(id).hidden = true;
   $('title').hidden = false;
   const started = save.seenIntro;
   $('t-play').textContent = started ? 'Continue' : 'Begin';
@@ -283,6 +297,134 @@ $('i-skip').addEventListener('click', (e) => { e.stopPropagation(); endIntro(); 
 $('intro').addEventListener('pointerdown', (e) => { if (e.target.id !== 'i-skip') nextShot(); });
 
 // --- The Meadow ------------------------------------------------------------
+// --- The Lantern Fen ----------------------------------------------------------------
+let travelling = false;
+/** Fade out, go somewhere, fade in. */
+function travel(arrive) {
+  if (travelling) return;
+  travelling = true;
+  state = 'panel';
+  input.reset();
+  fade(() => { arrive(); state = 'meadow'; travelling = false; hud(); });
+}
+
+function enterFen() {
+  goTo('fen');
+  body.place(FEN_ARRIVE.x, fenGround(FEN_ARRIVE.x, FEN_ARRIVE.z) + 0.05, FEN_ARRIVE.z);
+  wren.heading = FEN_ARRIVE.heading;
+  cam.yaw = FEN_ARRIVE.heading - Math.PI;
+  cam.pitch = 0.3;
+  cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
+  wren.tailReady = false;
+  fenSafe.x = body.pos.x; fenSafe.y = body.pos.y; fenSafe.z = body.pos.z;
+  const first = !save.seenFen;
+  save.seenFen = true;
+  persist();
+  toast(first ? '<b>The Lantern Fen</b>A drowned land of reeds and black water. Somewhere out there, Hazel walked this way.' : '<b>The Lantern Fen</b>', first ? 5 : 2.5);
+}
+
+function leaveFen() {
+  goTo('meadow');
+  placeInMeadow(GATE.x, GATE.z + 3.5, 0);
+  setMood('meadow');
+  toast('<b>The Meadow</b>', 2.5);
+}
+
+const fenSafe = { x: 0, y: 0, z: 0 }; // the last dry place she stood, in case she steps into deep water
+let nearFen = null, fenHintAt = -99;
+function playFen(dt) {
+  const [lx, ly] = input.takeLook();
+  cam.yaw -= lx;
+  cam.pitch = Math.min(1.1, Math.max(-0.15, cam.pitch + ly));
+  const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  const wish = { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y };
+  const water = fen.water;
+  if (body.pos.y < water - 0.1) { wish.x *= 0.6; wish.z *= 0.6; } // wading is slower
+  stepBody(dt, wish, fen.world);
+  keepInFen(body.pos, body.vel);
+
+  // Deep water: a splash, and she is back on the last dry spot. (No hearts lost out here.)
+  if (body.grounded && body.pos.y > water - 0.2 && body.on?.look !== 'tide') Object.assign(fenSafe, body.pos);
+  if (body.pos.y < water - DEEP) {
+    sfx.fall();
+    flash();
+    body.place(fenSafe.x, fenSafe.y + 0.05, fenSafe.z);
+    cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
+    if (time - fenHintAt > 8) { fenHintAt = time; toast('Too deep! Wren scrambles back out of the water.', 2.5); }
+    return;
+  }
+
+  for (const c of fen.coins) {
+    if (c.mesh.visible && near(c, 0.95)) {
+      c.mesh.visible = false;
+      save.fenCoins.push(c.id);
+      persist();
+      sfx.coin();
+      hud();
+    }
+  }
+
+  // Dark lantern posts: Flicker darts over and lights them from a little way off. Without her, Wren must go right up close.
+  const reach = save.flicker ? 7 : 2.4;
+  fen.posts.forEach((p, i) => {
+    if (fen.isLit(i) || Math.hypot(body.pos.x - p.x, body.pos.z - p.z) > reach) return;
+    fen.lightPost(i);
+    save.fenLit.push(i);
+    persist();
+    if (save.flicker) { flicker.visit(p, 1.1); sfx.flicker(); } else sfx.checkpoint();
+    if (save.fenLit.length === 1) toast(save.flicker ? '<b>Flicker</b>“Leave these to me!” The lantern posts show the way through the fog.' : 'The lantern post flares into light. They show the way through the fog.', 4);
+    hud();
+  });
+
+  // The ferryman's hut, the boathouse, the fallen causeway, and the games.
+  const at = (p, r) => Math.hypot(body.pos.x - p.x, body.pos.z - p.z) < r;
+  let here = null;
+  if (at(FEN_PLACES.hut.door, 2.4)) here = 'hut';
+  else if (at(FEN_PLACES.boathouse.door, 2.6)) here = 'boathouse';
+  else if (body.pos.z < -41) here = 'causeway';
+  for (const g of FEN_GAMES) if (at(g, 2.2)) here = g.id;
+  if (here !== nearFen) {
+    nearFen = here;
+    if (here === 'hut') return showNote();
+    if (here === 'boathouse') toast('<b>Hazel’s boathouse</b>Chained shut, with a heavy padlock. Something inside is very important…', 4);
+    if (here === 'causeway') toast('The old causeway north has fallen into the fen. It’s far too far to jump… for now.', 4);
+    const g = FEN_GAMES.find((x) => x.id === here);
+    if (g) { if (g.ready) openCard(g.id); else toast(`<b>${g.name}</b>Coming soon. The way in is boarded up… for now.`, 3.5); }
+  }
+
+  // Back through the gate to the Meadow.
+  if (body.pos.z > FEN_GATE.z - 1 && Math.abs(body.pos.x - FEN_GATE.x) < 3) return travel(leaveFen);
+
+  // Camera: orbits behind Wren, never below the ground or the water.
+  cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
+  const d = 6.2, cp = Math.cos(cam.pitch);
+  camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * d, cam.target.y + Math.sin(cam.pitch) * d, cam.target.z + Math.cos(cam.yaw) * cp * d);
+  camera.position.y = Math.max(camera.position.y, Math.max(fenGround(camera.position.x, camera.position.z), water) + 0.5);
+  camera.lookAt(cam.target);
+}
+
+/** Hazel's note, found in the ferryman's hut. */
+function showNote() {
+  state = 'panel';
+  input.unlock();
+  input.reset();
+  const found = save.flicker
+    ? 'Wren — if you are reading this, you found Flicker. Look after her; she was always braver than me.'
+    : 'Wren — if you are reading this, you came after me. Of course you did.';
+  $('n-text').innerHTML = [
+    found,
+    'The fog isn’t weather. Something is breathing it out, far away to the north, and every lantern I light, it breathes harder.',
+    'The Fen’s three lanterns have gone out. Light them, and my boathouse will open for you. My old boots are in there. You will need them.',
+    'Don’t wait for me. Keep the lanterns burning.',
+    '<span class="sign">— H.</span>',
+  ].map((l) => `<span>${l}</span>`).join('');
+  if (!save.notes.includes('fen-hut')) { save.notes.push('fen-hut'); persist(); sfx.ember(); }
+  $('toast').hidden = true;
+  $('note').hidden = false;
+  $('n-close').focus();
+}
+$('n-close').addEventListener('click', () => { $('note').hidden = true; state = 'meadow'; hud(); });
+
 function startMeadow() {
   state = 'meadow';
   if (place !== 'meadow') goTo('meadow');
@@ -347,10 +489,8 @@ function playMeadow(dt) {
       toast(`<b>A sealed gate</b>There is an empty bowl, shaped for flames. It needs ${GATE_EMBERS} embers. Wren has ${emberCount(save)}.`, 4);
     }
   }
-  if (Math.hypot(body.pos.x - GATE.x - 1.5, body.pos.z - GATE.z + 6) < 3 && time - signAt > 6) {
-    signAt = time;
-    toast('The fog is too thick to go any further. Relight more lanterns to push it back.', 4);
-  }
+  // Through the open gate, and north: the Lantern Fen.
+  if (meadow.gate.open && body.pos.z < GATE.z - 4.5 && Math.abs(body.pos.x - GATE.x) < 6) return travel(enterFen);
 
   // Camera: orbits behind Wren and never dips into the ground.
   cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
@@ -770,11 +910,12 @@ function frame(now) {
     updateIntro(dt);
     stepBody(dt, { x: 0, z: 0 }, meadow.world);
   } else if (!paused) {
-    if (state === 'meadow') playMeadow(dt);
+    if (state === 'meadow') (place === 'fen' ? playFen : playMeadow)(dt);
     else if (state === 'run') (place === 'cave' ? playDash : playRun)(dt);
   }
 
   if (place === 'meadow') meadow.update(time, dt);
+  else if (place === 'fen') fen.update(time, dt);
   else if (PATHS[place]) PATHS[place].view.update(time, dt, PATHS[place].sim, body);
   else cave.update(time, dt, dashSim);
   flicker.mesh.visible = !!save.flicker && state !== 'title' && state !== 'intro';
@@ -790,8 +931,8 @@ function frame(now) {
     camera.lookAt(cam.look);
   }
   const floor = place === 'cave' ? (dashSim.floorAt(dashSim.x, dashSim.z) ? 0 : -20) : floorBelow(world(), body.pos.x, body.pos.z, body.pos.y + 0.1).y;
-  wren.update(paused ? 0 : dt, body.pos, body.vel, body.grounded, floor, run.hurt > 0 && place !== 'meadow' && Math.floor(time * 12) % 2 === 0);
-  if (place !== 'meadow' && state === 'run' && !paused) {
+  wren.update(paused ? 0 : dt, body.pos, body.vel, body.grounded, floor, run.hurt > 0 && !HUBS[place] && Math.floor(time * 12) % 2 === 0);
+  if (!HUBS[place] && state === 'run' && !paused) {
     const t = run.time;
     $('timer').textContent = formatTime(t);
     $('timer').classList.toggle('fast', t <= PLAY[game].level.parTime);
@@ -818,4 +959,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { body, save, course, sim, mill, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { body, save, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

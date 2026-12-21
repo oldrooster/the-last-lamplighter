@@ -135,6 +135,7 @@ const MOODS = {
   wood: { root: 49, notes: [0, 1, 5, 7, 8, 12], wind: 0.09, bells: 3.6 },
   intro: { root: 55, notes: [0, 3, 7, 12, 15, 19], wind: 0.05, bells: 2.2 },
   mill: { root: 46, notes: [0, 2, 3, 7, 10, 12], wind: 0.07, bells: 3.0 },
+  fen: { root: 44, notes: [0, 3, 5, 7, 10, 15], wind: 0.08, bells: 4.2 },
   cave: { root: 41, notes: [0, 1, 3, 7, 8, 12], wind: 0.14, bells: 1.6 },
 };
 

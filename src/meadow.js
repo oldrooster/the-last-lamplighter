@@ -293,8 +293,8 @@ export function buildMeadow() {
   scene.add(gate.group);
   updates.push((t, dt) => gate.update(t, dt));
 
-  // Beyond the gate, for now: a signpost and thick fog.
-  const sign = signpost(['The fog is too thick', 'to go any further.', '', 'Relight more lanterns', 'to push it back.']);
+  // Beyond the gate: a signpost pointing north.
+  const sign = signpost(['The Lantern Fen', '', 'North, through the fog.', '', 'Mind the deep water.']);
   sign.position.set(GATE.x + 1.5, groundHeight(GATE.x, GATE.z - 6), GATE.z - 6);
   sign.rotation.y = 0.15;
   scene.add(sign);
@@ -763,8 +763,8 @@ export function greatLantern(lit) {
  * with the game's name and the embers earned there, and beside it stands the game's
  * lantern, dark until the game is finished. Games still to come are boarded up.
  */
-function archway(game, solids) {
-  const g = new THREE.Group(), b = new Batch(), y = groundHeight(game.x, game.z);
+export function archway(game, solids, ground = groundHeight) {
+  const g = new THREE.Group(), b = new Batch(), y = ground(game.x, game.z);
   const yaw = Math.atan2(-game.x, -game.z); // local +z faces the middle of the Meadow
   g.position.set(game.x, y, game.z);
   g.rotation.y = yaw;

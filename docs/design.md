@@ -132,15 +132,31 @@ until it's found.
    - the layout is in `src/levels/oldMill.js`, with notes on how each side is measured so
      floors never run into one another (the tests check this, and that a simple bot can climb it).
 6. **Score screen** with the embers earned.
-7. **The gate** opens once Wren has three embers. Beyond it, for now, the fog is still too thick.
+7. **The gate** opens once Wren has three embers. Walking through it takes her north into the Fen.
 8. **Saving** in the browser.
+
+## The Lantern Fen (the second area)
+
+A drowned marsh north of the gate: islands joined by boardwalks on stilts, black water
+that rises and falls with a slow **tide** (about 40 seconds round), and a ruined village.
+
+- **Deep water** sends Wren back to the last dry spot (no heart lost). Shallow water just slows her.
+- **Lantern posts** stand dark along the ways. Flicker lights any post Wren passes near, and
+  the lit ones show the way through the fog. They stay lit (saved).
+- **Tide stones** east of the village only show at low tide: the way to the **ferryman's hut**,
+  where Hazel left Wren a note.
+- **Three archways**: the Sunken Bell Tower (west), the Ferry Race (east, at the dock) and the
+  Wisp Chase (north, in a ring of standing stones).
+- **Hazel's boathouse** (north-west) is padlocked. Finishing all three Fen games opens it: the Boots.
+- **A fallen causeway** leads north out of the Fen, for later (six embers or the Boots).
+- 19 flame coins round the hub. The layout lives in `src/fenWorld.js`; `src/fen.js` draws it.
 
 No enemies yet.
 
 ## Ideas for later
 
 - Flicker's hints along the way.
-- Hazel's notes as collectibles.
+- More of Hazel's notes to find.
 - The Boots, and coming back for the hidden ember.
 - Each new area relights a lantern and visibly pushes the fog back.
 - More game styles (puzzle, chase, stealth, race, flying...).
@@ -152,6 +168,7 @@ No enemies yet.
 - `src/physics.js` handles movement and jumping. All the jump numbers are at the top.
 - `src/course.js` turns a level's layout into platforms, coins and hazards.
 - `src/rules.js` decides which embers a run earns.
+- `src/fenWorld.js` is the Fen's layout and tide; `src/fen.js` draws it.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.
 - `src/wood.js` and `src/mill.js` draw the path games; `src/flicker.js` is Flicker.
 - `src/runner.js` is the cave run's rules (lanes, jumps, boosts, the boulder); `src/cave.js` draws it.

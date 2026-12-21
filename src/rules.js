@@ -23,6 +23,9 @@ export const freshSave = () => ({
   best: {}, // best[game] = { time, coins }
   meadowCoins: [], // ids of the Meadow's flame coins already picked up
   gateOpen: false,
+  fenCoins: [], // the Lantern Fen's flame coins picked up
+  fenLit: [], // the Fen's lantern posts lit (by their number)
+  notes: [], // Hazel's notes found
   music: true,
   effects: true,
   graphics: null, // 'high', 'low', or null to choose automatically
@@ -39,6 +42,9 @@ export function loadSave(storage) {
       embers: typeof got.embers === 'object' && got.embers ? got.embers : {},
       best: typeof got.best === 'object' && got.best ? got.best : {},
       meadowCoins: Array.isArray(got.meadowCoins) ? got.meadowCoins : [],
+      fenCoins: Array.isArray(got.fenCoins) ? got.fenCoins : [],
+      fenLit: Array.isArray(got.fenLit) ? got.fenLit : [],
+      notes: Array.isArray(got.notes) ? got.notes : [],
     };
   } catch {
     return base;
