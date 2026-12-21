@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Body, floorBelow, turn, toLocal } from './physics.js';
-import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y } from './meadow.js';
+import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT } from './meadow.js';
 import { GAMES } from './zone.js';
 import { buildDash, DashSim, DASH } from './runner.js';
 import { buildCave } from './cave.js';
@@ -12,7 +12,7 @@ import { Follower } from './flicker.js';
 import { Wren } from './wren.js';
 import { Input } from './input.js';
 import { Graphics } from './graphics.js';
-import { wakeAudio, setMood, tickAudio, sfx, setMusic, setEffects } from './audio.js';
+import { wakeAudio, setMood, tickAudio, sfx, setMusic, setEffects, setFalls } from './audio.js';
 import woodLevel from './levels/whisperingWood.js';
 import millLevel from './levels/oldMill.js';
 import { HEARTS, TASKS, GATE_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
@@ -749,6 +749,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 // --- Loop ----------------------------------------------------------------------
 let last = performance.now();
+const fallsDir = new THREE.Vector3();
 function frame(now) {
   document.body.classList.toggle('lanes', place === 'cave' && state === 'run');
   const ms = now - last, dt = Math.min(0.05, ms / 1000);
@@ -801,6 +802,13 @@ function frame(now) {
   const sun = PLACES[place].sun;
   sun.target.position.copy(focus);
   sun.position.copy(focus).addScaledVector(sun.userData.from, 60);
+
+  // The waterfall: heard across the Meadow, loudest close by, from the side it is on.
+  if (place === 'meadow' && !paused) {
+    const ear = state === 'meadow' ? body.pos : camera.position, d = Math.hypot(ear.x - FALLS_AT.x, ear.z - FALLS_AT.z);
+    const side = fallsDir.set(FALLS_AT.x, FALLS_AT.y, FALLS_AT.z).applyMatrix4(camera.matrixWorldInverse);
+    setFalls((1 - Math.min(1, d / 50)) ** 2, side.x / (Math.hypot(side.x, side.z) || 1));
+  } else setFalls(0);
 
   graphics.render(scene());
   requestAnimationFrame(frame);

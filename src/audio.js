@@ -66,6 +66,35 @@ function noiseSource() {
   return s;
 }
 
+// --- The waterfall: rushing water, louder the nearer Wren is -------------------------
+let falls;
+/** How loud the waterfall is (0 to 1), and where it is: -1 to the left, 1 to the right. */
+export function setFalls(level, pan = 0) {
+  if (!ctx) return;
+  if (!falls) {
+    // A deep roar and a bright hiss of spray, both made from noise, wobbling a little.
+    const out = ctx.createGain(), panner = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+    out.gain.value = 0;
+    out.connect(panner).connect(effects);
+    for (const [type, freq, q, vol] of [['lowpass', 420, 0.7, 1], ['bandpass', 1900, 0.6, 0.45], ['highpass', 5200, 0.5, 0.12]]) {
+      const s = noiseSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = type; f.frequency.value = freq; f.Q.value = q;
+      g.gain.value = vol;
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = 0.3 + Math.random() * 0.4;
+      lg.gain.value = vol * 0.18;
+      lfo.connect(lg).connect(g.gain);
+      s.connect(f).connect(g).connect(out);
+      s.start(ctx.currentTime + Math.random()); // (each layer from a different place in the noise)
+      lfo.start();
+    }
+    falls = { out, panner };
+  }
+  const t = ctx.currentTime;
+  falls.out.gain.setTargetAtTime(Math.max(0, Math.min(1, level)) * 0.5, t, 0.25);
+  if (falls.panner.pan) falls.panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)) * 0.8, t, 0.1);
+}
+
 function burst({ dur = 0.2, vol = 0.3, freq = 800, to = freq, q = 1, type = 'lowpass' }) {
   if (!ctx) return;
   const t = ctx.currentTime, s = noiseSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();

@@ -1089,6 +1089,8 @@ const FALLS = (() => {
   const a = Math.atan2(z, x), r = faceAt(a * 180 / Math.PI);
   return { a, r, half: 9, notch: 1.9, top: Math.round(groundHeight(...polar(a, r)) + 8) };
 })();
+/** Where the waterfall lands (for its sound). */
+export const FALLS_AT = (() => { const [x, z] = polar(FALLS.a, FALLS.r); return { x, y: WATER_Y + 1, z }; })();
 /** Whether (x, z) is in the rock round the waterfall (or just in front of it). */
 function nearFalls(x, z) {
   const r = Math.hypot(x, z), side = Math.abs(Math.atan2(Math.sin(Math.atan2(z, x) - FALLS.a), Math.cos(Math.atan2(z, x) - FALLS.a))) * r;
