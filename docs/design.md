@@ -96,7 +96,8 @@ until it's found.
    and the **Old Mill** (east: a big two-storey mill on the river bank, behind its archway, solid
    so Wren can't walk through it). Its waterwheel stands still until
    Wren has started the mill.
-   A **river** winds across the meadow between the lantern and the gate. Wren can wade
+   A **river** pours into the meadow over a **waterfall** in the west, by the Whispering Wood,
+   and winds across between the lantern and the gate. Wren can wade
    through it (slowly, leaving ripples), or cross by the wooden bridge on the gate path, or
    by the stepping stones to the east (two coins there).
 3. **Game 1: The Whispering Wood**, a winding running path in the classic style, with the camera behind Wren

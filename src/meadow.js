@@ -165,7 +165,7 @@ export function buildMeadow() {
   // --- Trees, rocks --------------------------------------------------------
   const trees = new Batch();
   const clear = (x, z) => Math.hypot(x - GATE.x, z - GATE.z) > 14 && Math.hypot(x - COTTAGE.x, z - COTTAGE.z) > 9 && riverDistance(x, z) > 5
-    && GAMES.every((g) => Math.hypot(x - g.x, z - g.z) > 7) && !inCliffs(x, z)
+    && GAMES.every((g) => Math.hypot(x - g.x, z - g.z) > 7) && !inCliffs(x, z) && !nearFalls(x, z)
     && Math.hypot(x - CAVE_AT.x * 1.12, z - CAVE_AT.z * 1.12) > 10; // the cave mouth, in the cliff behind its archway
   for (let i = 0; i < 190; i++) {
     const a = rand() * Math.PI * 2;
@@ -285,6 +285,8 @@ export function buildMeadow() {
 
   // --- Cliffs from the east round to behind the cottage, with the cave in them ---
   scene.add(buildRock(solids).mesh());
+  const falls = waterfall(scene);
+  updates.push((t, dt) => falls.update(t, dt));
 
   // --- The sealed gate ----------------------------------------------------
   const gate = buildGate(solids);
@@ -341,6 +343,7 @@ export function buildMeadow() {
       sun.userData.from.set(...p.sunAt).normalize();
       heavens.set(p);
       water.set(d);
+      falls.set(d);
       for (const f of [fog, fog2]) f.mesh.material.uniforms.color.value.set(p.wall);
       flies.points.visible = !d;
       flowers.visible = !d;
@@ -982,6 +985,7 @@ export function buildRock(solids = []) {
   const rock = new Batch(), rand = seeded(53);
   cliffs(rock, rand, solids);
   caveMouth(rock);
+  fallsCliff(rock, rand);
   return rock;
 }
 
@@ -1079,6 +1083,97 @@ function cliffs(b, rand, solids) {
   b.as(was);
 }
 
+// --- Where the river comes in, in the west: it pours over a cliff into the Meadow. --------
+const FALLS = (() => {
+  const [x, z] = RIVER.find(([x, z]) => Math.hypot(x, z) < naturalEdge(Math.atan2(z, x) * 180 / Math.PI));
+  const a = Math.atan2(z, x), r = faceAt(a * 180 / Math.PI);
+  return { a, r, half: 9, notch: 1.9, top: Math.round(groundHeight(...polar(a, r)) + 8) };
+})();
+/** Whether (x, z) is in the rock round the waterfall (or just in front of it). */
+function nearFalls(x, z) {
+  const r = Math.hypot(x, z), side = Math.abs(Math.atan2(Math.sin(Math.atan2(z, x) - FALLS.a), Math.cos(Math.atan2(z, x) - FALLS.a))) * r;
+  return side < FALLS.half + 1.5 && r > FALLS.r - 2 && r < FALLS.r + 17;
+}
+
+/** A short cliff across the river where it comes in, with a notch in the middle for the water to pour over. */
+function fallsCliff(b, rand) {
+  const was = b.kind, greys = ['#7b7670', '#6e6a64', '#857f76', '#736d66', '#68645e'];
+  for (const [out, deep, low, high, seg, sink] of [[0, 6, 10, 12.5, 1.7, 1.5], [5.5, 9, 12, 15, 2.6, 1.55]]) {
+    const r = FALLS.r + out, step = seg / r, w = seg * 1.18;
+    let n = 0;
+    for (let a = FALLS.a - FALLS.half / r; a <= FALLS.a + FALLS.half / r + 1e-9; a += step) {
+      const side = Math.abs(a - FALLS.a) * r, inNotch = side < FALLS.notch;
+      const inset = inNotch ? 0 : rand() * 0.35, [x, z] = polar(a, r + inset), yaw = faceYaw(a) + (n % 2 ? 0.012 : -0.012);
+      // (bottoms and tops on fixed steps, like the big cliffs, so no faces line up and flicker)
+      const k = n++ % 4, lift = out ? 0.125 : 0;
+      const y = Math.floor(groundHeight(x, z) - sink) - k * 0.25 - lift;
+      const top = inNotch ? FALLS.top + k * 0.1 + lift * 0.32 - 0.3 : Math.round((y + low + rand() * (high - low)) * 2) / 2 + k * 0.1 + lift * 0.32;
+      const c = greys[Math.floor(rand() * greys.length)];
+      b.as('stone').add(new THREE.BoxGeometry(w, top - y, deep).translate(0, (top - y) / 2, -deep / 2), c, x, y, z, yaw);
+      if (!out && !inNotch) {
+        for (let j = 0; j < 2; j++) b.add(new THREE.BoxGeometry(w + 0.12, 0.35 + rand() * 0.4, 0.3).translate(0, (top - y) * (0.25 + j * 0.35 + rand() * 0.1), 0.05), '#5f5b55', x, y, z, yaw);
+      }
+      if (!inNotch) b.as('moss').add(new THREE.BoxGeometry(w + 0.1, 0.5, deep + 0.1).translate(0, top - y, -deep / 2), '#4d6a40', x, y, z, yaw);
+    }
+  }
+  b.as(was);
+}
+
+/** The waterfall: a sheet of falling water, a stream along the top, and foam and spray at the bottom. */
+function waterfall(scene) {
+  const { a, r, notch, top } = FALLS, yaw = faceYaw(a), surface = top + 0.45, foot = WATER_Y + 0.3;
+  const tint = new THREE.Color('#ffffff');
+  const sheetMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { time: { value: 0 }, tint: { value: tint } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float time; uniform vec3 tint; varying vec2 vUv;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      void main(){
+        float n = noise(vec2(vUv.x * 18.0, vUv.y * 3.0 + time * 2.6)) * 0.6 + noise(vec2(vUv.x * 40.0, vUv.y * 6.0 + time * 4.0)) * 0.4;
+        vec3 c = mix(vec3(0.55, 0.72, 0.8), vec3(0.95, 0.98, 1.0), smoothstep(0.35, 0.8, n));
+        float edge = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
+        gl_FragColor = vec4(c * tint, (0.7 + n * 0.3) * edge);
+      }`,
+  });
+  const g = new THREE.Group();
+  const [fx, fz] = polar(a, r - 0.25);
+  g.position.set(fx, 0, fz);
+  g.rotation.y = yaw;
+  scene.add(g);
+  // The falling sheet, leaning out a little at the top, as water does when it pours over a lip.
+  const h = surface - foot, sheet = new THREE.PlaneGeometry(notch * 2, h, 1, 12);
+  const pos = sheet.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const t = (pos.getY(i) + h / 2) / h; pos.setZ(i, Math.max(0, t - 0.75) * 2.4 * (t - 0.75 > 0 ? 1 : 0)); }
+  sheet.translate(0, foot + h / 2, 0.05);
+  g.add(new THREE.Mesh(sheet, sheetMat));
+  // The stream along the top of the cliff, feeding it.
+  const stream = new THREE.Mesh(new THREE.PlaneGeometry(notch * 2, 14).rotateX(-Math.PI / 2).translate(0, surface, -7), new THREE.MeshStandardMaterial({ color: '#4f6f7c', roughness: 0.2, metalness: 0.2 }));
+  g.add(stream);
+  // Foam where it lands, and spray drifting up.
+  const foamMat = new THREE.SpriteMaterial({ map: softDot('rgba(255,255,255,0.9)', 'rgba(230,240,245,0)'), depthWrite: false });
+  const puffs = [];
+  for (let i = 0; i < 24; i++) {
+    const s = new THREE.Sprite(foamMat.clone());
+    g.add(s);
+    puffs.push({ s, x: (Math.random() - 0.5) * notch * 2.2, k: Math.random() });
+  }
+  return {
+    update(t, dt) {
+      sheetMat.uniforms.time.value = t;
+      for (const p of puffs) {
+        const k = (p.k + t * 0.35) % 1;
+        p.s.position.set(p.x * (1 + k * 0.6), foot + k * 2.2, 0.6 + k * 1.6);
+        p.s.scale.setScalar(0.8 + k * 1.8);
+        p.s.material.opacity = Math.sin(k * Math.PI) * 0.55;
+      }
+    },
+    set(day) { tint.set(day ? '#ffffff' : '#7f8fa8'); stream.material.color.set(day ? '#4f6f7c' : '#22313a'); },
+  };
+}
+
 /** Whether (x, z) is `margin` metres or more past the cliff face. */
 function inCliffs(x, z, margin = 0.5) {
   const a = Math.atan2(z, x) * 180 / Math.PI;
@@ -1095,7 +1190,7 @@ function denseForest(b, rand) {
     // Leave the way into the wood open.
     const t = -((x - WOOD.x) * away.x + (z - WOOD.z) * away.z), side = Math.abs((x - WOOD.x) * away.z - (z - WOOD.z) * away.x);
     if (t > -1 && t < 12 && side < 3.2) continue;
-    if (GAMES.some((g) => Math.hypot(x - g.x, z - g.z) < 5) || riverDistance(x, z) < 4) continue;
+    if (GAMES.some((g) => Math.hypot(x - g.x, z - g.z) < 5) || riverDistance(x, z) < 4 || nearFalls(x, z)) continue;
     if (rand() < 0.4) firTree(b, rand, x, groundHeight(x, z) - 0.2, z, 0.9 + rand() * 0.6);
     else spookyTree(b, rand, x, groundHeight(x, z) - 0.2, z, 0.9 + rand() * 0.7);
   }
