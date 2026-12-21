@@ -180,6 +180,17 @@ the air itself is misty out there.
   the last bend. The channel is a list of pieces in `src/ferryWorld.js`, like the Whispering Wood's
   path, and `src/ferry.js` draws it. The tests check the channel never runs into itself, there is
   always room round every snag, and that a simple pilot reaches the landing in time.
+- **The Wisp Chase** (north, from the wisps' island): a misty marsh at dusk. A will-o'-wisp
+  hovers over an island; when Wren gets close it darts off to the next one, flying over each
+  piece of the way so its trail of sparks shows where to go. Six islands, and between them:
+  tussocks (easy hops), fallen logs, stepping stones, **moss mats** that sink while she stands on
+  one (keep moving!), and pale **wisp stones** that rise and fall in a wave towards the lantern
+  (wait for one to come up). The last island has the great lantern: reach it once the wisp has
+  led her there. Deep water costs a heart and puts her back on the last island where she caught
+  up with the wisp. 18 coins, two on a side trip off the stepping stones' island. The secret
+  ember is on a tall standing stone by the lantern, too high without the Boots.
+  Layout, the sinking and bobbing, and the wisp's flight in `src/wispWorld.js`; drawing in
+  `src/wisp.js`. The tests jump every gap along the way with the real physics.
 - 19 flame coins round the hub. The layout lives in `src/fenWorld.js`; `src/fen.js` draws it.
 
 No enemies yet.

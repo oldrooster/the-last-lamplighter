@@ -22,7 +22,7 @@ test('no z-fighting in the cliffs or the cave mouth', () => {
   assert.deepEqual(fights, [], `${fights.length} pairs of surfaces flicker, first at ${JSON.stringify(fights[0]?.at)}`);
 });
 
-test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave, the Old Mill, the Lantern Fen, the Bell Tower and the Ferry Race', async () => {
+test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave, the Old Mill, the Lantern Fen, the Bell Tower, the Ferry Race and the Wisp Chase', async () => {
   // Just enough of a browser for the signs' canvases.
   globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) }) };
   globalThis.window ??= { innerWidth: 1000 };
@@ -48,6 +48,7 @@ test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave
     (await import('../src/fen.js')).buildFen();
     (await import('../src/bellTower.js')).buildBellTower();
     (await import('../src/ferry.js')).buildFerry((await import('../src/ferryWorld.js')).buildRiver());
+    (await import('../src/wisp.js')).buildWisp();
   } finally {
     Batch.prototype.mesh = mesh;
   }

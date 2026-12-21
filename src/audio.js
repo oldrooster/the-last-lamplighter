@@ -147,6 +147,7 @@ const MOODS = {
   mill: { root: 46, notes: [0, 2, 3, 7, 10, 12], wind: 0.07, bells: 3.0 },
   fen: { root: 44, notes: [0, 3, 5, 7, 10, 15], wind: 0.08, bells: 4.2 },
   ferry: { root: 44, notes: [0, 3, 5, 7, 10, 12], wind: 0.1, bells: 3.4 },
+  wisp: { root: 47, notes: [0, 2, 5, 7, 9, 14], wind: 0.1, bells: 3.0 },
   bell: { root: 43, notes: [0, 3, 7, 10, 14, 15], wind: 0.06, bells: 5.0 },
   cave: { root: 41, notes: [0, 1, 3, 7, 8, 12], wind: 0.14, bells: 1.6 },
 };

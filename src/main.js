@@ -12,6 +12,8 @@ import { Follower } from './flicker.js';
 import { buildFen } from './fen.js';
 import { buildBellTower } from './bellTower.js';
 import { buildFerry } from './ferry.js';
+import { buildWisp } from './wisp.js';
+import { WispSim, Guide, ISLANDS as WISP_ISLANDS, COINS as WISP_COINS, START as WISP_START, LANTERN as WISP_LANTERN, SECRET as WISP_SECRET, PAR_TIME as WISP_PAR, WATER as WISP_WATER, DEEP as WISP_DEEP, groundAt as wispGround } from './wispWorld.js';
 import { buildRiver, FerrySim, FERRY, RAFT } from './ferryWorld.js';
 import { BellSim, BELLS, COINS as BELL_COINS, START as BELL_START, LANTERN as BELL_LANTERN, SECRET as BELL_SECRET, PAR_TIME as BELL_PAR, FALL_HURT, TOWER } from './bellWorld.js';
 import { FEN_ARRIVE, FEN_GAMES, PLACES as FEN_PLACES, DEEP, keepInFen, groundAt as fenGround, FEN_O, SEAM } from './fenWorld.js';
@@ -65,6 +67,10 @@ const river = buildRiver();
 const ferry = buildFerry(river);
 const ferrySim = new FerrySim(river);
 const ferryWorld = { solids: [], groundAt: () => RAFT.deck }; // (for Wren's shadow on the deck)
+const wispView = buildWisp();
+const wispSim = new WispSim();
+const guide = new Guide();
+const wispLevel = { id: 'wisp', name: 'The Wisp Chase', blurb: 'A will-o\'-wisp darts away across the marsh. Catch up with it, island after island, and it will lead you to the lantern. Mind the deep water!', parTime: WISP_PAR };
 const bellLevel = { id: 'bell', name: 'The Sunken Bell Tower', blurb: 'The tower is flooded to the doorway. Ring its bells to bring the water up, float up with it, and climb to the lantern in the belfry.', parTime: BELL_PAR };
 const flicker = new Follower(); // once freed from the mill, she follows Wren everywhere
 const dash = buildDash(caveLevel);
@@ -74,7 +80,7 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, bell.scene, ferry.scene];
+graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, bell.scene, ferry.scene, wispView.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -85,6 +91,7 @@ function setTime(time) {
   fenLook = fen.setTime(day);
   bell.setTime(day);
   ferry.setTime(day);
+  wispView.setTime(day);
   cave.setTime(day);
   renderer.toneMappingExposure = exposure;
   wren.lightPower = day ? 0 : 3;
@@ -101,10 +108,10 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, wood, cave, mill, fen, bell, ferry };
+const PLACES = { meadow, wood, cave, mill, fen, bell, ferry, wisp: wispView };
 const HUBS = { meadow, fen }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
-const world = () => (place === 'bell' ? bellSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
+const world = () => (place === 'bell' ? bellSim.world : place === 'wisp' ? wispSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
 
 /** What each game needs: its level, how many coins it has, and how to start it. */
 const PLAY = {
@@ -112,6 +119,7 @@ const PLAY = {
   mill: { level: millLevel, coins: () => millCourse.coins.length, start: () => startRun('mill'), finish: ['Climb to the lantern at the top', 'Light it to finish'], none: 'Three embers wait in the mill.' },
   cave: { level: caveLevel, coins: () => dash.coins.length, start: () => startDash(), finish: ['Reach the light at the end', 'And light the lantern there'], none: 'Three embers wait in the cave.' },
   ferry: { level: FERRY, coins: () => river.coins.length, start: () => startFerry(), finish: ['Reach the landing', 'And light the lantern there'], none: 'Three embers wait down the channel.' },
+  wisp: { level: wispLevel, coins: () => WISP_COINS.length, start: () => startWisp(), finish: ['Follow the wisp to the lantern', 'And light it'], none: 'Three embers wait out on the marsh.' },
   bell: { level: bellLevel, coins: () => BELL_COINS.length, start: () => startBell(), finish: ['Climb to the belfry', 'And light the lantern there'], none: 'Three embers wait in the tower.' },
 };
 
@@ -123,6 +131,7 @@ function showProgress() {
   mill.setCleared(!!save.embers.mill?.finish);
   bell.setCleared(!!save.embers.bell?.finish);
   ferry.setCleared(!!save.embers.ferry?.finish);
+  wispView.setCleared(!!save.embers.wisp?.finish);
   fen.setProgress(save);
 }
 
@@ -153,6 +162,7 @@ if (save.embers.cave?.secret) cave.hideSecret();
 if (save.embers.mill?.secret) mill.hideSecret();
 if (save.embers.bell?.secret) bell.hideSecret();
 if (save.embers.ferry?.secret) ferry.hideSecret();
+if (save.embers.wisp?.secret) wispView.hideSecret();
 showProgress();
 
 goTo('meadow');
@@ -161,7 +171,7 @@ placeInMeadow(START.x, START.z, START.heading);
 // --- Input -----------------------------------------------------------------
 const input = new Input($('game'), {
   active: () => (state === 'meadow' || state === 'run') && !paused,
-  steers: () => (state === 'meadow' || (state === 'run' && place === 'bell')) && !paused,
+  steers: () => (state === 'meadow' || (state === 'run' && (place === 'bell' || place === 'wisp'))) && !paused,
   lanes: () => place === 'cave' && state === 'run',
   onLane: (dir) => { if (!paused && run.intro <= 0) dashSim.move(dir); },
   onJump: () => (place === 'cave' ? dashSim.pressJump() : place === 'ferry' ? ferrySim.pressJump() && sfx.jump() : body.pressJump()),
@@ -593,7 +603,7 @@ function stepBody(dt, wish, w, before) {
 // --- Level card ------------------------------------------------------------
 const TASK_TEXT = {
   finish: () => PLAY[game].finish,
-  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!', bell: 'Think quickly!', ferry: 'Pole hard, and ride the rapids!' }[game] ?? 'Run, Wren, run!'],
+  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!', bell: 'Think quickly!', wisp: 'Keep up with the wisp!', ferry: 'Pole hard, and ride the rapids!' }[game] ?? 'Run, Wren, run!'],
   coins: () => [`Collect all ${PLAY[game].coins()} flame coins`, 'In a single run'],
 };
 function emberList(el, got, fresh = []) {
@@ -976,6 +986,109 @@ function playBell(dt) {
   camera.lookAt(cam.target);
 }
 
+// --- The Wisp Chase (follow a will-o'-wisp across a marsh) ------------------------------------
+function startWisp() {
+  $('intro').hidden = $('title').hidden = true;
+  game = 'wisp';
+  if (place !== 'wisp') goTo('wisp');
+  state = 'run';
+  paused = false;
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, over: false, cutscene: false, caught: 0 });
+  run.got.clear();
+  wispView.reset();
+  wispSim.reset();
+  guide.reset();
+  wispRespawn();
+  $('hud').hidden = false;
+  $('timer').classList.remove('fast');
+  $('timer').textContent = formatTime(0);
+  hud();
+  toast(`<b>${wispLevel.name}</b>A wisp! Catch up with it, and follow where it leads.`, 3.5);
+}
+
+/** Back on the island where she last caught up with the wisp, facing the way it went. */
+function wispRespawn() {
+  const isl = WISP_ISLANDS[run.checkpoint], first = run.checkpoint === 0;
+  const x = first ? WISP_START.x : isl.x, z = first ? WISP_START.z : isl.z;
+  body.place(x, wispGround(x, z) + 0.05, z);
+  const to = guide.pos, heading = first ? WISP_START.heading : Math.atan2(to.x - x, to.z - z);
+  wren.heading = heading;
+  wren.tailReady = false;
+  cam.yaw = heading - Math.PI;
+  cam.pitch = 0.32;
+  cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
+  wispSim.reset();
+}
+
+const WISP_LINES = ['Off it goes! Follow the sparks…', 'Along the fallen trees!', 'Over the stepping stones…', 'Quick! The moss mats sink if you stand still.', 'Those pale stones rise and fall. Wait for one to come up!', 'There’s the lantern! Nearly there…'];
+function playWisp(dt) {
+  const [lx, ly] = input.takeLook();
+  cam.yaw -= lx;
+  cam.pitch = Math.min(1.1, Math.max(-0.15, cam.pitch + ly));
+  const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  if (!run.started && (m.x || m.y || body.held)) run.started = true;
+  if (run.started && !run.over) run.time += dt;
+  run.hurt = Math.max(0, run.hurt - dt);
+  const wish = { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y };
+  if (body.pos.y < WISP_WATER - 0.15) { wish.x *= 0.6; wish.z *= 0.6; } // wading is slower
+  stepBody(dt, wish, wispSim.world, (s) => wispSim.update(s, body.grounded ? body.on : null));
+  guide.update(dt);
+  if (body.pos.y < WISP_WATER && Math.hypot(body.vel.x, body.vel.z) > 0.6 && time - rippleAt > 0.5) { rippleAt = time; sfx.splash(); }
+
+  // Deep water: a splash, a heart, and back to the last island.
+  if (body.pos.y < WISP_WATER - WISP_DEEP) {
+    sfx.fall();
+    flash();
+    run.hearts--;
+    hud();
+    if (run.hearts <= 0) return outOfHearts();
+    run.hurt = 1;
+    toast('Splash! Too deep. Back to the last island…', 2);
+    return wispRespawn();
+  }
+
+  // Catch up with the wisp, and off it goes to the next island.
+  if (guide.waiting && guide.near(body.pos) && !run.over) {
+    if (guide.go()) {
+      run.checkpoint = guide.at - 1;
+      run.caught++;
+      sfx.flicker();
+      toast(WISP_LINES[guide.at - 1], 2.8);
+    }
+  }
+
+  // Coins
+  WISP_COINS.forEach((c, i) => {
+    if (!run.got.has(i) && near(c, 0.95)) {
+      run.got.add(i);
+      run.coins++;
+      wispView.coins[i].visible = false;
+      sfx.coin();
+      hud();
+    }
+  });
+
+  // The hidden ember, up on the tall stone.
+  if (!save.embers.wisp?.secret && near(WISP_SECRET, 1.3)) {
+    (save.embers.wisp ??= {}).secret = true;
+    persist();
+    wispView.hideSecret();
+    sfx.ember();
+    toast('<b>A secret ember!</b>Right on top of the tall old stone…', 4);
+    hud();
+  }
+
+  // The lantern: once the wisp has led her to it.
+  if (!run.over && guide.at === WISP_ISLANDS.length - 1 && Math.hypot(body.pos.x - WISP_LANTERN.x, body.pos.z - WISP_LANTERN.z) < 2.2) return finishRun();
+
+  // Camera: orbits behind her, never below the ground or the water.
+  cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
+  const d = 6.2, cp = Math.cos(cam.pitch);
+  camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * d, cam.target.y + Math.sin(cam.pitch) * d, cam.target.z + Math.cos(cam.yaw) * cp * d);
+  camera.position.y = Math.max(camera.position.y, Math.max(wispGround(camera.position.x, camera.position.z), WISP_WATER) + 0.5);
+  camera.lookAt(cam.target);
+}
+
 // --- The Ferry Race (poling a raft down a winding channel) ------------------------------------
 function startFerry() {
   $('intro').hidden = $('title').hidden = true;
@@ -1220,11 +1333,12 @@ function frame(now) {
     stepBody(dt, { x: 0, z: 0 }, meadow.world);
   } else if (!paused) {
     if (state === 'meadow') (place === 'fen' ? playFen : playMeadow)(dt);
-    else if (state === 'run') ({ cave: playDash, bell: playBell, ferry: playFerry }[place] ?? playRun)(dt);
+    else if (state === 'run') ({ cave: playDash, bell: playBell, ferry: playFerry, wisp: playWisp }[place] ?? playRun)(dt);
   }
 
   if (HUBS[place] || state === 'title' || state === 'intro') updateHub(dt);
   else if (place === 'bell') bell.update(time, dt, bellSim);
+  else if (place === 'wisp') wispView.update(time, dt, wispSim, guide);
   else if (place === 'ferry') ferry.update(time, dt, ferrySim, state === 'run' && !paused ? run.push : 0);
   else if (PATHS[place]) PATHS[place].view.update(time, dt, PATHS[place].sim, body);
   else cave.update(time, dt, dashSim);
@@ -1269,4 +1383,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { get place() { return place; }, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { get place() { return place; }, wispView, wispSim, guide, startWisp, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
