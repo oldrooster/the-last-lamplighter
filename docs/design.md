@@ -159,6 +159,15 @@ that rises and falls with a slow **tide** (about 40 seconds round), and a ruined
   just out of reach until its bell has rung. A drop of more than 6 m onto stone costs a heart;
   water is always safe. The secret ember is on a stone post above the belfry.
   Layout and rules in `src/bellWorld.js`, drawing in `src/bellTower.js`.
+- **The Ferry Race** (east, from the dock): Wren poles the ferryman's raft down a winding
+  channel to the landing, against the clock. Push forwards to pole, left and right to steer; the
+  current always carries the raft gently downstream, and faster through the **rapids** (white
+  water). Bumping the banks is harmless; hitting a **snag** (stumps, rocks, fallen logs) costs a
+  heart. Two **side channels** loop round islands, slower but full of coins, and a few coins hang
+  high over the water from a dead branch: jump for them. The secret ember is on a rock pillar by
+  the last bend. The channel is a list of pieces in `src/ferryWorld.js`, like the Whispering Wood's
+  path, and `src/ferry.js` draws it. The tests check the channel never runs into itself, there is
+  always room round every snag, and that a simple pilot reaches the landing in time.
 - 19 flame coins round the hub. The layout lives in `src/fenWorld.js`; `src/fen.js` draws it.
 
 No enemies yet.
@@ -180,6 +189,7 @@ No enemies yet.
 - `src/rules.js` decides which embers a run earns.
 - `src/fenWorld.js` is the Fen's layout and tide; `src/fen.js` draws it.
 - `src/bellWorld.js` is the Bell Tower's layout, water and bells; `src/bellTower.js` draws it.
+- `src/ferryWorld.js` is the Ferry Race's channel and raft; `src/ferry.js` draws it.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.
 - `src/wood.js` and `src/mill.js` draw the path games; `src/flicker.js` is Flicker.
 - `src/runner.js` is the cave run's rules (lanes, jumps, boosts, the boulder); `src/cave.js` draws it.
