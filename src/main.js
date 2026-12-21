@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Body, floorBelow, turn, toLocal } from './physics.js';
-import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT, LANE } from './meadow.js';
+import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT, LANE, keepOnDyke } from './meadow.js';
 import { GAMES } from './zone.js';
 import { buildDash, DashSim, DASH } from './runner.js';
 import { buildCave } from './cave.js';
@@ -21,7 +21,7 @@ import { Graphics } from './graphics.js';
 import { wakeAudio, setMood, tickAudio, sfx, setMusic, setEffects, setFalls } from './audio.js';
 import woodLevel from './levels/whisperingWood.js';
 import millLevel from './levels/oldMill.js';
-import { HEARTS, TASKS, GATE_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
+import { HEARTS, TASKS, GATE_EMBERS, WEST_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const smooth = (v) => v * v * (3 - 2 * v);
@@ -147,6 +147,7 @@ for (const c of meadow.coins) if (save.meadowCoins.includes(c.id)) c.mesh.visibl
 for (const c of fen.coins) if (save.fenCoins.includes(c.id)) c.mesh.visible = false;
 for (const i of save.fenLit) fen.lightPost(i);
 if (save.gateOpen) meadow.gate.unlock(true);
+if (save.westOpen) meadow.west.unlock(true);
 if (save.embers.wood?.secret) wood.hideSecret();
 if (save.embers.cave?.secret) cave.hideSecret();
 if (save.embers.mill?.secret) mill.hideSecret();
@@ -209,6 +210,7 @@ function goal() {
   if (!n) return 'Find the way into the Whispering Wood, to the west.';
   if (!save.gateOpen && n < GATE_EMBERS) return `The sealed gate in the north needs ${GATE_EMBERS} embers. You have ${n}.`;
   if (!save.gateOpen) return 'Take your embers to the sealed gate, in the north.';
+  if (!save.westOpen && n >= WEST_EMBERS) return `Out past the gate, a path runs west to the West Gate. You have the ${WEST_EMBERS} embers it needs.`;
   return 'The gate is open. Hazel went north, into the Lantern Fen.';
 }
 
@@ -329,22 +331,11 @@ $('intro').addEventListener('pointerdown', (e) => { if (e.target.id !== 'i-skip'
 // The Fen is part of the same world as the Meadow, north of it, along the causeway from the gate.
 // Walking over the Fen's broken south wall (SEAM) she is in the Fen; back over it, the Meadow.
 
-/** The causeway is narrow: she keeps between its low walls. */
-function keepToLane() {
-  const lim = LANE.half;
-  if (Math.abs(body.pos.x - GATE.x) <= lim) return null;
-  const side = Math.sign(body.pos.x - GATE.x);
-  body.pos.x = GATE.x + side * lim;
-  if (body.vel.x * side > 0) body.vel.x = 0;
-  return 'wall';
-}
-
-/** On the causeway the camera stays between its walls (and out of the gate's pillars). */
+/** On the raised paths beyond the gate, the camera stays between their walls (and out of the pillars). */
 function laneCamera() {
   const c = camera.position;
-  if (c.z > GATE.z + 1 || c.z < SEAM - 6 || body.pos.z < SEAM - 4 || Math.abs(body.pos.x - GATE.x) > 2) return;
-  const lim = LANE.half - 0.1;
-  if (Math.abs(c.x - GATE.x) > lim) { c.x = GATE.x + Math.sign(c.x - GATE.x) * lim; camera.lookAt(cam.target); }
+  if (c.z > GATE.z + 1 || c.z < SEAM - 6 || body.pos.z > LANE.z0 || body.pos.z < SEAM - 4) return;
+  if (keepOnDyke(c, { x: 0, z: 0 }, LANE.half - 0.1)) camera.lookAt(cam.target);
 }
 
 /** Over the Fen's wall, from the causeway. */
@@ -509,7 +500,7 @@ function playMeadow(dt) {
   stepBody(dt, wish, meadow.world);
   // The edge (cliffs, forest or fog) is a wall: she stops at it and slides along it.
   // Out past the gate, on the causeway, she keeps between its walls.
-  const stop = body.pos.z < LANE.z0 ? keepToLane() : meadow.keepInside(body.pos, body.vel);
+  const stop = body.pos.z < LANE.z0 ? keepOnDyke(body.pos, body.vel) : meadow.keepInside(body.pos, body.vel);
   // Only the fog says anything: it rolls back as she lights lanterns.
   if (stop) {
     if (stop === 'fog' && time - signAt > 6) { signAt = time; toast('The fog is too thick to go that way. Light more lanterns to push it back.'); }
@@ -549,6 +540,25 @@ function playMeadow(dt) {
       gateHintAt = time;
       toast(`<b>A sealed gate</b>There is an empty bowl, shaped for flames. It needs ${GATE_EMBERS} embers. Wren has ${emberCount(save)}.`, 4);
     }
+  }
+  // The West Gate, at the end of the path west.
+  const west = meadow.west;
+  if (!west.open && west.near(body.pos.x, body.pos.z)) {
+    if (emberCount(save) >= WEST_EMBERS) {
+      west.unlock();
+      gateHintAt = time; // (let this message be read before the next)
+      save.westOpen = true;
+      persist();
+      sfx.gate();
+      toast(`<b>The West Gate opens</b>Wren sets ${WEST_EMBERS} embers in the bowl. The doors swing wide… onto a wall of fog.`, 4.5);
+      hud();
+    } else if (time - gateHintAt > 6) {
+      gateHintAt = time;
+      toast(`<b>The West Gate</b>Another empty bowl, shaped for flames. This one needs ${WEST_EMBERS} embers. Wren has ${emberCount(save)}.`, 4);
+    }
+  } else if (west.open && west.inFront(body.pos.x, body.pos.z) && time - gateHintAt > 6) {
+    gateHintAt = time;
+    toast('<b>The West Gate</b>Coming soon. The fog beyond is far too thick to find the way… for now.', 4);
   }
   // Along the causeway, and over the Fen's broken wall: the Lantern Fen.
   if (body.pos.z < SEAM) return arriveInFen();
@@ -1178,9 +1188,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
  */
 function updateHub(dt) {
   const z = camera.position.z, open = !!save.gateOpen;
-  const w = open ? Math.min(1, Math.max(0, (GATE.z - 2 - z) / 14)) : 0;
+  const w = open ? Math.min(1, Math.max(0, (GATE.z - 3 - z) / (GATE.z - 3 - SEAM))) : 0;
   renderer.toneMappingExposure = meadow.mix(fenLook, w);
-  fen.root.visible = open && z < 0;
+  fen.root.visible = open && z < 20;
   const showMeadow = z > SEAM - 43;
   for (const o of meadowBits) o.visible = showMeadow;
   meadow.update(time, dt);

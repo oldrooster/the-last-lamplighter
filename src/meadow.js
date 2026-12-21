@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, canvasTexture, flameCoin, emberMesh, spookyTree, firTree, flamePath } from './build.js';
 import { setSurface, textured } from './surfaces.js';
+import { toWorld, toLocal } from './physics.js';
 import { GAMES, GATE, CLIFFS, naturalEdge, fogEdge, fogLifted, blockedAt, keepInside, gamesDone } from './zone.js';
 import { SEAM, fenGroundWorld } from './fenWorld.js';
 
@@ -16,10 +17,41 @@ export const WOOD = GAMES[0]; // the way into the Whispering Wood
 export { GATE };
 export const START = { x: 4.4, z: 12, heading: Math.PI * 0.95 };
 
-/** The causeway from the Meadow's gate to the Fen's: she keeps to it, between its low walls. */
 /** Where the ember bowl stands, from the middle of the gate. */
 const BOWL = { x: -2.5, z: 2.6 };
-export const LANE = { z0: GATE.z - 0.6, half: 1.35 };
+/**
+ * Beyond the gate's wall, black fen water. Two raised paths with low walls cross it: the causeway north
+ * to the Fen's broken south wall, and a path west, between the Meadow's wall and Hazel's boathouse,
+ * to the West Gate. She keeps to them (`half` either side of their middles).
+ */
+export const LANE = { z0: GATE.z - 0.6, half: 1.35, top: 0.45 };
+export const WEST_PATH_Z = GATE.z - 4.4; // the path west runs along here
+export const WEST_GATE = { x: -30, z: WEST_PATH_Z }; // the West Gate, at its end (its doors face east)
+export const DYKES = [
+  [[GATE.x, LANE.z0 + 1], [GATE.x, SEAM - 6]], // the causeway (on past the Fen's wall, for the camera)
+  [[GATE.x, WEST_PATH_Z], [WEST_GATE.x + 0.6, WEST_PATH_Z]], // the path west
+];
+/** How far (x, z) is from the middle of the nearest raised path, and the nearest point on it. */
+export function dykeNear(x, z) {
+  let best = { d: Infinity, x: 0, z: 0 };
+  for (const [a, b] of DYKES) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+    const px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(x - px, z - pz);
+    if (d < best.d) best = { d, x: px, z: pz };
+  }
+  return best;
+}
+/** Keeps `p` on the raised paths, within `half` of their middles, sliding along their walls. */
+export function keepOnDyke(p, v, half = LANE.half) {
+  const n = dykeNear(p.x, p.z);
+  if (n.d <= half) return null;
+  const nx = (p.x - n.x) / n.d, nz = (p.z - n.z) / n.d;
+  p.x = n.x + nx * half;
+  p.z = n.z + nz * half;
+  const out = v.x * nx + v.z * nz;
+  if (out > 0) { v.x -= out * nx; v.z -= out * nz; }
+  return 'wall';
+}
 /** Is (x, z) past the Meadow's wall, out where the Fen is? (No meadow trees or flowers there.) */
 export const pastWall = (x, z) => z < GATE.z - 0.4 && Math.abs(x) < 52;
 
@@ -72,12 +104,18 @@ const CAVE_AT = GAMES.find((g) => g.id === 'cave');
  * one turns smoothly into the other.
  */
 export function groundHeight(x, z) {
-  const wall = LANE.z0;
-  if (z >= wall) return meadowGround(x, z);
+  if (z >= LANE.z0) return meadowGround(x, z);
   if (z <= SEAM) return fenGroundWorld(x, z);
-  // (South of its wall the Fen's ground drops into deep water, so blend towards its height at the wall.)
-  const fen = fenGroundWorld(x, SEAM), h = meadowGround(x, z);
-  return h + (fen - h) * smooth(wall, SEAM, z);
+  // Between: the fen's deep water, with the raised paths across it.
+  const n = dykeNear(x, z);
+  return Math.max(fenGroundWorld(x, z), dykeTop(n.x, n.z) - Math.max(0, n.d - LANE.half - 0.5) * 1.1);
+}
+/** The top of a raised path: up from the Meadow's ground at the gate, and down to the Fen's at its wall. */
+function dykeTop(x, z) {
+  const h = meadowGround(GATE.x, LANE.z0), fen = fenGroundWorld(GATE.x, SEAM);
+  let y = h + (LANE.top - h) * smooth(LANE.z0, LANE.z0 - 3, z);
+  y += (fen - LANE.top) * smooth(SEAM + 5, SEAM, z);
+  return y + 0.04 * Math.sin(x * 0.9) * Math.sin(z * 1.3);
 }
 
 function meadowGround(x, z) {
@@ -99,6 +137,7 @@ function meadowGround(x, z) {
 const PATHS = [
   [[COTTAGE.x - 1.5, COTTAGE.z - 4], [3, 9], [1.5, 4.5]],
   [[-1, 0], [-1, -14], [0, -26], [GATE.x, GATE.z + 1], [GATE.x, SEAM]],
+  [[GATE.x, WEST_PATH_Z], [WEST_GATE.x - 1, WEST_PATH_Z]],
   [[-2.5, 2], [-14, 0], [-25, -4], [WOOD.x + 1, WOOD.z]],
 ];
 function pathDistance(x, z) {
@@ -318,11 +357,15 @@ export function buildMeadow() {
   scene.add(gate.group);
   updates.push((t, dt) => gate.update(t, dt));
 
-  // Beyond the gate: a signpost pointing north.
-  const sign = signpost(['The Lantern Fen', '', 'North, through the fog.', '', 'Mind the deep water.']);
-  sign.position.set(GATE.x - 3.8, groundHeight(GATE.x - 3.8, GATE.z - 1.6), GATE.z - 1.6);
-  sign.rotation.y = 0.15;
+  // Beyond the gate: the raised paths' low walls, and a signpost where they part.
+  scene.add(dykeWalls());
+  const sign = signpost(['North:', 'The Lantern Fen', '', 'West:', 'The West Gate']);
+  sign.position.set(GATE.x + 2.1, dykeTop(GATE.x, WEST_PATH_Z) + 0.9, WEST_PATH_Z + 0.4);
+  sign.rotation.y = -Math.PI / 2;
   scene.add(sign);
+  const west = buildGate(solids, { x: WEST_GATE.x, z: WEST_GATE.z, yaw: Math.PI / 2 }, false);
+  scene.add(west.group);
+  updates.push((t, dt) => west.update(t, dt));
 
   // --- Fog -------------------------------------------------------------------
   const fog = fogWall(26, 0, 3);
@@ -348,6 +391,7 @@ export function buildMeadow() {
     world,
     coins,
     gate,
+    west,
     sun,
     /** A ring of ripples on the water. */
     splash: (x, z) => water.splash(x, z),
@@ -371,6 +415,7 @@ export function buildMeadow() {
       for (const f of [fog, fog2]) f.mesh.material.uniforms.color.value.set(p.wall);
       flies.points.visible = !d;
       flowers.visible = !d;
+      west.tint(scene.fog.color);
       return p.exposure;
     },
     /**
@@ -388,6 +433,7 @@ export function buildMeadow() {
       sun.color.set(p.sun[0]).lerp(k.set(o.sun[0]), w);
       sun.intensity = p.sun[1] + (o.sun[1] - p.sun[1]) * w;
       heavens.horizon(scene.fog.color);
+      west.tint(scene.fog.color);
       return p.exposure + (o.exposure - p.exposure) * w;
     },
     /** Lights the lanterns of finished games, shows the embers on each archway, and rolls back the fog. */
@@ -1242,37 +1288,62 @@ function denseForest(b, rand) {
   }
 }
 
-function buildGate(solids) {
-  const g = new THREE.Group(), b = new Batch(), y = groundHeight(GATE.x, GATE.z);
-  g.position.set(GATE.x, y, GATE.z);
-  // A long, mossy stone wall, the gateway in the middle.
-  for (let x = -30; x <= 30; x += 2) {
-    if (Math.abs(x) < 2.6) continue;
-    const gy = groundHeight(GATE.x + x, GATE.z) - y, h = 2.4 + ((x * 13) % 5) * 0.08;
-    b.as('blocks').add(new THREE.BoxGeometry(2.05, h + 1, x % 4 ? 1.1 : 1.14).translate(0, (h - 1) / 2, 0), x % 4 ? '#6d7173' : '#646a6c', x, gy, 0); // every other block a little deeper, so their faces don't line up
-    b.as('moss').add(new THREE.BoxGeometry(1.94, x % 4 ? 0.18 : 0.22, 1.2).translate(0, h, 0), '#4b6a41', x, gy, 0); // no wider than its block, so it never lies on the next one
-    if ((x * 7) % 3 === 0) b.add(new THREE.BoxGeometry(0.9, 0.6, 0.06).translate(0.3, h - 0.4, 0.56), '#4b6a41', x, gy, 0);
-  }
-  for (const side of [-1, 1]) {
-    b.as('blocks').add(new THREE.BoxGeometry(1.1, 4, 1.4).translate(0, 2, 0), '#7a7e80', side * 2.2, 0, 0);
-    b.as('stone').add(new THREE.BoxGeometry(1.3, 0.3, 1.6).translate(0, 4.1, 0), '#5c6063', side * 2.2, 0, 0);
-    solids.push({ kind: 'box', min: [GATE.x + side * 2.2 - 0.55, y - 2, GATE.z - 0.7], max: [GATE.x + side * 2.2 + 0.55, y + 8, GATE.z + 0.7] });
-    solids.push({ kind: 'box', min: [GATE.x + (side < 0 ? -38 : 2.75), y - 4, GATE.z - 0.55], max: [GATE.x + (side < 0 ? -2.75 : 38), y + 4, GATE.z + 0.55] });
-  }
-  // Beyond it, the causeway's low walls, out to the Fen's broken gate.
-  for (const side of [-1, 1]) {
-    for (let k = 0; k < 5; k++) {
-      const z = -0.75 - k * 1.2 - 0.6, gy = groundHeight(GATE.x + side * 2.1, GATE.z + z) - y, h = 0.9 + (k % 2) * 0.12;
-      b.as('blocks').add(new THREE.BoxGeometry(k % 2 ? 0.7 : 0.76, h + 1.4, 1.2).translate(0, (h - 1.4) / 2, 0), k % 2 ? '#6d7173' : '#646a6c', side * 2.1, gy, z);
-      b.as('moss').add(new THREE.BoxGeometry(k % 2 ? 0.6 : 0.66, 0.12, 1.1).translate(0, h + 0.05, 0), '#4b6a41', side * 2.1, gy, z);
+/** The low mossy walls either side of the raised paths, standing up out of the water. */
+function dykeWalls() {
+  const b = new Batch(), w = 2.1, j = WEST_PATH_Z, end = WEST_GATE.x + 0.75;
+  const run = (x0, z0, x1, z1) => {
+    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 1.2)), yaw = Math.atan2(x1 - x0, z1 - z0);
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, top = dykeTop(x, z) + 0.85 + ((k * 7 + Math.round(x * 3)) % 3) * 0.06;
+      const thick = k % 2 ? 0.7 : 0.76, h = top - BOTTOM_Y;
+      b.as('blocks').add(new THREE.BoxGeometry(thick, h, len / n - 0.03).translate(0, h / 2, 0), k % 2 ? '#6d7173' : '#646a6c', x, BOTTOM_Y, z, yaw);
+      b.as('moss').add(new THREE.BoxGeometry(thick - 0.1, 0.12, len / n - 0.13).translate(0, 0.05, 0), '#4b6a41', x, top, z, yaw);
     }
+  };
+  run(GATE.x + w, LANE.z0 - 0.15, GATE.x + w, SEAM + 1.1); // the causeway's east side
+  run(GATE.x - w, LANE.z0 - 0.15, GATE.x - w, j + w + 0.45); // its west side, either side of the way west
+  run(GATE.x - w, j - w - 0.45, GATE.x - w, SEAM + 1.1);
+  run(GATE.x - w - 0.45, j + w, end, j + w); // the path west: its south side
+  run(GATE.x - w - 0.45, j - w, end, j - w); // and its north side
+  return b.mesh();
+}
+const BOTTOM_Y = -2.4; // (the bottom of the fen water)
+
+/**
+ * A gateway with iron doors, two lanterns on its pillars and an ember bowl in front.
+ * `spot` is where it stands and which way it faces (its front, with the bowl, is its +z).
+ * The `main` one is the Meadow's, in a long wall, and its doors open onto the Fen. The West Gate
+ * (not main) stands at the end of the path west; beyond it, for now, only thick fog.
+ */
+function buildGate(solids, spot = { x: GATE.x, z: GATE.z, yaw: 0 }, main = true) {
+  const g = new THREE.Group(), b = new Batch(), y = groundHeight(spot.x, spot.z);
+  g.position.set(spot.x, y, spot.z);
+  g.rotation.y = spot.yaw;
+  const o = [spot.x, spot.z], box = (min, max) => ({ kind: 'box', min, max, o, yaw: spot.yaw });
+  const bowl = main ? BOWL : { x: -0.85, z: 2.2 }, [bx, bz] = toWorld(spot, bowl.x, bowl.z);
+  if (main) {
+    // A long, mossy stone wall, the gateway in the middle.
+    for (let x = -30; x <= 30; x += 2) {
+      if (Math.abs(x) < 2.6) continue;
+      const gy = groundHeight(GATE.x + x, GATE.z) - y, h = 2.4 + ((x * 13) % 5) * 0.08;
+      b.as('blocks').add(new THREE.BoxGeometry(2.05, h + 1, x % 4 ? 1.1 : 1.14).translate(0, (h - 1) / 2, 0), x % 4 ? '#6d7173' : '#646a6c', x, gy, 0); // every other block a little deeper, so their faces don't line up
+      b.as('moss').add(new THREE.BoxGeometry(1.94, x % 4 ? 0.18 : 0.22, 1.2).translate(0, h, 0), '#4b6a41', x, gy, 0); // no wider than its block, so it never lies on the next one
+      if ((x * 7) % 3 === 0) b.add(new THREE.BoxGeometry(0.9, 0.6, 0.06).translate(0.3, h - 0.4, 0.56), '#4b6a41', x, gy, 0);
+    }
+    for (const side of [-1, 1]) solids.push(box([side < 0 ? -38 : 2.75, y - 4, -0.55], [side < 0 ? -2.75 : 38, y + 4, 0.55]));
   }
-  // The ember bowl in front of the gate, off to the west side so the way through stays clear.
-  const bowlY = groundHeight(GATE.x + BOWL.x, GATE.z + BOWL.z) - y;
-  b.as('stone').add(new THREE.CylinderGeometry(0.35, 0.5, 1.4, 8).translate(0, 0.3, 0), '#6a6d70', BOWL.x, bowlY, BOWL.z);
-  b.add(new THREE.CylinderGeometry(0.5, 0.3, 0.3, 10).translate(0, 1.15, 0), '#3c3a3e', BOWL.x, bowlY, BOWL.z);
+  for (const side of [-1, 1]) {
+    const deep = main ? 0 : BOTTOM_Y - y; // (the West Gate's pillars stand up out of the water)
+    b.as('blocks').add(new THREE.BoxGeometry(1.1, 4 - deep, 1.4).translate(0, (4 + deep) / 2, 0), '#7a7e80', side * 2.2, 0, 0);
+    b.as('stone').add(new THREE.BoxGeometry(1.3, 0.3, 1.6).translate(0, 4.1, 0), '#5c6063', side * 2.2, 0, 0);
+    solids.push(box([side * 2.2 - 0.55, y - 2, -0.7], [side * 2.2 + 0.55, y + 8, 0.7]));
+  }
+  // The ember bowl in front of the gate, off to one side so the way through stays clear.
+  const bowlY = groundHeight(bx, bz) - y;
+  b.as('stone').add(new THREE.CylinderGeometry(0.35, 0.5, 1.4, 8).translate(0, 0.3, 0), '#6a6d70', bowl.x, bowlY, bowl.z);
+  b.add(new THREE.CylinderGeometry(0.5, 0.3, 0.3, 10).translate(0, 1.15, 0), '#3c3a3e', bowl.x, bowlY, bowl.z);
   g.add(b.mesh());
-  solids.push({ kind: 'cyl', x: GATE.x + BOWL.x, z: GATE.z + BOWL.z, r: 0.5, bottom: y - 2, top: y + bowlY + 1.3 });
+  solids.push({ kind: 'cyl', x: bx, z: bz, r: 0.5, bottom: y - 2, top: y + bowlY + 1.3 });
 
   // Two iron doors that swing open.
   const iron = mat('#2a2830', { metalness: 0.6, roughness: 0.5 });
@@ -1299,8 +1370,9 @@ function buildGate(solids) {
     g.add(hinge);
     return hinge;
   });
-  const doorSolid = { kind: 'box', min: [GATE.x - 1.7, y - 2, GATE.z - 0.3], max: [GATE.x + 1.7, y + 8, GATE.z + 0.3] };
+  const doorSolid = box([-1.7, y - 2, -0.3], [1.7, y + 8, 0.3]);
   solids.push(doorSolid);
+  if (!main) solids.push(box([-1.7, y - 2, -3], [1.7, y + 8, -0.3])); // (beyond the West Gate, the fog: no way on, yet)
 
   // Lanterns on the pillars, dark until the gate opens.
   const flames = [-1, 1].map((side) => {
@@ -1310,27 +1382,46 @@ function buildGate(solids) {
     return f;
   });
   const ember = emberMesh();
-  ember.position.set(BOWL.x, bowlY + 1.8, BOWL.z);
+  ember.position.set(bowl.x, bowlY + 1.8, bowl.z);
   ember.visible = false;
   g.add(ember);
   const light = new THREE.PointLight('#ff9a4a', 0, 18, 1.5);
   light.position.set(0, 3, 1.5);
   g.add(light);
 
+  // Beyond the West Gate: a bank of thick fog, the colour of the air.
+  const mists = [];
+  if (!main) {
+    const tex = softDot('rgba(255,255,255,0.95)', 'rgba(255,255,255,0)');
+    for (let i = 0; i < 9; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true, opacity: 0.85 }));
+      const k = 4 + i * 1.3;
+      s.position.set(Math.sin(i * 2.3) * 2.2, 1.2 + (i % 3) * 0.9, -1.5 - i * 0.9);
+      s.scale.setScalar(k);
+      g.add(s);
+      mists.push(s);
+    }
+  }
+
   let opening = -1, open = false;
   return {
     group: g,
     get open() { return open; },
-    near: (x, z) => Math.hypot(x - (GATE.x + BOWL.x), z - (GATE.z + BOWL.z)) < 3.2,
+    near: (x, z) => Math.hypot(x - bx, z - bz) < 3.2,
+    /** Is (x, z) right in front of the gateway? */
+    inFront: (x, z) => { const [lx, lz] = toLocal(spot, x, z); return Math.abs(lx) < 1.8 && lz > 0 && lz < 1.6; },
     /** Places an ember and swings the doors open. `instant` skips the animation (loading a save). */
     unlock(instant = false) {
       open = true;
-      doorSolid.off = true;
+      if (main) doorSolid.off = true;
       ember.visible = true;
       opening = instant ? 3 : 0;
     },
+    /** The fog beyond takes the colour of the air. */
+    tint(c) { for (const m of mists) m.material.color.copy(c); },
     update(t, dt) {
       if (ember.visible) ember.userData.spin(t);
+      mists.forEach((m, i) => { m.material.rotation = t * 0.03 * (i % 2 ? 1 : -1) + i; });
       if (opening < 0) return;
       opening += dt;
       const k = smooth(0.6, 2.6, opening), lit = smooth(0, 0.8, opening);
@@ -1380,8 +1471,8 @@ function fogWall(height, offset, extra) {
         vec2 p = vec2(vUv.x * 48.0, vUv.y * 5.0);
         float n = fbm(p + vec2(time * 0.07 + offset, -time * 0.03));
         float a = (0.55 + 0.6 * n) * (1.0 - smoothstep(0.25, 1.0, vUv.y + n * 0.25));
-        // Once the gate is open, the fog parts over the causeway north.
-        a *= 1.0 - part * (1.0 - smoothstep(3.0, 9.0 + n * 3.0, abs(vW.x - gate.x))) * step(vW.z, gate.y);
+        // Once the gate is open there is no wall of fog north of the Meadow's wall: the air itself is misty there.
+        a *= 1.0 - part * (1.0 - smoothstep(gate.y - 1.0, gate.y + 5.0 + n * 3.0, vW.z));
         gl_FragColor = vec4(color * (0.75 + n * 0.5), clamp(a, 0.0, 0.97));
       }`,
   });
@@ -1423,7 +1514,7 @@ function fogPuffs(scene, rand) {
         if (gone) continue;
         const a = p.a + t * p.speed, r = edge(a * 180 / Math.PI) + p.off, x = Math.cos(a) * r, z = Math.sin(a) * r;
         p.s.position.set(x, groundHeight(x, z) + p.y, z);
-        if (part && z < GATE.z && Math.abs(x - GATE.x) < 7) p.s.visible = false; // (the causeway, once the gate is open)
+        if (part && z < GATE.z + 3) p.s.visible = false; // (north of the wall, once the gate is open)
       }
     },
   };

@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, flameCoin, spookyTree } from './build.js';
 import { toWorld } from './physics.js';
-import { archway, greatLantern } from './meadow.js';
+import { archway, greatLantern, dykeNear } from './meadow.js';
+import { setSurface, textured } from './surfaces.js';
 import {
   ISLANDS, HUMMOCKS, FEN_GAMES, PLACES, POSTS, FEN_COINS, BOTTOM, DECK, WALK_W, STONE,
   walks, tideStones, groundAt, fenSolids, waterAt, stonesUp, FEN_GATE, FEN_O, SEAM_LOCAL, fenGroundWorld,
@@ -23,18 +24,26 @@ export function buildFen() {
   const solids = fenSolids();
 
   // --- Ground and water ------------------------------------------------------------
-  const size = 150, n = 150, geo = new THREE.PlaneGeometry(size, size, n, n).rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), c = new THREE.Color();
+  // Painted like the Meadow's (the same grass and earth textures), but damper: olive grass, then mud at the shores.
+  const size = 150, n = 150, geo = setSurface(new THREE.PlaneGeometry(size, size, n, n).rotateX(-Math.PI / 2), 'turf');
+  const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), surf = geo.attributes.surfA, c = new THREE.Color();
+  const grassA = new THREE.Color('#3d5a31'), grassB = new THREE.Color('#5a6d3c'), sedge = new THREE.Color('#66683f'),
+    mud = new THREE.Color('#4f4636'), silt = new THREE.Color('#2e2d25');
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = groundAt(x, z) + (rand() - 0.5) * 0.06;
     // South of the wall is the Meadow's ground: the Fen's sinks away under it.
     pos.setY(i, y - Math.max(0, z - SEAM_LOCAL) * 0.6);
-    c.set(y > 0.2 ? (rand() < 0.5 ? '#56603d' : '#5d673f') : y > -0.6 ? '#4a4030' : '#2a2a22');
+    c.copy(grassA).lerp(grassB, (Math.sin(x * 0.4) * Math.cos(z * 0.33) + 1) / 2 * 0.8 + rand() * 0.2);
+    c.lerp(sedge, Math.max(0, Math.sin(x * 0.13 + 1) * Math.sin(z * 0.1)) * 0.6);
+    const wet = 1 - Math.min(1, Math.max(0, (y - 0.05) / 0.35)); // 0 up on the grass, 1 at the water's edge and below
+    c.lerp(mud, wet);
+    if (y < -0.6) c.lerp(silt, Math.min(1, (-0.6 - y) / 0.8));
+    surf.setXYZW(i, 0, 0, 0.45 + wet * 0.55, 0.45 * (1 - wet));
     cols.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
   geo.computeVertexNormals();
-  const groundMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  const groundMesh = new THREE.Mesh(geo, textured(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
   groundMesh.receiveShadow = true;
   scene.add(groundMesh);
   // (The water reaches south to the Meadow's wall, either side of the causeway, and no further.)
@@ -171,9 +180,11 @@ export function buildFen() {
   let count = 0;
   for (let tries = 0; tries < 40000 && count < reeds.count; tries++) {
     const x = (rand() - 0.5) * 120, z = (rand() - 0.5) * 120, y = groundAt(x, z), r = Math.hypot(x, z);
-    const shore = y > -1.4 && y < 0.35, edge = r > 45 && r < 58;
+    // (And out in the water beyond the Fen's wall, either side of the raised paths.)
+    const strip = z > SEAM_LOCAL + 1.2 && z < reach - 1.2 && dykeNear(x + FEN_O.x, z + FEN_O.z).d > 3 && rand() < 0.5;
+    const shore = (y > -1.4 && y < 0.35) || strip, edge = r > 45 && r < 58 && z < SEAM_LOCAL;
     if (!(shore || edge) || nearWalk(x, z, 1.6) || tideStones.some((s) => Math.hypot(x - s.x, z - s.z) < 1.4) || POSTS.some((p) => Math.hypot(x - p.x, z - p.z) < 0.6)) continue;
-    if (FEN_COINS.some((cn) => Math.hypot(x - cn.x, z - cn.z) < 0.8) || (Math.abs(x) < 3 && z > 38) || z > reach - 1) continue;
+    if (FEN_COINS.some((cn) => Math.hypot(x - cn.x, z - cn.z) < 0.8) || (Math.abs(x) < 3 && z > 38) || z > reach - 1 || (z > SEAM_LOCAL - 1 && !strip && Math.abs(x) < 16)) continue;
     const h = edge ? 2.2 + rand() * 1.8 : 1.1 + rand() * 1.2;
     e.set((rand() - 0.5) * 0.3, 0, (rand() - 0.5) * 0.3);
     m4.compose(new THREE.Vector3(x, Math.max(y, -1.2) - 0.1, z), q.setFromEuler(e), new THREE.Vector3(1 + rand(), h, 1 + rand()));

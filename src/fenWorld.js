@@ -8,8 +8,8 @@
 
 // Everything here is measured from the Fen's own middle (its village). In the world, the Fen
 // lies straight north of the Meadow: its middle is at FEN_O, and a short causeway runs from the
-// Meadow's gate to the Fen's broken south wall. (fen.js draws it there; main.js converts.)
-export const FEN_O = { x: 0, z: -87 };
+// Meadow's gate to the Fen's broken south wall, over a strip of deep water. (fen.js draws it there; main.js converts.)
+export const FEN_O = { x: 0, z: -97 };
 export const SEAM_LOCAL = 45; // the front of the Fen's south wall: north of this is the Fen
 export const SEAM = FEN_O.z + SEAM_LOCAL; // the same, in the world
 /** The Fen's ground at a place in the world. */

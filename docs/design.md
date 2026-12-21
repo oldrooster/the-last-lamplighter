@@ -141,10 +141,15 @@ A drowned marsh north of the gate: islands joined by boardwalks on stilts, black
 that rises and falls with a slow **tide** (about 40 seconds round), and a ruined village.
 
 **One world.** The Fen is not a separate level: it lies in the same world as the Meadow.
-Through the open gate, a short walled **causeway** runs north to the Fen's broken south wall.
-There is no fade or loading: the ground, the fog, the sky and the light blend from the Meadow's
-to the Fen's as Wren walks along it (and back). The Meadow's fog parts over the causeway once
-the gate is open. (In code, the Fen keeps its own measurements from its middle, `FEN_O`, and
+Through the open gate lies a strip of deep fen water, with two raised paths across it between
+low mossy walls: the **causeway** north to the Fen's broken south wall, and a **path west**,
+between the Meadow's wall and Hazel's boathouse, to the **West Gate**. There is no fade or
+loading: the ground, the fog, the sky and the light blend from the Meadow's to the Fen's as Wren
+walks north (and back). Once the gate is open, the Meadow's ring of fog is gone north of its wall:
+the air itself is misty out there.
+
+**The West Gate** has its own ember bowl: it needs **9 embers**. It leads to the next area
+(coming soon): for now its doors open onto a wall of thick fog. (In code, the Fen keeps its own measurements from its middle, `FEN_O`, and
 `SEAM` is the line between the two lands.)
 
 - **Deep water** sends Wren back to the last dry spot (no heart lost). Shallow water just slows her.

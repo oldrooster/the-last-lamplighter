@@ -2,6 +2,7 @@
 
 export const HEARTS = 4;
 export const GATE_EMBERS = 3; // embers needed to open the Meadow gate
+export const WEST_EMBERS = 9; // and the West Gate, at the end of the path west
 
 /** The three embers a game shows, in order. The hidden ember is separate. */
 export const TASKS = ['finish', 'fast', 'coins'];
@@ -23,6 +24,7 @@ export const freshSave = () => ({
   best: {}, // best[game] = { time, coins }
   meadowCoins: [], // ids of the Meadow's flame coins already picked up
   gateOpen: false,
+  westOpen: false, // the West Gate, beyond the Meadow's wall
   fenCoins: [], // the Lantern Fen's flame coins picked up
   fenLit: [], // the Fen's lantern posts lit (by their number)
   notes: [], // Hazel's notes found

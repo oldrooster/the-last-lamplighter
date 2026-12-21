@@ -92,3 +92,24 @@ test('the Meadow and the Fen are one world: the causeway runs smoothly over the 
   }
   assert.equal(SEAM, FEN_O.z + SEAM_LOCAL);
 });
+
+test('the path west runs dry above the high tide, between low walls, to the West Gate', async () => {
+  const { groundHeight, GATE, LANE, WEST_GATE, WEST_PATH_Z, keepOnDyke } = await import('../src/meadow.js');
+  // Dry all the way, even at high tide, and no steps too big.
+  let last = groundHeight(GATE.x, WEST_PATH_Z);
+  for (let x = GATE.x; x > WEST_GATE.x + 1; x -= 0.25) {
+    const y = groundHeight(x, WEST_PATH_Z);
+    assert.ok(y > HIGH + 0.1, `under water at x ${x}`);
+    assert.ok(Math.abs(y - last) < 0.2, `a jump in the path at x ${x}`);
+    last = y;
+  }
+  // Off the path, it's deep water.
+  assert.ok(groundHeight(-15, WEST_PATH_Z - 6) < LOW - 1);
+  // She can't step off it, and slides along its walls.
+  const p = { x: -12, z: WEST_PATH_Z - 3 }, v = { x: -1, z: -2 };
+  assert.ok(keepOnDyke(p, v));
+  assert.ok(Math.abs(p.z - (WEST_PATH_Z - LANE.half)) < 1e-6 && v.z === 0 && v.x === -1);
+  // Where the paths cross, she can turn either way.
+  assert.equal(keepOnDyke({ x: GATE.x - 1, z: WEST_PATH_Z }, { x: 0, z: 0 }), null);
+  assert.equal(keepOnDyke({ x: GATE.x, z: WEST_PATH_Z - 5 }, { x: 0, z: 0 }), null);
+});
