@@ -116,12 +116,12 @@ const world = () => (place === 'bell' ? bellSim.world : place === 'wisp' ? wispS
 
 /** What each game needs: its level, how many coins it has, and how to start it. */
 const PLAY = {
-  wood: { level: woodLevel, coins: () => course.coins.length, start: () => startRun('wood'), finish: ['Reach the great lantern', 'Light it to finish'], none: 'Three embers wait in the wood.' },
-  mill: { level: millLevel, coins: () => millCourse.coins.length, start: () => startRun('mill'), finish: ['Climb to the lantern at the top', 'Light it to finish'], none: 'Three embers wait in the mill.' },
-  cave: { level: caveLevel, coins: () => dash.coins.length, start: () => startDash(), finish: ['Reach the light at the end', 'And light the lantern there'], none: 'Three embers wait in the cave.' },
-  ferry: { level: FERRY, coins: () => river.coins.length, start: () => startFerry(), finish: ['Reach the landing', 'And light the lantern there'], none: 'Three embers wait down the channel.' },
-  wisp: { level: wispLevel, coins: () => WISP_COINS.length, start: () => startWisp(), finish: ['Follow the wisp to the lantern', 'And light it'], none: 'Three embers wait out on the marsh.' },
-  bell: { level: bellLevel, coins: () => BELL_COINS.length, start: () => startBell(), finish: ['Climb to the belfry', 'And light the lantern there'], none: 'Three embers wait in the tower.' },
+  wood: { go: 'Enter the wood', level: woodLevel, coins: () => course.coins.length, start: () => startRun('wood'), finish: ['Reach the great lantern', 'Light it to finish'], none: 'Three embers wait in the wood.' },
+  mill: { go: 'Enter the mill', level: millLevel, coins: () => millCourse.coins.length, start: () => startRun('mill'), finish: ['Climb to the lantern at the top', 'Light it to finish'], none: 'Three embers wait in the mill.' },
+  cave: { go: 'Enter the cave', level: caveLevel, coins: () => dash.coins.length, start: () => startDash(), finish: ['Reach the light at the end', 'And light the lantern there'], none: 'Three embers wait in the cave.' },
+  ferry: { go: 'Push off', level: FERRY, coins: () => river.coins.length, start: () => startFerry(), finish: ['Reach the landing', 'And light the lantern there'], none: 'Three embers wait down the channel.' },
+  wisp: { go: 'Follow the wisp', level: wispLevel, coins: () => WISP_COINS.length, start: () => startWisp(), finish: ['Follow the wisp to the lantern', 'And light it'], none: 'Three embers wait out on the marsh.' },
+  bell: { go: 'Enter the tower', level: bellLevel, coins: () => BELL_COINS.length, start: () => startBell(), finish: ['Climb to the belfry', 'And light the lantern there'], none: 'Three embers wait in the tower.' },
 };
 
 /** Lanterns, ember signs and fog in the Meadow, and clearer air in games already won. */
@@ -621,6 +621,7 @@ function openCard(id) {
   input.unlock();
   input.reset();
   $('c-title').textContent = level.name;
+  $('c-go').textContent = PLAY[id].go;
   $('c-blurb').textContent = level.blurb + (id !== 'cave' ? '' : input.touch
     ? ' Swipe left or right, or tap either side of the screen, to change lanes. Swipe up or tap Jump to jump.'
     : ' Left and right (A, D or the arrows) change lanes. Space to jump.');

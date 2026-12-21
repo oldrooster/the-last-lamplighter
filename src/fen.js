@@ -5,6 +5,7 @@ import { Batch, seeded, mat, glow, softDot, flameCoin, spookyTree } from './buil
 import { toWorld } from './physics.js';
 import { archway, greatLantern, dykeNear } from './meadow.js';
 import { setSurface, textured } from './surfaces.js';
+import { cottage, ferryHut, boathouse, bellTower } from './fenBuildings.js';
 import {
   ISLANDS, HUMMOCKS, FEN_GAMES, PLACES, POSTS, FEN_COINS, BOTTOM, DECK, WALK_W, STONE,
   walks, tideStones, groundAt, fenSolids, waterAt, stonesUp, FEN_GATE, FEN_O, SEAM_LOCAL, fenGroundWorld,
@@ -74,17 +75,12 @@ export function buildFen() {
   b.add(new THREE.CylinderGeometry(0.1, 0.1, 1.2, 6), '#3b2e22', 6.9, -1.6, 8.4);
 
   // --- The village: ruined cottages, half sunk, round the Fen's dark great lantern ----
+  let k = 0;
   for (const [x, z, a] of [[-6, 8, 0.3], [6.5, -5.5, -0.4], [-6.5, -6, 0.9]]) {
     const y = groundAt(x, z) - 0.5, lean = (rand() - 0.5) * 0.12;
-    const g = new THREE.Group();
+    const g = cottage(k++);
     g.position.set(x, y, z);
     g.rotation.set(lean, -a, -lean * 0.7);
-    const cb = new Batch().as('blocks');
-    cb.add(new THREE.BoxGeometry(4.2, 3.2, 3.6).translate(0, 1.6, 0), '#6f6a5e');
-    cb.as('slate').add(new THREE.CylinderGeometry(0.01, 3.4, 2, 4, 1).rotateY(Math.PI / 4).scale(1.0, 1, 0.82).translate(-0.3, 4.2, 0).rotateZ(0.15), '#3c3a40');
-    cb.as('planks').add(new THREE.BoxGeometry(1.0, 1.7, 0.1).translate(0.6, 1.35, 1.84), '#3a2a1e');
-    cb.as('plain').add(new THREE.BoxGeometry(0.8, 0.7, 0.1).translate(-1.2, 2.1, 1.84), '#141614');
-    g.add(cb.mesh({}, 'fen cottage'));
     scene.add(g);
   }
   const great = greatLantern(false);
@@ -95,15 +91,7 @@ export function buildFen() {
   const tower = new THREE.Group();
   tower.position.set(PLACES.towerTop.x, groundAt(PLACES.towerTop.x, PLACES.towerTop.z) - 1, PLACES.towerTop.z);
   tower.rotation.z = 0.05;
-  const tb = new Batch().as('blocks');
-  tb.add(new THREE.BoxGeometry(5, 15, 5).translate(0, 7.5, 0), '#6b685f');
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) tb.add(new THREE.BoxGeometry(1, 3.2, 1).translate(x * 2, 16.6, z * 2), '#76726a');
-  tb.as('slate').add(new THREE.ConeGeometry(3.9, 4.5, 4).rotateY(Math.PI / 4).translate(0, 20.45, 0), '#3c3a40');
-  tb.as('plain');
-  tb.add(new THREE.CylinderGeometry(0.35, 1.2, 1.6, 12, 1, true).translate(0, 16.4, 0), '#8a6a2a');
-  tb.add(new THREE.BoxGeometry(1.3, 2.4, 0.12).translate(0, 2.4, 2.52), '#1a1714'); // a dark doorway
-  for (const y of [7, 11]) tb.add(new THREE.BoxGeometry(0.8, 1.4, 0.12).translate(0, y, 2.52), '#1a1714');
-  tower.add(tb.mesh({ side: THREE.DoubleSide }, 'bell tower'));
+  tower.add(bellTower());
   tower.rotation.y = Math.PI / 2; // its door faces the village
   scene.add(tower);
 
@@ -111,12 +99,7 @@ export function buildFen() {
   const hut = new THREE.Group(), hy = groundAt(PLACES.hut.x, PLACES.hut.z);
   hut.position.set(PLACES.hut.x, hy, PLACES.hut.z);
   hut.rotation.y = 0.7;
-  const hb = new Batch().as('planks');
-  hb.add(new THREE.BoxGeometry(3.6, 2.6, 3.2).translate(0, 1.3, 0), '#6b5238');
-  hb.as('slate').add(new THREE.CylinderGeometry(0.01, 2.9, 1.6, 4, 1).rotateY(Math.PI / 4).scale(1.05, 1, 0.95).translate(0, 3.4, 0), '#3e3a36');
-  hb.as('plain').add(new THREE.BoxGeometry(1.0, 1.9, 0.1).translate(-0.6, 0.95, 1.64), '#2a1f16');
-  hb.add(new THREE.BoxGeometry(0.7, 0.6, 0.1).translate(0.9, 1.6, 1.64), '#e8b050');
-  hut.add(hb.mesh({}, 'hut'));
+  hut.add(ferryHut());
   scene.add(hut);
   hut.rotation.y = Math.atan2(PLACES.hut.door.x - PLACES.hut.x, PLACES.hut.door.z - PLACES.hut.z); // door towards the stones
   const candle = new THREE.PointLight('#ffb062', 6, 8, 1.6);
@@ -127,15 +110,7 @@ export function buildFen() {
   const bh = new THREE.Group();
   bh.position.set(PLACES.boathouse.x, groundAt(PLACES.boathouse.x, PLACES.boathouse.z) - 0.3, PLACES.boathouse.z);
   bh.rotation.y = Math.atan2(PLACES.boathouse.door.x - PLACES.boathouse.x, PLACES.boathouse.door.z - PLACES.boathouse.z);
-  const bb = new Batch().as('planks');
-  bb.add(new THREE.BoxGeometry(6.4, 3.6, 4.4).translate(0, 1.8, 0), '#5d4a36');
-  bb.as('slate').add(new THREE.CylinderGeometry(0.01, 4.6, 2.2, 4, 1).rotateY(Math.PI / 4).scale(1.0, 1, 0.72).translate(0, 4.7, 0), '#3a3e3c');
-  bb.as('planks').add(new THREE.BoxGeometry(2.8, 2.6, 0.12).translate(0, 1.3, 2.26), '#3e2f22');
-  bb.as('plain');
-  bb.add(new THREE.BoxGeometry(2.9, 0.08, 0.06).rotateZ(0.5).translate(0, 1.4, 2.36), '#5a5a5a'); // chains
-  bb.add(new THREE.BoxGeometry(2.9, 0.08, 0.06).rotateZ(-0.5).translate(0, 1.4, 2.43), '#5a5a5a');
-  bb.add(new THREE.BoxGeometry(0.4, 0.5, 0.2).translate(0, 1.35, 2.46), '#8a7a4a'); // the padlock
-  bh.add(bb.mesh({}, 'boathouse'));
+  bh.add(boathouse());
   scene.add(bh);
 
   // --- The dock: a jetty out into the water, and a raft tied up ------------------
