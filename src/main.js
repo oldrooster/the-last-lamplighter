@@ -43,7 +43,7 @@ const PATHS = {
   mill: { level: millLevel, course: millCourse, view: mill, sim: millSim, cam: { up: 3.6, back: 7.0 }, start: 'Pull the lever, then climb!' },
 };
 let pc = PATHS.wood; // the path game being played (or last played)
-const flicker = new Follower(); // once freed from the mill, he follows Wren everywhere
+const flicker = new Follower(); // once freed from the mill, she follows Wren everywhere
 const dash = buildDash(caveLevel);
 const cave = buildCave(dash);
 const dashSim = new DashSim(dash);
@@ -577,7 +577,7 @@ function freeFlicker(result) {
   flicker.addTo(mill.scene);
   flicker.pos.copy(at);
   flicker.ready = true;
-  flicker.wait = 1.2; // he blinks in the light for a moment first
+  flicker.wait = 1.2; // she blinks in the light for a moment first
   run.cutscene = true;
   wren.heading = Math.atan2(at.x - body.pos.x, at.z - body.pos.z); // she turns to look up at the lantern
   const lines = [

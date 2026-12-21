@@ -30,10 +30,10 @@ at the edge of the light. It's spooky but not frightening, so it suits the ages 
 
 - Hazel's notes, found in each area, get stranger the further you go. What did she find?
 - **Flicker**, a small living flame, is trapped in the miller's dead lantern at the top of the
-  Old Mill. When Wren lights it the first time he flies out: Hazel left him there to keep the
-  lantern burning, and he tells Wren she went north, through the old gate, into the fog. From
-  then on he bobs beside Wren's shoulder everywhere she goes (saved as `flicker` in the save).
-  Later he can give hints, and get scared when the lantern dims.
+  Old Mill. When Wren lights it the first time, Flicker flies out: Hazel left her there to keep the
+  lantern burning, and she tells Wren that Hazel went north, through the old gate, into the fog. From
+  then on she bobs beside Wren's shoulder everywhere Wren goes (saved as `flicker` in the save).
+  Later she can give hints, and get scared when the lantern dims.
 
 ## How the world works
 

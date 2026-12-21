@@ -11,7 +11,7 @@ import { GEAR, BUCKET, MILLSTONE } from './course.js';
 import { toWorld, floorBelow } from './physics.js';
 import { greatLantern, sunLight } from './meadow.js';
 import { stoneLantern } from './wood.js';
-import { makeFlicker } from './flicker.js';
+import { makeFlicker, FLICKER_SIZE } from './flicker.js';
 
 export const MILL_FOG = '#2a2723';
 const WATER = -1.2; // the mill race, and the flooded bottom of the mill
@@ -335,7 +335,7 @@ export function buildMill(course) {
   // Flicker, trapped in the miller's dead lantern: dim, and very glad to see her.
   const flicker = makeFlicker();
   flicker.position.set(lx, fin.y + 6.3, lz);
-  flicker.scale.setScalar(0.9);
+  flicker.scale.setScalar(FLICKER_SIZE);
   scene.add(flicker);
 
   // The secret ember, on top of the great shaft, under the weathervane.
