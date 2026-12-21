@@ -169,7 +169,11 @@ the air itself is misty out there.
   The doorway ledge (low bell) → the west and north ledges (middle bell) → the east ledge and
   steps to the south ledge (high bell) → a barrel → the belfry, and the lantern. Each ledge is
   just out of reach until its bell has rung. A drop of more than 6 m onto stone costs a heart;
-  water is always safe. The secret ember is on a stone post above the belfry.
+  water is always safe from falls, but **an eel** lives in it: it winds round the tower just under
+  the surface (its fin and yellow eyes show), and comes for Wren when she swims near. It is a bit
+  slower than she swims, so she can get away, or climb out where it can't reach. A bite costs a
+  heart and knocks her back, then it keeps away for a few seconds. The secret ember is on a
+  stone post above the belfry.
   Layout and rules in `src/bellWorld.js`, drawing in `src/bellTower.js`.
 - **The Ferry Race** (east, from the dock): Wren poles the ferryman's raft down a winding
   channel to the landing, against the clock. Push forwards to pole, left and right to steer; the

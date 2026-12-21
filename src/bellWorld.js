@@ -138,3 +138,70 @@ export class BellSim {
     return BELLS.findIndex((b) => Math.hypot(p.x - b.x, p.z - b.z) < ROPE.reach && p.y > b.ledge - 0.6 && p.y < ropeTop(b));
   }
 }
+
+// --- The eel ---------------------------------------------------------------------------------------
+// A big dark eel lives in the flooded tower. It swims just under the surface (only its back fin and
+// its eyes show), wherever the water is, winding round the tower. When Wren is swimming near it, it
+// turns and comes for her: it is a little slower than she swims, so she can get away, or climb out.
+// A bite costs a heart and knocks her back, and then the eel swims off for a while.
+
+export const EEL = { wander: 2.0, chase: 3.0, turn: 2.6, sees: 7, bite: 0.95, r: 0.45, rest: 3, length: 3.8 };
+
+export class Eel {
+  constructor() { this.reset(); }
+  reset() {
+    this.x = -4; this.z = -1; this.yaw = 0; this.t = 0;
+    this.rest = 0; // after a bite, how long it keeps away
+    this.hunting = false;
+  }
+  /** Where it would like to be when it isn't after her: a slow, wandering loop round the tower. */
+  wanderTo(t) {
+    const a = t * 0.32;
+    return { x: 4.6 * Math.sin(a), z: 4.2 * Math.sin(2 * a + 0.7) };
+  }
+  /**
+   * `sim` is the BellSim; `wren` is where Wren is, and whether she is in the water.
+   * Returns true when it bites her.
+   */
+  update(dt, sim, wren) {
+    this.t += dt;
+    this.rest = Math.max(0, this.rest - dt);
+    const dx = wren.x - this.x, dz = wren.z - this.z, d = Math.hypot(dx, dz);
+    this.hunting = wren.swimming && this.rest === 0 && d < EEL.sees;
+    let to;
+    if (this.hunting) to = { x: wren.x, z: wren.z };
+    else if (this.rest > 0) to = { x: this.x - dx * 3, z: this.z - dz * 3 }; // off, away from her
+    else to = this.wanderTo(this.t);
+    // Turn towards where it wants to go (but only so fast), and swim on.
+    const want = Math.atan2(-(to.x - this.x), -(to.z - this.z));
+    let turn = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw));
+    turn = Math.max(-EEL.turn * dt, Math.min(EEL.turn * dt, turn));
+    this.yaw += turn;
+    const speed = this.hunting ? EEL.chase : EEL.wander;
+    this.x -= Math.sin(this.yaw) * speed * dt;
+    this.z -= Math.cos(this.yaw) * speed * dt;
+    this.#keepOut(sim);
+    if (this.hunting && Math.hypot(wren.x - this.x, wren.z - this.z) < EEL.bite) {
+      this.rest = EEL.rest;
+      return true;
+    }
+    return false;
+  }
+  /** Out of anything standing up out of the water: walls, ledges, posts, barrels. */
+  #keepOut(sim) {
+    const w = sim.water, r = EEL.r;
+    for (const s of sim.solids) {
+      if ((s.top ?? s.max[1]) < w - 0.3 || (s.bottom ?? s.min[1]) > w) continue;
+      if (s.kind === 'cyl') {
+        const dx = this.x - s.x, dz = this.z - s.z, d = Math.hypot(dx, dz) || 1e-6;
+        if (d < s.r + r) { this.x = s.x + (dx / d) * (s.r + r); this.z = s.z + (dz / d) * (s.r + r); }
+      } else {
+        const [x0, , z0] = s.min, [x1, , z1] = s.max;
+        if (this.x < x0 - r || this.x > x1 + r || this.z < z0 - r || this.z > z1 + r) continue;
+        const out = [[x0 - r - this.x, 0], [x1 + r - this.x, 0], [0, z0 - r - this.z], [0, z1 + r - this.z]];
+        const [mx, mz] = out.reduce((a, b) => (Math.abs(a[0] + a[1]) < Math.abs(b[0] + b[1]) ? a : b));
+        this.x += mx; this.z += mz;
+      }
+    }
+  }
+}

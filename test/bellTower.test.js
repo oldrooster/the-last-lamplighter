@@ -121,3 +121,42 @@ test('the start, the lantern and the secret are where they should be', () => {
   // The secret ember sits too high to jump to from the belfry.
   assert.ok(SECRET.y - 1 > LANTERN.y + jumpHeight(1) + MOVE.step);
 });
+
+test('the eel winds round the tower at the water\'s surface, never through the walls or anything standing out of the water', async () => {
+  const { Eel, EEL, TOWER } = await import('../src/bellWorld.js');
+  for (const level of [WATER.start, BELLS[0].level, BELLS[1].level, BELLS[2].level]) {
+    const sim = tower(level), eel = new Eel();
+    const away = { x: 0, y: 30, z: 0, swimming: false };
+    let seen = new Set();
+    for (let t = 0; t < 60; t += 1 / 30) {
+      eel.update(1 / 30, sim, away);
+      assert.ok(Math.abs(eel.x) < TOWER.half - EEL.r + 0.01 && Math.abs(eel.z) < TOWER.half - EEL.r + 0.01, `inside the walls (water at ${level})`);
+      for (const s of sim.solids) {
+        const top = s.top ?? s.max[1], bottom = s.bottom ?? s.min[1];
+        if (top < sim.water - 0.3 || bottom > sim.water) continue;
+        assert.ok(!overlaps(s, eel.x, eel.z, EEL.r - 0.05), `out of a ${s.look} (water at ${level})`);
+      }
+      seen.add(`${Math.round(eel.x / 3)},${Math.round(eel.z / 3)}`);
+    }
+    assert.ok(seen.size >= 4, `it gets about (water at ${level})`);
+  }
+});
+
+test('the eel comes for her when she swims near, bites, then keeps away; she can outswim it, and is safe out of the water', async () => {
+  const { Eel, EEL } = await import('../src/bellWorld.js');
+  const sim = tower(BELLS[0].level);
+  // Swimming still, near it: it comes and bites, then swims off.
+  let eel = new Eel(), wren = { x: 0, y: sim.water - 0.55, z: 3, swimming: true }, bit = false, t = 0;
+  eel.x = -3; eel.z = -1;
+  for (; t < 10 && !bit; t += 1 / 30) bit = eel.update(1 / 30, sim, wren);
+  assert.ok(bit && t < 4, 'it bites a swimmer who stays put');
+  for (let k = 0; k < 60; k++) assert.equal(eel.update(1 / 30, sim, wren), false, 'not straight away again');
+  assert.ok(Math.hypot(eel.x - wren.x, eel.z - wren.z) > 2, 'it swims off');
+  // Out of the water (on a ledge or a barrel), it doesn't come for her.
+  eel = new Eel();
+  wren = { x: -4, y: 6, z: -1, swimming: false };
+  eel.x = -3; eel.z = 1;
+  for (let k = 0; k < 300; k++) assert.equal(eel.update(1 / 30, sim, wren), false);
+  // She swims faster than it chases.
+  assert.ok(EEL.chase < MOVE.speed * 0.6, 'she can get away');
+});

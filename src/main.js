@@ -15,7 +15,7 @@ import { buildFerry } from './ferry.js';
 import { buildWisp } from './wisp.js';
 import { WispSim, Guide, ISLANDS as WISP_ISLANDS, COINS as WISP_COINS, START as WISP_START, LANTERN as WISP_LANTERN, SECRET as WISP_SECRET, PAR_TIME as WISP_PAR, WATER as WISP_WATER, DEEP as WISP_DEEP, groundAt as wispGround } from './wispWorld.js';
 import { buildRiver, FerrySim, FERRY, RAFT } from './ferryWorld.js';
-import { BellSim, BELLS, COINS as BELL_COINS, START as BELL_START, LANTERN as BELL_LANTERN, SECRET as BELL_SECRET, PAR_TIME as BELL_PAR, FALL_HURT, TOWER } from './bellWorld.js';
+import { BellSim, Eel, BELLS, COINS as BELL_COINS, START as BELL_START, LANTERN as BELL_LANTERN, SECRET as BELL_SECRET, PAR_TIME as BELL_PAR, FALL_HURT, TOWER } from './bellWorld.js';
 import { FEN_ARRIVE, FEN_GAMES, PLACES as FEN_PLACES, DEEP, keepInFen, groundAt as fenGround, FEN_O, SEAM } from './fenWorld.js';
 import { Wren } from './wren.js';
 import { Input } from './input.js';
@@ -63,6 +63,7 @@ const fenToWorld = (p) => ({ x: p.x + FEN_O.x, y: p.y, z: p.z + FEN_O.z });
 const worldToFen = (p) => ({ x: p.x - FEN_O.x, y: p.y, z: p.z - FEN_O.z });
 const bell = buildBellTower();
 const bellSim = new BellSim();
+const bellEel = new Eel();
 const river = buildRiver();
 const ferry = buildFerry(river);
 const ferrySim = new FerrySim(river);
@@ -877,12 +878,14 @@ function startBell() {
   run.got.clear();
   bell.reset();
   bellSim.reset(-1.5);
+  bellEel.reset();
+  run.bitten = 0;
   bellRespawn();
   $('hud').hidden = false;
   $('timer').classList.remove('fast');
   $('timer').textContent = formatTime(0);
   hud();
-  toast(`<b>${bellLevel.name}</b>Find a bell rope, and ring it!`, 3);
+  toast(`<b>${bellLevel.name}</b>Find a bell rope, and ring it! And watch out for the eel…`, 3.5);
 }
 
 /** Back at the doorway, or at the last bell she rang, with the water at its mark. */
@@ -897,6 +900,7 @@ function bellRespawn() {
   cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
   run.peak = body.pos.y;
   run.rope = bellSim.ropeAt(body.pos);
+  bellEel.rest = Math.max(bellEel.rest, 2.5); // (a moment's peace, back on the ledge)
 }
 
 const BELL_LINES = [
@@ -945,6 +949,21 @@ function playBell(dt) {
     }
     run.peak = body.pos.y;
   } else run.peak = Math.max(run.peak, body.pos.y);
+
+  // The eel: it comes for her while she swims. A bite costs a heart and knocks her back.
+  if (bellEel.update(dt, bellSim, { x: body.pos.x, y: body.pos.y, z: body.pos.z, swimming: run.swim && run.hurt <= 0 })) {
+    sfx.hurt();
+    flash();
+    run.hearts--;
+    hud();
+    if (run.hearts <= 0) return outOfHearts();
+    run.hurt = 1.5;
+    const dx = body.pos.x - bellEel.x, dz = body.pos.z - bellEel.z, d = Math.hypot(dx, dz) || 1;
+    body.vel.x = (dx / d) * 9;
+    body.vel.z = (dz / d) * 9;
+    bell.splash(body.pos.x, body.pos.z);
+    if (!run.bitten++) toast('<b>Ow! An eel!</b>Keep away from it, or climb out of the water: it can’t reach you there.', 3.5);
+  }
 
   // Bell ropes: walk (or swim) into one to ring it.
   const rope = bellSim.ropeAt(body.pos);
@@ -1337,7 +1356,7 @@ function frame(now) {
   }
 
   if (HUBS[place] || state === 'title' || state === 'intro') updateHub(dt);
-  else if (place === 'bell') bell.update(time, dt, bellSim);
+  else if (place === 'bell') bell.update(time, dt, bellSim, bellEel);
   else if (place === 'wisp') wispView.update(time, dt, wispSim, guide);
   else if (place === 'ferry') ferry.update(time, dt, ferrySim, state === 'run' && !paused ? run.push : 0);
   else if (PATHS[place]) PATHS[place].view.update(time, dt, PATHS[place].sim, body);
@@ -1383,4 +1402,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { get place() { return place; }, wispView, wispSim, guide, startWisp, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { get place() { return place; }, bellEel, wispView, wispSim, guide, startWisp, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

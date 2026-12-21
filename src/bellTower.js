@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, flameCoin, emberMesh } from './build.js';
 import { greatLantern, sunLight } from './meadow.js';
-import { TOWER, BELLS, LEDGES, POSTS, COINS, BARREL, LANTERN, SECRET } from './bellWorld.js';
+import { TOWER, BELLS, LEDGES, POSTS, COINS, BARREL, LANTERN, SECRET, EEL } from './bellWorld.js';
 
 export const BELL_FOG = '#1d2426';
 const H = TOWER.half, WALL_TOP = 24;
@@ -168,11 +168,57 @@ export function buildBellTower() {
     return m;
   });
 
-  return {
+  // --- The eel: a dark, rippling body just under the surface, its back fin and yellow eyes above ----------
+  const SEGS = 12, GAP = EEL.length / SEGS;
+  const eelSkin = mat('#3d5a34', { roughness: 0.3, metalness: 0.15 }), eelFin = mat('#7a8a48', { roughness: 0.6 });
+  const eyeMat = glow('#ffd23a', 2.2);
+  const segs = Array.from({ length: SEGS }, (_, k) => {
+    const g = new THREE.Group(), r = 0.38 * (k === 0 ? 1.05 : 1 - (k / SEGS) * 0.75);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), eelSkin);
+    body.scale.set(r, r * 0.85, GAP * 0.95);
+    g.add(body);
+    if (k > 0 && k < SEGS - 2) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.34 * (1 - k / SEGS), GAP * 1.05), eelFin);
+      fin.position.y = r * 0.8;
+      g.add(fin);
+    }
+    if (k === 0) {
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), eyeMat);
+        eye.position.set(side * 0.21, 0.24, -0.2);
+        g.add(eye);
+      }
+    }
+    g.userData.r = r;
+    scene.add(g);
+    return g;
+  });
+  const eelPts = segs.map(() => ({ x: 0, z: 0 }));
+  let eelReady = false, eelRipple = 0;
+
+  const view = {
     scene,
     sun,
     coins,
-    update(t, dt, sim) {
+    update(t, dt, sim, eel) {
+      if (eel) {
+        // Each bit of the body follows the one in front of it, a fixed gap behind.
+        if (!eelReady) { eelPts.forEach((p, k) => { p.x = eel.x + Math.sin(eel.yaw) * GAP * k; p.z = eel.z + Math.cos(eel.yaw) * GAP * k; }); eelReady = true; }
+        eelPts[0].x = eel.x; eelPts[0].z = eel.z;
+        for (let k = 1; k < SEGS; k++) {
+          const a = eelPts[k - 1], p = eelPts[k], dx = p.x - a.x, dz = p.z - a.z, d = Math.hypot(dx, dz) || 1e-6;
+          if (d > GAP) { p.x = a.x + (dx / d) * GAP; p.z = a.z + (dz / d) * GAP; }
+        }
+        const fast = eel.hunting ? 13 : 8;
+        segs.forEach((g, k) => {
+          const a = eelPts[Math.max(0, k - 1)], p = eelPts[k], b = eelPts[Math.min(SEGS - 1, k + 1)];
+          const yaw = Math.atan2(b.x - a.x, b.z - a.z) || eel.yaw, wig = Math.sin(t * fast - k * 0.8) * 0.12 * Math.min(1, k / 3);
+          g.position.set(p.x + Math.cos(yaw) * wig, sim.water - 0.07, p.z - Math.sin(yaw) * wig);
+          g.rotation.y = yaw;
+        });
+        eyeMat.emissiveIntensity = eel.hunting ? 4 : 2;
+        if ((eelRipple -= dt) <= 0) { eelRipple = eel.hunting ? 0.25 : 0.5; view.splash(eel.x, eel.z); }
+      }
       water.position.y = sim.water;
       sim.barrels.forEach((s, i) => barrels[i].position.set(s.x, s.top + Math.sin(t * 1.7 + i) * 0.02, s.z));
       bells.forEach((bl, i) => {
@@ -226,6 +272,7 @@ export function buildBellTower() {
     lightFinish() { lit.visible = true; dead.visible = false; },
     hideSecret() { secret.visible = false; },
     reset() {
+      eelReady = false;
       for (const m of coins) m.visible = true;
       for (const bl of bells) bl.swing = 0;
       for (const p of ripples) p.r.visible = false;
@@ -234,4 +281,5 @@ export function buildBellTower() {
       finishLight.intensity = 0;
     },
   };
+  return view;
 }
