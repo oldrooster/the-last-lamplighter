@@ -203,7 +203,7 @@ west, into the Tangled Jungle (below). (In code, the swamp keeps its own measure
   `src/wisp.js`. The tests jump every gap along the way with the real physics.
 - 19 flame coins round the hub. The layout lives in `src/fenWorld.js`; `src/fen.js` draws it.
 
-No enemies yet.
+Apart from the eel in the Bell Tower, no enemies here.
 
 ## The Tangled Jungle (the third area)
 
@@ -224,8 +224,30 @@ a ruined stepped temple, four tiers of mossy stone with a stair up the east face
 jungle's **great lantern**, dark, on top. 16 flame coins: 13 round the clearing, 3 up on the
 temple.
 
-**Games (coming soon).** Three overgrown archways round the edge: **The Canopy Walk**, **The
-Lost Temple** and **The Vine Swing**. For now they say the way in is choked with vines.
+**Games.** Three overgrown archways round the edge: **The Vine Swing** (below), and **The Canopy
+Walk** and **The Lost Temple**, still coming soon: for now they say the way in is choked with vines.
+
+- **The Vine Swing** (`src/levels/vineSwing.js`): a path game high in the canopy. Plank decks on
+  giant trunks, a misty gorge far below, and gaps too wide to jump with vines hanging over them.
+  Jump at a vine to grab it: Wren slides down to its end and swings, higher and higher by herself.
+  Jump again to let go, and she flies off the way she was swinging. Let go on the way up at the
+  front of a swing to fly furthest; anywhere from about a third of the way up to the top works. One
+  gorge has two vines: let go of the first and catch the second in the air. Coins hang along the
+  swings. Falling costs a heart and goes back to the last lantern, as in the Whispering Wood.
+  - **The fog-possessed monkeys**, the first real enemies: grey, with glowing violet eyes, cross
+    brows, and fog streaming off them. *Prowlers* scamper from side to side across some decks,
+    hopping: slip past on the other side, or jump over them. *Throwers* sit up in the trees beside
+    the path and lob balls of fog at Wren (not while she is swinging); a ring on the deck shows
+    where each will land, so she can step out of the way. A touch or a hit costs a heart.
+  - When Wren lights the great lantern at the end, the fog streams out of the monkeys and they are
+    just monkeys again: brown, and bouncing for joy.
+  - The secret ember is on a tall broken trunk beside the path, too high without the Boots.
+  - The rules for vines and monkeys are in `src/vines.js` (course.js builds and runs them); the
+    drawing is `src/vineSwing.js`. Flung off a vine, Wren keeps her speed through the air
+    (`body.coast` in physics.js). The tests swing across every vine with the real physics, letting
+    go at many points of the swing; check every vine's coins can be swung through; check the
+    monkeys always leave room to get past and the fog misses if she moves; and a bot plays the
+    whole level.
 
 Layout, ground and edges in `src/jungleWorld.js`; drawing in `src/jungle.js`. The tests walk
 Wren from the Meadow, through the gate, into the clearing and up the temple with the real physics.
@@ -236,7 +258,7 @@ Wren from the Meadow, through the gate, into the clearing and up the temple with
 - More of Hazel's notes to find.
 - Each new area relights a lantern and visibly pushes the fog back.
 - More game styles (puzzle, chase, stealth, race, flying...).
-- Enemies.
+- More enemies.
 
 ## Where things live
 
@@ -246,6 +268,7 @@ Wren from the Meadow, through the gate, into the clearing and up the temple with
 - `src/rules.js` decides which embers a run earns.
 - `src/fenWorld.js` is the swamp's layout and tide; `src/fen.js` draws it.
 - `src/jungleWorld.js` is the jungle's layout and ground; `src/jungle.js` draws it.
+- `src/vines.js` is the vines and monkeys; `src/vineSwing.js` draws the Vine Swing.
 - `src/bellWorld.js` is the Bell Tower's layout, water and bells; `src/bellTower.js` draws it.
 - `src/ferryWorld.js` is the Ferry Race's channel and raft; `src/ferry.js` draws it.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.

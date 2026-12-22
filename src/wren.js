@@ -150,21 +150,28 @@ export class Wren {
    */
   update(dt, pos, vel, grounded, floorY, blink = false) {
     this.time += dt;
-    const speed = Math.hypot(vel.x, vel.z);
-    if (speed > 0.4) {
+    const speed = Math.hypot(vel.x, vel.z), hang = this.hang;
+    if (hang) this.heading = hang.heading; // (on a vine she faces the way it swings, both ways)
+    else if (speed > 0.4) {
       const want = Math.atan2(vel.x, vel.z);
       let d = want - this.heading;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.heading += d * Math.min(1, dt * 14);
     }
     this.root.position.set(pos.x, pos.y, pos.z);
-    this.root.rotation.y = this.heading;
+    // Hanging from a vine, she leans along it: feet out, hands up towards where it hangs from.
+    this.root.rotation.set(hang ? -hang.angle : 0, this.heading, 0, 'YXZ');
     this.root.visible = !blink;
 
     const run = Math.min(1, speed / 6.5);
     this.phase += dt * (4 + speed * 1.7);
     const s = Math.sin(this.phase);
-    if (grounded) {
+    if (hang) {
+      this.arms[0].rotation.x = this.arms[1].rotation.x = -3.05;
+      this.legs[0].rotation.x = 0.25 + hang.angle * 0.4;
+      this.legs[1].rotation.x = -0.1 + hang.angle * 0.4;
+      this.body.position.y = 0;
+    } else if (grounded) {
       this.legs[0].rotation.x = s * 0.9 * run;
       this.legs[1].rotation.x = -s * 0.9 * run;
       this.arms[0].rotation.x = -s * 0.8 * run;
@@ -208,6 +215,7 @@ export class Wren {
   }
 
   lightPower = 3; // set lower by day
+  hang = null; // swinging on a vine: { angle, heading }
 
   #scarf(dt) {
     const anchor = new THREE.Vector3(0, 1.17, -0.13).applyMatrix4(this.root.matrixWorld);

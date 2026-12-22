@@ -5,6 +5,7 @@
 // Each piece is built in its own frame (see physics.js): -z forwards, +x to the right.
 
 import { MOVE, toWorld, toLocal, turn } from './physics.js';
+import { VINE, MONKEY, BALL, vinePoint, feetAt, swingStep, stillVine, reachFor, grabSpin, flingOff, prowlAt, ballAt } from './vines.js';
 
 const STONE = 2.2, MOVER = 2.8, FALLER = 2.3, FALLER_GAP = 0.5, SLICE = 1.6;
 export const GEAR = 1.45; // a gear's radius
@@ -18,7 +19,7 @@ const DEG = Math.PI / 180;
 export function buildCourse(level) {
   const W = level.width ?? 5.4;
   const T = level.floor ?? 3; // how thick the path is (thin in the mill, so one floor can run above another)
-  const c = { solids: [], coins: [], logs: [], swings: [], gears: [], wheels: [], sweeps: [], checkpoints: [], trees: [], spine: [], secret: null, finish: null, lever: null, length: 0, width: W };
+  const c = { solids: [], coins: [], logs: [], swings: [], vines: [], monkeys: [], gears: [], wheels: [], sweeps: [], checkpoints: [], trees: [], spine: [], secret: null, finish: null, lever: null, length: 0, width: W };
   const cur = { x: 0, z: 0, yaw: 0 }; // where the next piece starts, and which way it faces
   let y = 0, dist = 0, lowest = 0;
 
@@ -63,6 +64,10 @@ export function buildCourse(level) {
         if (p.swings) {
           for (let i = 0; i < p.swings; i++) c.swings.push({ f, lz: -((i + 0.5) * p.path) / p.swings, y: y + SWING.length + 1.1, phase: i * 2.1 });
         }
+        // Fog-possessed monkeys, scampering from side to side across the path.
+        for (let i = 0; i < (p.monkeys ?? 0); i++) {
+          c.monkeys.push({ kind: 'prowl', f, lz: -((i + 0.5) * p.path) / p.monkeys, y, half: w / 2 - 0.6, phase: i * 1.9 + c.monkeys.length });
+        }
         advance(p.path);
       } else {
         // A bend: short slices, each turned a little more than the last.
@@ -78,6 +83,29 @@ export function buildCourse(level) {
           cur.yaw += step;
         }
       }
+    } else if ('vine' in p || 'vines' in p) {
+      // A gap too wide to jump, with vines hanging over it to swing across on.
+      const gap = p.vine ?? p.gap, n = p.vines ?? 1, y0 = y;
+      y += p.rise ?? 0;
+      const top = Math.max(y0, y) + VINE.length + VINE.above;
+      for (let i = 0; i < n; i++) {
+        const lz = -((i + 0.5) * gap) / n, [x, z] = toWorld(f, 0, lz);
+        const v = { f, lz, x, z, y: top, L: VINE.length, phase: c.vines.length * 1.7 + 0.6, from: dist, to: dist + gap, chain: i, of: n, coins: [] };
+        stillVine(v);
+        c.vines.push(v);
+        // Coins along the swing, where she will be as she swings through.
+        const k = p.coins ? Math.ceil(p.coins / n) : 0;
+        for (let j = 0; j < k; j++) {
+          const a = -0.45 + (1.2 * (j + 0.5)) / k, ft = feetAt(v, a, VINE.length - VINE.grip);
+          v.coins.push(c.coins.length);
+          c.coins.push({ x: ft.x, y: ft.y + 0.7, z: ft.z });
+        }
+      }
+      advance(gap);
+    } else if ('thrower' in p) {
+      // A monkey up in a tree beside the path, throwing fog.
+      const t = p.thrower, spot = at(f, t.side, -(t.ahead ?? 0), y + MONKEY.perch);
+      c.monkeys.push({ kind: 'throw', f, ...spot, side: t.side });
     } else if ('gap' in p && !('stones' in p) && !('gears' in p)) {
       const y0 = y;
       y += p.rise ?? 0;
@@ -214,16 +242,26 @@ export class CourseSim {
     this.course = course;
     this.t = 0;
     this.powered = !course.lever; // with a lever, nothing moves until it is pulled
+    this.hold = null; // the vine she is swinging on: { vine, r }
+    this.balls = []; // fog balls in the air
+    this.events = []; // what happened, for sounds and puffs: { type: 'throw' | 'splat' | 'hit', x, y, z }
+    this.freed = false; // the lantern is lit, and the fog has left the monkeys
+    this.reset();
   }
 
-  /** Put crumbled platforms back, after a fall or a restart. */
+  /** Put crumbled platforms back, vines still, no fog in the air: after a fall or a restart. */
   reset() {
     for (const s of this.course.solids) if (s.crumble) this.#restore(s);
+    for (const v of this.course.vines) stillVine(v);
+    for (const m of this.course.monkeys) if (m.kind === 'throw') Object.assign(m, { cool: 1.5, wind: 0 });
+    this.hold = null;
+    this.balls = [];
   }
 
   /** Back to how it was at the very start: the lever up and everything still. */
   restart() {
     this.reset();
+    this.freed = false;
     this.t = 0;
     this.powered = !this.course.lever;
     this.update(0, null);
@@ -246,7 +284,98 @@ export class CourseSim {
       c.x = c.ride.x + Math.cos(a) * c.r;
       c.z = c.ride.z + Math.sin(a) * c.r; // (the same way round as physics.js turns her; three.js's rotation.y is the other way)
     }
+    // Vines sway on their own (the one she holds, she swings).
+    for (const v of this.course.vines) {
+      v.cool = Math.max(0, v.cool - dt);
+      if (this.hold?.vine !== v) swingStep(v, v.L, VINE.idle, dt);
+    }
+    this.#monkeys(dt, body);
   }
+
+  #monkeys(dt, body) {
+    for (const m of this.course.monkeys) {
+      if (m.kind !== 'throw' || this.freed) continue;
+      m.cool -= dt;
+      const near = body && !this.hold && Math.hypot(body.pos.x - m.x, body.pos.z - m.z) < MONKEY.range;
+      if (m.wind > 0) {
+        m.wind -= dt;
+        if (m.wind <= 0 && body) {
+          // Throw: at where she is, and a little of where she is going.
+          const p = body.pos, v = body.vel;
+          this.balls.push({ x0: m.x, y0: m.y + 0.6, z0: m.z, tx: p.x + v.x * BALL.lead, ty: p.y, tz: p.z + v.z * BALL.lead, t: 0, from: m });
+          this.events.push({ type: 'throw', x: m.x, y: m.y, z: m.z });
+          m.cool = MONKEY.every;
+        }
+      } else if (near && m.cool <= 0) m.wind = MONKEY.wind;
+    }
+    for (const b of this.balls) {
+      b.t += dt;
+      if (b.t >= BALL.flight) { b.done = true; this.events.push({ type: 'splat', x: b.tx, y: b.ty, z: b.tz }); }
+    }
+    this.balls = this.balls.filter((b) => !b.done);
+  }
+
+  /** The lantern is lit: the fog leaves the monkeys. */
+  free() { this.freed = true; this.balls = []; for (const m of this.course.monkeys) m.wind = 0; }
+
+  /** If she is in the air near a vine, she grabs it. Returns the vine, or null. */
+  grab(body) {
+    if (this.hold || body.grounded) return null;
+    for (const v of this.course.vines) {
+      if (v.cool > 0) continue;
+      const r = reachFor(v, body.pos);
+      if (r === null) continue;
+      v.w = grabSpin(v, body.vel, r);
+      this.hold = { vine: v, r };
+      body.coast = false;
+      body.queued = 0;
+      body.jumping = false;
+      this.#hang(body);
+      return v;
+    }
+    return null;
+  }
+
+  /** Swinging: the vine swings her, up to its full height; she slides down to its end. */
+  swing(dt, body) {
+    const h = this.hold, v = h.vine;
+    h.r = Math.min(v.L - VINE.grip, h.r + VINE.slide * dt);
+    swingStep(v, h.r, VINE.amp, dt);
+    this.#hang(body);
+  }
+
+  #hang(body) {
+    const { vine: v, r } = this.hold, ft = feetAt(v, v.a, r), f = flingOff(v, v.a, r, v.w);
+    Object.assign(body.pos, ft);
+    Object.assign(body.vel, { x: f.x, y: f.y - VINE.letGo, z: f.z });
+    body.grounded = false;
+    body.on = null;
+  }
+
+  /** She lets go: off she flies, the way she was swinging. */
+  letGo(body) {
+    const { vine: v, r } = this.hold;
+    Object.assign(body.vel, flingOff(v, v.a, r, v.w));
+    body.coast = true;
+    body.jumping = false;
+    body.queued = 0;
+    body.air = 1; // (no running jump from mid-air)
+    body.airLeft = MOVE.airJumps; // but the Boots work again
+    v.cool = VINE.again;
+    this.hold = null;
+  }
+
+  /** Where a vine is now: its swing angle and the hands' spot, for drawing. */
+  vineOf(v) { return { angle: v.a, held: this.hold?.vine === v ? this.hold.r : null, hands: this.hold?.vine === v ? vinePoint(v, v.a, this.hold.r) : null }; }
+
+  /** Where each monkey is now, for drawing: { x, y, z, face, wind }. */
+  monkeyOf(m) {
+    if (m.kind === 'prowl') return this.freed ? { ...prowlAt(m, 0), face: 0 } : prowlAt(m, this.t);
+    return { x: m.x, y: m.y, z: m.z, face: 0, wind: m.wind > 0 ? 1 - m.wind / MONKEY.wind : 0 };
+  }
+
+  /** Where each fog ball is, and the ring where it will land. */
+  ballsNow() { return this.balls.map((b) => ({ ...ballAt(b), tx: b.tx, ty: b.ty, tz: b.tz, k: b.t / BALL.flight })); }
 
   #move(s) {
     const h = s.size / 2;
@@ -327,6 +456,17 @@ export class CourseSim {
       const w = this.swingOf(sw), cy = Math.max(p.y, Math.min(p.y + MOVE.height, w.y));
       const dx = p.x - w.x, dy = cy - w.y, dz = p.z - w.z;
       if (dx * dx + dy * dy + dz * dz < (SWING.weight * 0.9 + r) ** 2) return back(sw.f.yaw);
+    }
+    if (!this.freed) {
+      for (const m of c.monkeys) {
+        if (m.kind !== 'prowl') continue;
+        const k = prowlAt(m, this.t);
+        if (Math.hypot(p.x - k.x, p.z - k.z) < MONKEY.r + r && p.y < k.y + MONKEY.tall && p.y + MOVE.height > k.y) return back(m.f.yaw);
+      }
+      for (const b of this.balls) {
+        const q = ballAt(b), cy = Math.max(p.y, Math.min(p.y + MOVE.height, q.y));
+        if (Math.hypot(p.x - q.x, cy - q.y, p.z - q.z) < BALL.r + r) { b.done = true; this.events.push({ type: 'hit', ...q }); this.balls = this.balls.filter((x) => !x.done); return back(b.from.f.yaw); }
+      }
     }
     for (const sw of c.sweeps) {
       // The arm is a line from the stone's edge outwards. Jump over it, or ride the stone.

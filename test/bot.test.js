@@ -6,6 +6,7 @@ import { buildCourse, CourseSim, nearestOnPath } from '../src/course.js';
 import { Body, floorBelow, topOf, MOVE, toWorld, toLocal, turn } from '../src/physics.js';
 import wood from '../src/levels/whisperingWood.js';
 import mill from '../src/levels/oldMill.js';
+import vines from '../src/levels/vineSwing.js';
 
 const DT = 1 / 120;
 
@@ -40,6 +41,13 @@ export function botRun(level, limit = 300) {
 
   while (t < limit) {
     sim.update(DT, body);
+    // On a vine: swing, and let go on the way up at the front.
+    if (sim.hold) {
+      sim.swing(DT, body);
+      if (sim.hold.vine.w > 0 && sim.hold.vine.a > 0.55) sim.letGo(body);
+      t += DT;
+      continue;
+    }
     const p = body.pos;
     if (p.y < course.killY) return { finished: false, fell: true, dist: course.spine[at].dist, t };
     at = nearestOnPath(course, p.x, p.z, at);
@@ -75,6 +83,8 @@ export function botRun(level, limit = 300) {
           if (Math.hypot(cx - p.x, cz - p.z) > 1 && ahead < 0) { land = s; break; } // (only things in front)
         }
       }
+      // A vine hanging over the gap ahead?
+      const vine = edgeSoon && !land ? course.vines.find((v) => Math.hypot(v.x - p.x, v.z - p.z) < 7 && toLocal({ x: p.x, z: p.z, yaw }, v.x, v.z)[1] < 0) : null;
       const ride = body.on?.motion?.wheel;
       if (ride && topOf(body.on) < ride.y + ride.R * 2 - 0.4) {
         local.z = 0; // riding a bucket up: stay on until it is near the top
@@ -92,6 +102,16 @@ export function botRun(level, limit = 300) {
       } else if (wall) {
         hold = 0.5;
         body.pressJump();
+      } else if (vine && !(vine.a < -0.25 && vine.w < 0)) {
+        // Wait near the edge until the vine swings back towards her...
+        local.z = 0;
+        local.x = 0;
+      } else if (vine && edge) {
+        // ...then run on to the edge, and leap at it.
+        hold = 0.5;
+        body.pressJump();
+      } else if (vine) {
+        // (running on to the edge)
       } else if (edgeSoon && !land) {
         local.z = 0; // wait for a platform to come
         waiting += DT;
@@ -109,6 +129,7 @@ export function botRun(level, limit = 300) {
     }
     const [wx, wz] = turn(yaw, local.x, local.z), len = Math.max(1, Math.hypot(wx, wz));
     body.step(DT, { x: wx / len, z: wz / len }, course);
+    sim.grab(body);
     t += DT;
   }
   return { finished: false, timeout: true, dist: course.spine[at].dist, t };
@@ -126,4 +147,11 @@ test('a simple bot can climb the whole Old Mill', () => {
   assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
   assert.ok(r.t < mill.parTime, `bot took ${r.t.toFixed(1)} s, target is ${mill.parTime} s`);
   console.log(`  bot finished the mill in ${r.t.toFixed(1)} s (target ${mill.parTime} s)`);
+});
+
+test('a simple bot can swing all the way through the Vine Swing', () => {
+  const r = botRun(vines);
+  assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
+  assert.ok(r.t < vines.parTime, `bot took ${r.t.toFixed(1)} s, target is ${vines.parTime} s`);
+  console.log(`  bot finished the Vine Swing in ${r.t.toFixed(1)} s (target ${vines.parTime} s)`);
 });

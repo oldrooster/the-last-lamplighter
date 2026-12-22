@@ -22,7 +22,7 @@ const LEAVES = ['#2f5a2c', '#3a6a30', '#2a4f2a', '#467a36', '#355f2e'];
  * A giant jungle tree: a tall straight trunk on flared buttress roots, a few thick boughs, a wide
  * umbrella of leaves at the top, and vines hanging down. Returns the trunk's radius at the foot.
  */
-function giantTree(b, rand, x, y, z, s = 1) {
+export function giantTree(b, rand, x, y, z, s = 1) {
   const h = (12 + rand() * 5) * s, r = 0.75 * s, bark = ['#6b5a44', '#5e5040', '#74624a'][Math.floor(rand() * 3)];
   b.as('bark');
   b.add(new THREE.CylinderGeometry(r * 0.55, r, h, 9).translate(0, h / 2, 0).rotateX(tilt(x, z, 0)), bark, x, y, z, rand() * 6);
@@ -58,7 +58,7 @@ function giantTree(b, rand, x, y, z, s = 1) {
 }
 
 /** A palm: a ringed trunk that curves as it rises, a crown of drooping fronds, and coconuts. */
-function palm(b, rand, x, y, z, s = 1) {
+export function palm(b, rand, x, y, z, s = 1) {
   const segs = 5, seg = (1.25 + rand() * 0.45) * s, lean = (rand() - 0.5) * 0.5 + 0.25, dir = rand() * Math.PI * 2;
   let px = 0, py = 0, ang = 0;
   b.as('bark');
@@ -81,7 +81,7 @@ function palm(b, rand, x, y, z, s = 1) {
 }
 
 /** A clump of ferns: long fronds arching out from the middle. */
-function fern(b, rand, x, y, z, s = 1) {
+export function fern(b, rand, x, y, z, s = 1) {
   b.as('leaves');
   const n = 6 + Math.floor(rand() * 3);
   for (let i = 0; i < n; i++) {
@@ -91,7 +91,7 @@ function fern(b, rand, x, y, z, s = 1) {
 }
 
 /** Big heart-shaped leaves on long stalks (elephant ears). */
-function bigLeaves(b, rand, x, y, z, s = 1) {
+export function bigLeaves(b, rand, x, y, z, s = 1) {
   const n = 3 + Math.floor(rand() * 2);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + rand(), stalk = (0.7 + rand() * 0.6) * s, lean = 0.35 + rand() * 0.3;
@@ -102,7 +102,7 @@ function bigLeaves(b, rand, x, y, z, s = 1) {
 }
 
 /** A clump of bamboo: tall jointed canes with leaves at the top. */
-function bamboo(b, rand, x, y, z) {
+export function bamboo(b, rand, x, y, z) {
   const n = 5 + Math.floor(rand() * 3);
   for (let i = 0; i < n; i++) {
     const a = rand() * Math.PI * 2, d = rand() * 0.7, h = 5 + rand() * 3, cx = Math.cos(a) * d, cz = Math.sin(a) * d, lean = (rand() - 0.5) * 0.12;

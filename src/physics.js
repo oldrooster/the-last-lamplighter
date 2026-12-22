@@ -122,6 +122,7 @@ export class Body {
     this.held = false; // jump button is down
     this.jumping = false; // rising from a jump that can still be cut short
     this.airLeft = 0; // mid-air jumps left before she lands
+    this.coast = false; // flung (off a vine): she keeps her speed through the air until she lands
   }
 
   place(x, y, z) {
@@ -131,6 +132,7 @@ export class Body {
     this.on = null;
     this.jumping = false;
     this.queued = 0;
+    this.coast = false;
   }
 
   pressJump() { this.held = true; this.queued = MOVE.buffer; }
@@ -158,12 +160,22 @@ export class Body {
     if (this.grounded) this.airLeft = m.airJumps;
 
     // Run.
-    const accel = (this.grounded ? m.groundAccel : m.airAccel) * dt;
-    let dx = wish.x * m.speed - v.x, dz = wish.z * m.speed - v.z;
-    const change = Math.hypot(dx, dz);
-    if (change > accel) { dx *= accel / change; dz *= accel / change; }
-    v.x += dx;
-    v.z += dz;
+    if (this.grounded) this.coast = false;
+    if (this.coast) {
+      // Flung through the air: she can steer a little, and pull back, but never speeds up.
+      const was = Math.hypot(v.x, v.z), k = m.airAccel * 0.45 * dt;
+      v.x += wish.x * k;
+      v.z += wish.z * k;
+      const now = Math.hypot(v.x, v.z);
+      if (now > was && now > 0) { v.x *= was / now; v.z *= was / now; }
+    } else {
+      const accel = (this.grounded ? m.groundAccel : m.airAccel) * dt;
+      let dx = wish.x * m.speed - v.x, dz = wish.z * m.speed - v.z;
+      const change = Math.hypot(dx, dz);
+      if (change > accel) { dx *= accel / change; dz *= accel / change; }
+      v.x += dx;
+      v.z += dz;
+    }
 
     // Jump.
     if (this.queued > 0 && (this.grounded || this.air < m.coyote)) {
