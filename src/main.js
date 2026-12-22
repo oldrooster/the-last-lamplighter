@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { flyBoots } from './bootsFlight.js';
 import { Body, floorBelow, turn, toLocal, MOVE } from './physics.js';
 import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT, LANE, keepOnDyke } from './meadow.js';
 import { GAMES } from './zone.js';
@@ -182,6 +183,7 @@ const swampDone = () => FEN_GAMES.every((g) => save.embers[g.id]?.finish);
 let boathouseOpen = swampDone();
 if (boathouseOpen) fen.openBoathouse(true, !save.boots);
 MOVE.airJumps = save.boots ? 1 : 0;
+let bootsFx = null; // the Boots flying onto her feet, just after she picks them up
 wren.setBoots(save.boots);
 if (save.embers.wood?.secret) wood.hideSecret();
 if (save.embers.cave?.secret) cave.hideSecret();
@@ -495,11 +497,17 @@ function playFen(dt) {
     persist();
     nearFen = 'boathouse'; // (so the empty-boathouse line doesn't cover this one)
     MOVE.airJumps = 1;
-    wren.setBoots(true);
-    fen.takeBoots();
-    sfx.ember();
-    if (save.flicker) flicker.visit(body.pos, 1.0);
-    toast(`<b>Hazel’s Boots!</b>${input.touch ? 'Tap Jump again' : 'Press jump again'} in mid-air to jump a second time, twice as high. There are secret embers high up in every game: go back and find them!`, 7, true);
+    sfx.swish();
+    // (they fly up off the crate, then down onto her feet)
+    bootsFx = flyBoots(meadow.scene, fen.takeBoots(), {
+      onTop: () => sfx.ember(),
+      onLand: () => {
+        wren.setBoots(true);
+        sfx.checkpoint();
+        if (save.flicker) flicker.visit(body.pos, 1.0);
+        toast(`<b>Double Jump Boots!</b>${input.touch ? 'Tap' : 'Press'} Jump again in the air to jump twice.`, 4, true);
+      },
+    });
     hud();
   }
 
@@ -1531,6 +1539,7 @@ function updateHub(dt) {
   for (const o of meadowBits) o.visible = showMeadow;
   meadow.update(time, dt);
   if (fen.root.visible) fen.update(time, dt);
+  if (bootsFx?.update(dt, body.pos)) bootsFx = null;
   if (jungle.root.visible) jungle.update(time, dt);
 }
 const WEST_FROM = -31, WEST_TO = -52; // the jungle's air comes in between these, walking west

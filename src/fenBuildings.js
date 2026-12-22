@@ -250,6 +250,8 @@ export function boathouse() {
     },
     /** Shows the crate, and the Boots on it unless she has taken them. */
     showBoots(waiting) { boots.visible = true; pair.visible = waiting; shine.visible = waiting; },
+    /** She takes the Boots: hands over their model (for the flight to her feet), and the crate's glow goes out. */
+    takeOff() { shine.visible = false; return pair; },
     /** Turns the boots slowly while they wait on their crate. */
     update(t) { pair.rotation.y = Math.sin(t * 0.8) * 0.4; pair.position.y = 0.53 + Math.sin(t * 2) * 0.02; },
   };

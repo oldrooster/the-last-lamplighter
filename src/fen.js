@@ -264,7 +264,8 @@ export function buildFen() {
       bhouse.userData.showBoots(waiting);
     },
     /** She has taken the Boots. */
-    takeBoots() { bhouse.userData.showBoots(false); },
+    /** She takes the Boots. Returns their model, for the flight onto her feet. */
+    takeBoots() { return bhouse.userData.takeOff(); },
     /** Day or night. Returns how the Fen's air and light look, for main.js to blend into the Meadow's. */
     setTime(day) {
       const p = day
