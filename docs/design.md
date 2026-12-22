@@ -310,7 +310,8 @@ temple.
   - Stones can't go onto sand, buttons, lanterns or runes, and only one stone moves at a time.
     **Blue reset runes** in each room with stones send that room's stones home if she gets stuck.
     Falling into a pit or sinking costs a heart; the stones stay where she left them.
-  - A tip appears the first time each new thing happens (a pit filled, the button, the raft…).
+  - **No jumping** in the temple (she would just jump the pits), except in the pillar's room,
+    where there's nothing to skip. No tips either: working it out is the fun.
   - Lighting the great lantern on top: scratched in the stone beside it, fresh, is an arrow
     pointing north and the letter **H**. Hazel was here.
 - When all three jungle games are done, the jungle's great lantern on top of the temple in the

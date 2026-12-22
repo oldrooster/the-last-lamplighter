@@ -141,6 +141,14 @@ test('a reset rune sends its own room’s stones home (and empties their pits), 
   });
 });
 
+test('she can only jump in the pillar’s room: nowhere near a pit or the sand', () => {
+  const T = buildTemple();
+  assert.ok(T.canJumpAt(T.secret.x - 2, T.secret.z), 'she can’t jump beside the pillar');
+  for (const p of T.pits) assert.ok(!T.canJumpAt(...Object.values(tileAt(p.i, p.j))) && !T.canJumpAt(tileAt(p.i, p.j).x, tileAt(p.i, p.j).z + 2), 'she can jump by a pit');
+  assert.ok(!T.canJumpAt(T.raft.a.x, T.raft.a.z + 2), 'she can jump by the sand');
+  assert.ok(!T.canJumpAt(T.start.x, T.start.z));
+});
+
 test('the secret ember is on a pillar too tall for one jump, but in reach of two', () => {
   const h1 = MOVE.jump ** 2 / (2 * MOVE.gravity), h2 = h1 + MOVE.jump2 ** 2 / (2 * MOVE.gravity);
   assert.ok(h1 < PILLAR - 0.2 && h2 > PILLAR + 0.3, `one jump ${h1.toFixed(2)} m, two ${h2.toFixed(2)} m, pillar ${PILLAR} m`);

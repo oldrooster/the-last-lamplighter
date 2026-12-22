@@ -111,6 +111,19 @@ export function buildTemple(map = MAP) {
     if (ch === '=' || ch === 'R') groove.push({ i, j, raft: ch === 'R' });
     if (ch === 'S') t.start = { x, z };
   }
+  // Wren can't jump in the temple (she'd just jump the pits), except in the room with the secret's
+  // pillar: nothing there to skip, and with the Boots she can reach the top.
+  t.jumpRoom = new Set();
+  if (t.secret) {
+    const [si, sj] = tileOf(t.secret.x, t.secret.z), todo = [[si, sj]];
+    while (todo.length) {
+      const [i, j] = todo.pop(), k = `${i},${j}`, ch = cell(i, j);
+      if (t.jumpRoom.has(k) || ch === '#' || DOORS.includes(ch) || ch === 'T') continue;
+      t.jumpRoom.add(k);
+      todo.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
+    }
+  }
+  t.canJumpAt = (x, z) => t.jumpRoom.has(tileOf(x, z).join());
   // Checkpoints from the start northwards.
   t.checkpoints.sort((p, q) => q.j - p.j);
   // Blocks are solids that slide; each remembers its home, for the reset runes.

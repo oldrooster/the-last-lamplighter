@@ -251,7 +251,7 @@ function jumpOrLetGo() {
     sim.letGo(body);
     body.held = true;
     sfx.swish();
-  } else body.pressJump();
+  } else if (!(state === 'run' && place === 'temple' && !temple.canJumpAt(body.pos.x, body.pos.z))) body.pressJump();
 }
 
 // --- HUD -------------------------------------------------------------------
@@ -1314,7 +1314,7 @@ function startTemple() {
   if (place !== 'temple') goTo('temple');
   state = 'run';
   paused = false;
-  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, over: false, cutscene: false, sand: 0, peak: 0, told: {} });
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, over: false, cutscene: false, sand: 0, peak: 0 });
   run.got.clear();
   for (const m of templeView.coins) m.visible = true;
   templeSim.restart();
@@ -1326,7 +1326,7 @@ function startTemple() {
   $('timer').classList.remove('fast');
   $('timer').textContent = formatTime(0);
   hud();
-  toast(`<b>${templeLevel.name}</b>Walk into a stone block and keep pushing to slide it. Put it on the glowing plate!`, 4.5);
+  toast(`<b>${templeLevel.name}</b>Find the way up to the great lantern.`, 3);
 }
 
 /** Back at the last lantern she passed. The stones stay where she left them. */
@@ -1350,12 +1350,6 @@ function templeHurt() {
   templeRespawn();
 }
 
-const TEMPLE_TIPS = {
-  fill: '<b>A bridge!</b>The stone drops into the pit and fills it. Now it’s floor, to walk across.',
-  reset: '<b>The stones slide home</b>Stuck? Step on a blue rune, and the stones in that room go back where they started.',
-  click: '<b>Click!</b>A door is opening… but not for long. Run!',
-  raft: '<b>The stone raft</b>It slides along its groove, across the sand. Stay on!',
-};
 function playTemple(dt) {
   const [lx, ly] = input.takeLook();
   cam.yaw -= lx;
@@ -1375,13 +1369,11 @@ function playTemple(dt) {
     else if (e.type === 'tick') sfx.tick();
     else if (e.type === 'raft') sfx.slide();
     else if (e.type === 'reset') { sfx.slide(); templeView.flashRune(e.x, e.z); }
-    if (TEMPLE_TIPS[e.type] && !run.told[e.type] && !save.embers.temple?.finish) { run.told[e.type] = true; toast(TEMPLE_TIPS[e.type], 4); }
   }
 
   // Sand swallows her; pits are a long way down.
   run.sand = sinking ? run.sand + dt : 0;
   if (run.sand > SAND.sink) {
-    if (!run.told.sand) { run.told.sand = true; setTimeout(() => toast('<b>Quicksand!</b>Keep off the sand. There must be another way across…', 4), 400); }
     return templeHurt();
   }
   if (body.pos.y < -3) return templeHurt();
