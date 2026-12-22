@@ -15,6 +15,7 @@ export class Wren {
     const cloth = mat(CRIMSON, { side: THREE.DoubleSide, roughness: 0.9, emissive: '#5a0a12', emissiveIntensity: 0.35 });
 
     // Legs, pivoting at the hips.
+    this.bootParts = [];
     this.legs = [-1, 1].map((side) => {
       const hip = new THREE.Group();
       hip.position.set(side * 0.1, 0.6, 0);
@@ -22,6 +23,7 @@ export class Wren {
       const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.24).translate(0, -0.5, 0.03), mat(BOOT));
       const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 10).translate(0, -0.4, 0), mat('#6b4a2e'));
       hip.add(leg, boot, cuff);
+      this.bootParts.push(boot, cuff);
       body.add(hip);
       return hip;
     });
@@ -122,6 +124,16 @@ export class Wren {
     this.heading = 0;
     this.time = 0;
     this.tailReady = false;
+  }
+
+  /** Hazel's Boots: warm leather with brass trim that glows a little. */
+  setBoots(on) {
+    if (!on) return;
+    this.bootParts.forEach((m, i) => {
+      m.material = i % 2
+        ? new THREE.MeshStandardMaterial({ color: '#d8a640', metalness: 0.7, roughness: 0.3, emissive: '#ffb050', emissiveIntensity: 0.5 })
+        : new THREE.MeshStandardMaterial({ color: '#7a4a26', roughness: 0.6, emissive: '#ff9a3a', emissiveIntensity: 0.12 });
+    });
   }
 
   /** Puts her (and her light, scarf and shadow) into a scene. */

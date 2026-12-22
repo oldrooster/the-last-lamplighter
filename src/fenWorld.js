@@ -118,8 +118,10 @@ export function fenSolids() {
   for (const w of walks) solids.push({ kind: 'box', min: [-WALK_W / 2, DECK - 0.4, -w.len], max: [WALK_W / 2, DECK, 0], o: w.a, yaw: w.yaw, look: 'walk' });
   for (const s of tideStones) solids.push({ kind: 'box', min: [s.x - STONE.size / 2, BOTTOM, s.z - STONE.size / 2], max: [s.x + STONE.size / 2, STONE.top, s.z + STONE.size / 2], look: 'tide' });
   const box = (x, z, w, d, h, yaw = 0) => solids.push({ kind: 'box', min: [-w / 2, -3, -d / 2], max: [w / 2, h, d / 2], o: [x, z], yaw });
-  box(PLACES.hut.x, PLACES.hut.z, 3.6, 3.2, 5, 0.7);
-  box(PLACES.boathouse.x, PLACES.boathouse.z, 6.4, 4.4, 6, -0.6);
+  // (turned the same way as fen.js draws them: their doors face their door spots)
+  const facing = (p) => Math.atan2(p.door.x - p.x, p.door.z - p.z);
+  box(PLACES.hut.x, PLACES.hut.z, 3.6, 3.2, 5, facing(PLACES.hut));
+  box(PLACES.boathouse.x, PLACES.boathouse.z, 6.4, 4.4, 6, facing(PLACES.boathouse));
   box(-38, 2, 5, 5, 30); // the bell tower
   for (const [x, z, a] of [[-6, 8, 0.3], [6.5, -5.5, -0.4], [-6.5, -6, 0.9]]) box(x, z, 4.2, 3.6, 4, a); // ruined cottages
   solids.push({ kind: 'cyl', x: ISLANDS.village.x, z: ISLANDS.village.z, r: 0.6, bottom: -3, top: 9 }); // the Fen's great lantern

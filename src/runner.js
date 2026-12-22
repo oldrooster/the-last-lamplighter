@@ -36,7 +36,7 @@ export class DashSim {
 
   reset() {
     Object.assign(this, {
-      z: 0, x: 0, y: 0, vy: 0, lane: 1, grounded: true, coyote: 0, buffer: 0, held: false,
+      z: 0, x: 0, y: 0, vy: 0, lane: 1, grounded: true, coyote: 0, buffer: 0, airLeft: 0, held: false,
       boost: 0, stumble: 0, safe: 0, boulder: DASH.gap, time: 0, done: false, falling: false,
     });
     this.hit = new Set();
@@ -75,6 +75,9 @@ export class DashSim {
     if (this.grounded && floor === 0) this.coyote = MOVE.coyote;
     if (this.buffer > 0 && (this.grounded || this.coyote > 0) && !this.falling) {
       this.vy = MOVE.jump; this.grounded = false; this.coyote = 0; this.buffer = 0; e.jumped = true;
+      this.airLeft = MOVE.airJumps;
+    } else if (this.buffer > 0 && !this.grounded && this.airLeft > 0 && !this.falling) {
+      this.vy = MOVE.jump2; this.buffer = 0; this.airLeft--; e.jumped = e.airJump = true; // a second jump, with the Boots
     }
     if (!this.grounded || floor < 0) {
       this.grounded = false;

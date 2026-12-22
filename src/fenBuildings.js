@@ -186,22 +186,73 @@ export function boathouse() {
   for (let x = -W / 2 + 0.35; x < W / 2 - 0.25; x += 0.5) b.add(new THREE.BoxGeometry(0.08, H - 0.1, 0.05).translate(x, H / 2, -D / 2 - 0.025), '#4a3a2a');
   for (let z = -D / 2 + 0.35; z < D / 2 - 0.25; z += 0.5) for (const sx of [-1, 1]) b.add(new THREE.BoxGeometry(0.05, H - 0.1, 0.08).translate(sx * (W / 2 + 0.025), H / 2, z), '#4a3a2a');
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.add(new THREE.BoxGeometry(0.26, H + 0.1, 0.26).translate(sx * (W / 2 + 0.05), H / 2, sz * (D / 2 + 0.05)), '#3a2c20');
-  // The big doors: two leaves of planks, each with a Z brace, and a frame.
+  // The big doors: two leaves of planks, each with a Z brace, hung on hinges at the sides so they
+  // can swing open; and the frame round them. Behind them, the dark inside.
   const dw = 2.8, dh = 2.7, front = D / 2 + 0.06;
-  for (const sx of [-1, 1]) {
-    b.as('planks');
-    for (let k = 0; k < 4; k++) b.add(new THREE.BoxGeometry(dw / 8 - 0.02, dh, 0.08).translate(sx * (dw / 16 + (k * dw) / 8), dh / 2, front), k % 2 ? '#4a3828' : '#3e2f22');
-    b.as('bark');
-    for (const y of [0.35, dh - 0.35]) b.add(new THREE.BoxGeometry(dw / 2 - 0.1, 0.16, 0.06).translate(sx * dw / 4, y, front + 0.07), '#33271c');
-    b.add(new THREE.BoxGeometry(0.14, Math.hypot(dw / 2 - 0.2, dh - 0.7), 0.05).rotateZ(-sx * Math.atan2(dw / 2 - 0.2, dh - 0.7)).translate(sx * dw / 4, dh / 2, front + 0.075), '#33271c');
-  }
+  const leaves = [-1, 1].map((sx) => {
+    const lb = new Batch(), hinge = new THREE.Group();
+    hinge.position.set(sx * dw / 2, 0, front);
+    lb.as('planks');
+    for (let k = 0; k < 4; k++) lb.add(new THREE.BoxGeometry(dw / 8 - 0.02, dh, 0.08).translate(-sx * (dw / 16 + (k * dw) / 8), dh / 2, 0), k % 2 ? '#4a3828' : '#3e2f22');
+    lb.as('bark');
+    for (const y of [0.35, dh - 0.35]) lb.add(new THREE.BoxGeometry(dw / 2 - 0.1, 0.16, 0.06).translate(-sx * dw / 4, y, 0.07), '#33271c');
+    lb.add(new THREE.BoxGeometry(0.14, Math.hypot(dw / 2 - 0.2, dh - 0.7), 0.05).rotateZ(sx * Math.atan2(dw / 2 - 0.2, dh - 0.7)).translate(-sx * dw / 4, dh / 2, 0.075), '#33271c');
+    lb.as('plain');
+    for (const y of [0.35, dh - 0.35]) lb.add(new THREE.BoxGeometry(0.3, 0.1, 0.04).translate(-sx * 0.15, y, 0.12), '#2a2622'); // hinges
+    hinge.add(lb.mesh({}, 'boathouse door'));
+    g.add(hinge);
+    return { hinge, sx };
+  });
+  const inside = new THREE.Mesh(new THREE.BoxGeometry(dw, dh, 0.02).translate(0, dh / 2, D / 2 + 0.015), new THREE.MeshBasicMaterial({ color: '#0d0b09' }));
+  g.add(inside);
+  b.as('bark');
   b.add(new THREE.BoxGeometry(dw + 0.5, 0.22, 0.2).translate(0, dh + 0.13, front + 0.02), '#3a2c20');
   for (const sx of [-1, 1]) b.add(new THREE.BoxGeometry(0.2, dh + 0.2, 0.2).translate(sx * (dw / 2 + 0.12), dh / 2, front + 0.02), '#3a2c20');
-  // Chains across the doors, and the padlock.
-  b.as('plain');
-  for (const [a, z] of [[0.5, 0.16], [-0.5, 0.2]]) for (let k = -6; k <= 6; k++) b.add(new THREE.TorusGeometry(0.07, 0.022, 4, 8).rotateY(k % 2 ? Math.PI / 2 : 0).translate(k * 0.13, 0, 0).rotateZ(a).translate(0, 1.4, front + z), '#5c5c5e');
-  b.add(new THREE.BoxGeometry(0.4, 0.45, 0.16).translate(0, 1.32, front + 0.3), '#8a7a4a');
-  b.add(new THREE.TorusGeometry(0.13, 0.04, 5, 10, Math.PI).translate(0, 1.55, front + 0.3), '#6a6a6a');
+  // Chains across the doors, and the padlock: they fall away when the boathouse opens.
+  const cb = new Batch().as('plain');
+  for (const [a, z] of [[0.5, 0.16], [-0.5, 0.2]]) for (let k = -6; k <= 6; k++) cb.add(new THREE.TorusGeometry(0.07, 0.022, 4, 8).rotateY(k % 2 ? Math.PI / 2 : 0).translate(k * 0.13, 0, 0).rotateZ(a).translate(0, 1.4, front + z), '#5c5c5e');
+  cb.add(new THREE.BoxGeometry(0.4, 0.45, 0.16).translate(0, 1.32, front + 0.3), '#8a7a4a');
+  cb.add(new THREE.TorusGeometry(0.13, 0.04, 5, 10, Math.PI).translate(0, 1.55, front + 0.3), '#6a6a6a');
+  const chains = cb.mesh({}, 'boathouse chains');
+  g.add(chains);
+  // Hazel's Boots, on an old crate just inside the doors, glowing faintly.
+  const boots = new THREE.Group();
+  boots.position.set(0, 0, D / 2 + 0.55);
+  const crate = new Batch().as('planks');
+  crate.add(new THREE.BoxGeometry(0.9, 0.5, 0.7).translate(0, 0.25, 0), '#6e5236');
+  crate.as('bark').add(new THREE.BoxGeometry(0.94, 0.08, 0.74).translate(0, 0.48, 0), '#4a3826'); // (its lid)
+  boots.add(crate.mesh({}, 'boots crate'));
+  const pair = new THREE.Group();
+  pair.position.y = 0.52;
+  const leather = new THREE.MeshStandardMaterial({ color: '#7a4a26', roughness: 0.6, emissive: '#ff9a3a', emissiveIntensity: 0.25 });
+  const trim = new THREE.MeshStandardMaterial({ color: '#d8a640', metalness: 0.7, roughness: 0.3, emissive: '#ffb050', emissiveIntensity: 0.6 });
+  for (const sx of [-1, 1]) {
+    const boot = new THREE.Group();
+    boot.position.x = sx * 0.17;
+    boot.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.2).translate(0, 0.21, 0), leather));
+    boot.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.34).translate(0, 0.07, 0.07), leather));
+    boot.add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.06, 10).translate(0, 0.42, 0), trim));
+    boot.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.36).translate(0, 0.02, 0.07), trim));
+    for (const y of [0.18, 0.3]) boot.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.03).translate(sx * 0.08, y, 0.11), trim)); // buckles
+    pair.add(boot);
+  }
+  boots.add(pair);
+  const shine = new THREE.PointLight('#ffb060', 3, 4, 1.6);
+  shine.position.y = 1.2;
+  boots.add(shine);
+  boots.visible = false;
+  g.add(boots);
+  g.userData = {
+    /** Swings the doors open (0 shut, 1 wide open) and lets the chains fall away. */
+    open(k) {
+      for (const l of leaves) l.hinge.rotation.y = l.sx * k * 1.9;
+      chains.visible = k <= 0;
+    },
+    /** Shows the crate, and the Boots on it unless she has taken them. */
+    showBoots(waiting) { boots.visible = true; pair.visible = waiting; shine.visible = waiting; },
+    /** Turns the boots slowly while they wait on their crate. */
+    update(t) { pair.rotation.y = Math.sin(t * 0.8) * 0.4; pair.position.y = 0.53 + Math.sin(t * 2) * 0.02; },
+  };
   // The roof, and a little cupola with a fish for a weathervane.
   roof(b, { w: W, d: D, h: 2.1, y: H, over: 0.5, col: '#3a3e3c', tile: '#434846', ridge: '#2a2c2c', gable: '#5d4a36', gableKind: 'planks', rows: 6, skip: [4] });
   b.as('planks').add(new THREE.BoxGeometry(0.9, 0.8, 0.9).translate(0.8, H + 2.4, 0), '#5d4a36');

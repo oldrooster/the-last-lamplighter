@@ -106,11 +106,16 @@ export function buildFen() {
   candle.position.set(PLACES.hut.door.x, hy + 1.6, PLACES.hut.door.z);
   scene.add(candle);
 
-  // --- Hazel's boathouse, locked --------------------------------------------------
+  // --- Hazel's boathouse: locked, until the swamp's three games are done ------------------
   const bh = new THREE.Group();
   bh.position.set(PLACES.boathouse.x, groundAt(PLACES.boathouse.x, PLACES.boathouse.z) - 0.3, PLACES.boathouse.z);
   bh.rotation.y = Math.atan2(PLACES.boathouse.door.x - PLACES.boathouse.x, PLACES.boathouse.door.z - PLACES.boathouse.z);
-  bh.add(boathouse());
+  const bhouse = boathouse(), doors = { k: 0, to: 0 };
+  bh.add(bhouse);
+  updates.push((t, dt) => {
+    if (doors.k !== doors.to) { doors.k = Math.min(doors.to, doors.k + dt * 0.45); bhouse.userData.open(doors.k * doors.k * (3 - 2 * doors.k)); }
+    bhouse.userData.update(t);
+  });
   scene.add(bh);
 
   // --- The dock: a jetty out into the water, and a raft tied up ------------------
@@ -249,6 +254,14 @@ export function buildFen() {
     /** Light a lantern post. */
     lightPost(i) { const p = posts[i]; p.lit = true; p.halo.visible = true; p.fire.material.emissiveIntensity = 3.2; },
     isLit: (i) => posts[i].lit,
+    /** Opens Hazel's boathouse: the chains fall and the doors swing wide (at once, if `now`). `waiting`: the Boots are still inside. */
+    openBoathouse(now, waiting) {
+      doors.to = 1;
+      if (now) { doors.k = 1; bhouse.userData.open(1); }
+      bhouse.userData.showBoots(waiting);
+    },
+    /** She has taken the Boots. */
+    takeBoots() { bhouse.userData.showBoots(false); },
     /** Day or night. Returns how the Fen's air and light look, for main.js to blend into the Meadow's. */
     setTime(day) {
       const p = day

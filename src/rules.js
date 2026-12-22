@@ -25,6 +25,7 @@ export const freshSave = () => ({
   meadowCoins: [], // ids of the Meadow's flame coins already picked up
   gateOpen: false,
   westOpen: false, // the West Gate, beyond the Meadow's wall
+  boots: false, // Hazel's Boots, from her boathouse: a second jump in mid-air
   fenCoins: [], // the Lantern Fen's flame coins picked up
   fenLit: [], // the Fen's lantern posts lit (by their number)
   notes: [], // Hazel's notes found

@@ -161,7 +161,11 @@ the air itself is misty out there.
   where Hazel left Wren a note.
 - **Three archways**: the Sunken Bell Tower (west), the Ferry Race (east, at the dock) and the
   Wisp Chase (north, in a ring of standing stones).
-- **Hazel's boathouse** (north-west) is padlocked. Finishing all three swamp games opens it: the Boots.
+- **Hazel's boathouse** (north-west) is padlocked. Finishing all three swamp games opens it: the
+  chains fall and the doors swing open. On a crate inside are **Hazel's Boots**: a second jump in
+  mid-air (press jump again), about 4.4 m in all against 2.1 m. They work in every game, and every
+  secret ember (3.2 to 4.4 m up) is in reach with them and out of reach without
+  (`test/boots.test.js`). The mill's secret came down from 5 m to 4.2 m for this.
 - **A fallen causeway** leads north out of the swamp, for later (six embers or the Boots).
 - **The Sunken Bell Tower** (west), a puzzle climb inside a flooded tower, open to the sky.
   Three bells hang inside, each with a rope and a coloured tuft to grab. Walking (or swimming)
@@ -205,7 +209,6 @@ No enemies yet.
 
 - Flicker's hints along the way.
 - More of Hazel's notes to find.
-- The Boots, and coming back for the hidden ember.
 - Each new area relights a lantern and visibly pushes the fog back.
 - More game styles (puzzle, chase, stealth, race, flying...).
 - Enemies.

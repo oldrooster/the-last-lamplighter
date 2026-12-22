@@ -24,6 +24,8 @@ export const MOVE = {
   radius: 0.32,
   height: 1.45,
   step: 0.35, // walks up anything lower than this without jumping
+  airJumps: 0, // jumps she can make in mid-air: 1 once she has Hazel's Boots (main.js sets it)
+  jump2: 11.5, // the mid-air jump's take-off speed: together, about 4.4 m
 };
 
 /**
@@ -119,6 +121,7 @@ export class Body {
     this.queued = 0; // time left on a buffered jump press
     this.held = false; // jump button is down
     this.jumping = false; // rising from a jump that can still be cut short
+    this.airLeft = 0; // mid-air jumps left before she lands
   }
 
   place(x, y, z) {
@@ -152,6 +155,7 @@ export class Body {
 
     this.queued -= dt;
     this.air = this.grounded ? 0 : this.air + dt;
+    if (this.grounded) this.airLeft = m.airJumps;
 
     // Run.
     const accel = (this.grounded ? m.groundAccel : m.airAccel) * dt;
@@ -170,6 +174,13 @@ export class Body {
       this.air = m.coyote;
       this.queued = 0;
       events.jumped = true;
+    } else if (this.queued > 0 && !this.grounded && this.airLeft > 0) {
+      // A second jump, in mid-air (with the Boots).
+      v.y = m.jump2;
+      this.jumping = true;
+      this.airLeft--;
+      this.queued = 0;
+      events.jumped = events.airJump = true;
     }
     if (this.jumping && !this.held && v.y > 0) { v.y *= m.cut; this.jumping = false; }
     if (v.y <= 0) this.jumping = false;
@@ -234,5 +245,23 @@ export function jumpHeight(hold, dt = 1 / 120) {
     top = Math.max(top, body.pos.y);
     if (t > 0.05 && body.grounded) break;
   }
+  return top;
+}
+
+/** How high a held jump and then a held mid-air jump at the top of it go, with the Boots (for tests). */
+export function doubleJumpHeight(dt = 1 / 120) {
+  const keep = MOVE.airJumps;
+  MOVE.airJumps = 1;
+  const body = new Body(0, 0, 0), world = { solids: [], groundAt: () => 0 };
+  body.step(dt, { x: 0, z: 0 }, world);
+  body.pressJump();
+  let top = 0, again = false;
+  for (let t = 0; t < 4; t += dt) {
+    if (!again && t > 0.1 && body.vel.y <= 0) { body.releaseJump(); body.pressJump(); again = true; }
+    body.step(dt, { x: 0, z: 0 }, world);
+    top = Math.max(top, body.pos.y);
+    if (t > 0.05 && body.grounded) break;
+  }
+  MOVE.airJumps = keep;
   return top;
 }

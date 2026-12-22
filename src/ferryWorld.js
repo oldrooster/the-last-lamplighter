@@ -198,7 +198,7 @@ export class FerrySim {
 
   reset() {
     const s = this.river.start;
-    Object.assign(this, { x: s.x, z: s.z, yaw: s.yaw, vx: 0, vz: 0, hop: 0, vy: 0, held: false, safe: 0, time: 0, at: 0, got: new Set(), done: false });
+    Object.assign(this, { x: s.x, z: s.z, yaw: s.yaw, vx: 0, vz: 0, hop: 0, vy: 0, airLeft: 0, held: false, safe: 0, time: 0, at: 0, got: new Set(), done: false });
     this.at = nearestMain(this.river, this.x, this.z);
   }
 
@@ -210,7 +210,12 @@ export class FerrySim {
   get feet() { return RAFT.deck + this.hop; }
 
   /** Jump: she hops up on the raft, to reach the coins hanging over the water. */
-  pressJump() { this.held = true; if (this.hop === 0) { this.vy = MOVE.jump; return true; } return false; }
+  pressJump() {
+    this.held = true;
+    if (this.hop === 0) { this.vy = MOVE.jump; this.airLeft = MOVE.airJumps; return true; }
+    if (this.airLeft > 0) { this.vy = MOVE.jump2; this.airLeft--; return true; } // a second hop, with the Boots
+    return false;
+  }
   releaseJump() { this.held = false; if (this.vy > 0) this.vy *= MOVE.cut; }
 
   /**

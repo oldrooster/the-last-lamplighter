@@ -94,7 +94,7 @@ export default {
     { path: 0.3 },
     { path: 4.5, left: 90 },
     { path: 2, rise: 1.2 },
-    { secret: { side: -4.5, height: 5 } },
+    { secret: { side: -4.5, height: 4.2 } },
     { finish: true },
   ],
 };

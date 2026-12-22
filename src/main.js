@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Body, floorBelow, turn, toLocal } from './physics.js';
+import { Body, floorBelow, turn, toLocal, MOVE } from './physics.js';
 import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT, LANE, keepOnDyke } from './meadow.js';
 import { GAMES } from './zone.js';
 import { buildDash, DashSim, DASH } from './runner.js';
@@ -158,6 +158,12 @@ for (const c of fen.coins) if (save.fenCoins.includes(c.id)) c.mesh.visible = fa
 for (const i of save.fenLit) fen.lightPost(i);
 if (save.gateOpen) meadow.gate.unlock(true);
 if (save.westOpen) meadow.west.unlock(true);
+// Hazel's Boots: her boathouse opens once the swamp's three games are done; inside, a second jump in mid-air.
+const swampDone = () => FEN_GAMES.every((g) => save.embers[g.id]?.finish);
+let boathouseOpen = swampDone();
+if (boathouseOpen) fen.openBoathouse(true, !save.boots);
+MOVE.airJumps = save.boots ? 1 : 0;
+wren.setBoots(save.boots);
 if (save.embers.wood?.secret) wood.hideSecret();
 if (save.embers.cave?.secret) cave.hideSecret();
 if (save.embers.mill?.secret) mill.hideSecret();
@@ -216,7 +222,9 @@ function goal() {
   const n = emberCount(save);
   if (place === 'fen') {
     if (!save.notes.includes('fen-hut')) return save.fenLit.length < 3 ? (save.flicker ? 'Flicker can light the dark lantern posts. Find the way through the fog.' : 'Light the dark lantern posts to find the way through the fog.') : 'Someone lived in a hut out on the water, to the east. Wait for low tide.';
-    return 'Light the swamp\'s three lanterns, and Hazel\'s boathouse will open.';
+    if (!boathouseOpen) return 'Light the lanterns of the swamp\'s three games, and Hazel\'s boathouse will open.';
+    if (!save.boots) return 'Hazel\'s boathouse is open, out to the north-west. See what she left there for you.';
+    return 'With Hazel\'s Boots, go back for the secret embers. Or take the path west, to the West Gate.';
   }
   if (!n) return 'Find the way into the Whispering Wood, to the west.';
   if (!save.gateOpen && n < GATE_EMBERS) return `The sealed gate in the north needs ${GATE_EMBERS} embers. You have ${n}.`;
@@ -436,6 +444,27 @@ function playFen(dt) {
     hud();
   });
 
+  // Once the swamp's three games are done, the boathouse opens; inside, on a crate, are Hazel's Boots.
+  if (!boathouseOpen && swampDone()) {
+    boathouseOpen = true;
+    fen.openBoathouse(false, !save.boots);
+    sfx.gate();
+    toast('<b>A clank, out to the north-west…</b>The chains on Hazel’s boathouse have fallen away. Its doors are swinging open.', 5, true);
+    hud();
+  }
+  if (boathouseOpen && !save.boots && Math.hypot(lp.x - FEN_PLACES.boathouse.door.x, lp.z - FEN_PLACES.boathouse.door.z) < 2.6) {
+    save.boots = true;
+    persist();
+    nearFen = 'boathouse'; // (so the empty-boathouse line doesn't cover this one)
+    MOVE.airJumps = 1;
+    wren.setBoots(true);
+    fen.takeBoots();
+    sfx.ember();
+    if (save.flicker) flicker.visit(body.pos, 1.0);
+    toast(`<b>Hazel’s Boots!</b>${input.touch ? 'Tap Jump again' : 'Press jump again'} in mid-air to jump a second time, twice as high. There are secret embers high up in every game: go back and find them!`, 7, true);
+    hud();
+  }
+
   // The ferryman's hut, the boathouse, the fallen causeway, and the games.
   const at = (p, r) => Math.hypot(lp.x - p.x, lp.z - p.z) < r;
   let here = null;
@@ -446,7 +475,8 @@ function playFen(dt) {
   if (here !== nearFen) {
     nearFen = here;
     if (here === 'hut') return showNote();
-    if (here === 'boathouse') toast('<b>Hazel’s boathouse</b>Chained shut, with a heavy padlock. Something inside is very important…', 4);
+    if (here === 'boathouse' && !boathouseOpen) toast('<b>Hazel’s boathouse</b>Chained shut, with a heavy padlock. Light the lanterns of the swamp’s three games, and it will open.', 4);
+    if (here === 'boathouse' && boathouseOpen && save.boots) toast('<b>Hazel’s boathouse</b>Just her old boat inside now, and the smell of lamp oil.', 3);
     if (here === 'causeway') toast('The old causeway north has fallen into the swamp. It’s far too far to jump… for now.', 4);
     const g = FEN_GAMES.find((x) => x.id === here);
     if (g) { if (g.ready) openCard(g.id); else toast(`<b>${g.name}</b>Coming soon. The way in is boarded up… for now.`, 3.5); }
