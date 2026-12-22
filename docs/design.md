@@ -313,6 +313,8 @@ temple.
   - A tip appears the first time each new thing happens (a pit filled, the button, the raft…).
   - Lighting the great lantern on top: scratched in the stone beside it, fresh, is an arrow
     pointing north and the letter **H**. Hazel was here.
+- When all three jungle games are done, the jungle's great lantern on top of the temple in the
+  clearing lights up too.
   - 14 coins, target 150 s (the test's perfect solution takes 50 s).
   - `src/temple.js` draws it. The tests play the whole temple through with the real physics
     (walking and pushing), and check each rule: stones blocked by walls and sand, pits filled,

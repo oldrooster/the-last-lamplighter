@@ -1162,7 +1162,10 @@ function backToJungle() {
   if (run.lit) {
     run.lit = false;
     sfx.ember();
-    setTimeout(() => toast(`<b>A lantern is lit!</b>The lantern by ${g.name} blazes into life.`, 5), 600);
+    const all = JUNGLE_GAMES.every((x) => save.embers[x.id]?.finish);
+    setTimeout(() => toast(all
+      ? `<b>The jungle is lit!</b>The lantern by ${g.name} blazes into life, and up on the temple, the jungle’s great lantern flares into light.`
+      : `<b>A lantern is lit!</b>The lantern by ${g.name} blazes into life.`, 5), 600);
   }
 }
 

@@ -212,9 +212,14 @@ export function buildJungle() {
   }
   scene.add(tb.mesh({}, 'jungle temple'));
   solids.push(...tsol);
-  const great = greatLantern(false);
-  great.position.set(TEMPLE.x, topY, TEMPLE.z);
-  scene.add(great);
+  const great = greatLantern(false), greatLit = greatLantern(true);
+  for (const g of [great, greatLit]) { g.position.set(TEMPLE.x, topY, TEMPLE.z); scene.add(g); }
+  greatLit.visible = false;
+  // (lit once all three of the jungle's games are done)
+  const greatGlow = new THREE.PointLight('#ffb062', 0, 40, 1.3);
+  greatGlow.position.set(TEMPLE.x, topY + 6.4, TEMPLE.z);
+  scene.add(greatGlow);
+  updates.push((t) => { if (greatLit.visible) greatLit.userData.flicker(t); });
   solids.push({ kind: 'cyl', x: TEMPLE.x, z: TEMPLE.z, r: 0.6, bottom: topY - 1, top: topY + 8 });
 
   // --- The games' archways, overgrown ----------------------------------------------------------
@@ -441,6 +446,12 @@ export function buildJungle() {
         : { fog: '#1c2a22', density: 0.038, hemi: ['#5a7a6a', '#101a12', 0.7], sun: ['#a8c0e0', 0.45], exposure: 1.15 };
     },
     /** The games' archways show the embers earned. */
-    setProgress(save) { for (const en of entrances) en.set(save.embers[en.game.id] ?? {}, !!save.embers[en.game.id]?.finish); },
+    setProgress(save) {
+      for (const en of entrances) en.set(save.embers[en.game.id] ?? {}, !!save.embers[en.game.id]?.finish);
+      const all = JUNGLE_GAMES.every((g) => save.embers[g.id]?.finish);
+      greatLit.visible = all;
+      great.visible = !all;
+      greatGlow.intensity = all ? 60 : 0;
+    },
   };
 }
