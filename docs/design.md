@@ -234,6 +234,12 @@ Walk** and **The Lost Temple**, still coming soon: for now they say the way in i
   front of a swing to fly furthest; anywhere from about a third of the way up to the top works. One
   gorge has two vines: let go of the first and catch the second in the air. Coins hang along the
   swings. Falling costs a heart and goes back to the last lantern, as in the Whispering Wood.
+  - It is long (about 400 m, 100 coins, 9 lanterns, par 150 s) and gets harder the further Wren
+    goes from the Meadow, in four stretches, each announced at its first lantern: **the edge of the
+    canopy** (short gorges, one slow monkey), **the deep canopy** (a climb, a fog-thrower, two
+    vines over one gorge), **the heart of the jungle** (wider gorges, vines that swing less high
+    so the timing is tighter, quicker monkeys and throwers) and **the far canopy** (three vines
+    over one gorge, two throwers at once, the fastest monkeys).
   - **The fog-possessed monkeys**, the first real enemies: grey, with glowing violet eyes, cross
     brows, and fog streaming off them. *Prowlers* scamper from side to side across some decks,
     hopping: slip past on the other side, or jump over them. *Throwers* sit up in the trees beside

@@ -858,6 +858,8 @@ function playRun(dt) {
       run.checkpoint = i;
       view.lightCheckpoint(i);
       sfx.checkpoint();
+      // (some lanterns mark a new, harder stretch of the course)
+      if (course.checkpoints[i].say) toast(...course.checkpoints[i].say);
     }
   }
 

@@ -66,7 +66,7 @@ export function buildCourse(level) {
         }
         // Fog-possessed monkeys, scampering from side to side across the path.
         for (let i = 0; i < (p.monkeys ?? 0); i++) {
-          c.monkeys.push({ kind: 'prowl', f, lz: -((i + 0.5) * p.path) / p.monkeys, y, half: w / 2 - 0.6, phase: i * 1.9 + c.monkeys.length });
+          c.monkeys.push({ kind: 'prowl', f, lz: -((i + 0.5) * p.path) / p.monkeys, y, half: w / 2 - 0.6, phase: i * 1.9 + c.monkeys.length, speed: p.speed ?? MONKEY.speed });
         }
         advance(p.path);
       } else {
@@ -90,7 +90,7 @@ export function buildCourse(level) {
       const top = Math.max(y0, y) + VINE.length + VINE.above;
       for (let i = 0; i < n; i++) {
         const lz = -((i + 0.5) * gap) / n, [x, z] = toWorld(f, 0, lz);
-        const v = { f, lz, x, z, y: top, L: VINE.length, phase: c.vines.length * 1.7 + 0.6, from: dist, to: dist + gap, chain: i, of: n, coins: [] };
+        const v = { f, lz, x, z, y: top, L: VINE.length, phase: c.vines.length * 1.7 + 0.6, amp: p.amp ?? VINE.amp, from: dist, to: dist + gap, chain: i, of: n, coins: [] };
         stillVine(v);
         c.vines.push(v);
         // Coins along the swing, where she will be as she swings through.
@@ -105,7 +105,7 @@ export function buildCourse(level) {
     } else if ('thrower' in p) {
       // A monkey up in a tree beside the path, throwing fog.
       const t = p.thrower, spot = at(f, t.side, -(t.ahead ?? 0), y + MONKEY.perch);
-      c.monkeys.push({ kind: 'throw', f, ...spot, side: t.side });
+      c.monkeys.push({ kind: 'throw', f, ...spot, side: t.side, every: t.every ?? MONKEY.every });
     } else if ('gap' in p && !('stones' in p) && !('gears' in p)) {
       const y0 = y;
       y += p.rise ?? 0;
@@ -183,7 +183,7 @@ export function buildCourse(level) {
       // The lever that opens the sluice: the wheel turns, and everything in the mill starts moving.
       c.lever = { ...at(f, W / 2 - 0.4, -0.5), yaw: f.yaw, dist: dist + 0.5 };
     } else if ('checkpoint' in p) {
-      c.checkpoints.push({ ...at(f, 0, -0.5), yaw: f.yaw, dist: dist + 0.5 });
+      c.checkpoints.push({ ...at(f, 0, -0.5), yaw: f.yaw, dist: dist + 0.5, say: p.say });
     } else if ('secret' in p) {
       const side = p.secret.side ?? 6, top = y + (p.secret.height ?? 4.4), spot = at(f, side, 2);
       c.solids.push({ kind: 'cyl', x: spot.x, z: spot.z, r: 1.1, bottom: y - 12, top, look: 'pillar' });
@@ -304,7 +304,7 @@ export class CourseSim {
           const p = body.pos, v = body.vel;
           this.balls.push({ x0: m.x, y0: m.y + 0.6, z0: m.z, tx: p.x + v.x * BALL.lead, ty: p.y, tz: p.z + v.z * BALL.lead, t: 0, from: m });
           this.events.push({ type: 'throw', x: m.x, y: m.y, z: m.z });
-          m.cool = MONKEY.every;
+          m.cool = m.every;
         }
       } else if (near && m.cool <= 0) m.wind = MONKEY.wind;
     }
@@ -340,7 +340,7 @@ export class CourseSim {
   swing(dt, body) {
     const h = this.hold, v = h.vine;
     h.r = Math.min(v.L - VINE.grip, h.r + VINE.slide * dt);
-    swingStep(v, h.r, VINE.amp, dt);
+    swingStep(v, h.r, v.amp, dt);
     this.#hang(body);
   }
 

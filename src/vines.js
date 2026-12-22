@@ -88,7 +88,7 @@ export function flingOff(v, a, r, w) {
 
 /** A prowling monkey now: where it is (world), which way it faces across the path (-1, 0, 1). */
 export function prowlAt(m, t) {
-  const w = MONKEY.speed / m.half, s = Math.sin(w * t + m.phase), u = Math.max(-1, Math.min(1, s * 1.3));
+  const w = (m.speed ?? MONKEY.speed) / m.half, s = Math.sin(w * t + m.phase), u = Math.max(-1, Math.min(1, s * 1.3));
   const moving = Math.abs(u) < 1;
   const [x, z] = toWorld(m.f, m.half * u, m.lz);
   return { x, y: m.y + (moving ? Math.abs(Math.sin(w * t * 3 + m.phase)) * 0.3 : 0), z, face: moving ? Math.sign(Math.cos(w * t + m.phase)) : 0 };

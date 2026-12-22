@@ -32,7 +32,7 @@ function cross(first, release) {
   const sim = new CourseSim(course), body = new Body();
   const { sp, dir } = along(first.from - 2.5);
   body.place(sp.x, sp.y + 0.05, sp.z);
-  let t = 0, leapt = false, grabs = 0;
+  let t = 0, leapt = false, grabs = 0, was = first.a;
   const last = course.vines.find((v) => v.from === first.from && v.chain === v.of - 1);
   while (t < 15) {
     sim.update(DT, body);
@@ -41,7 +41,9 @@ function cross(first, release) {
       const v = sim.hold.vine;
       if (v.w > 0 && v.a >= release) sim.letGo(body);
     } else {
-      if (!leapt && first.a < -0.25 && first.w < 0) leapt = true;
+      // (set off just as the vine swings back past -0.25, not part way through a swing)
+      if (!leapt && was >= -0.25 && first.a < -0.25 && first.w < 0) leapt = true;
+      was = first.a;
       const at = course.spine[nearestOnPath(course, body.pos.x, body.pos.z)];
       if (leapt && body.grounded && at.dist > first.from - 0.4 && at.dist < first.from) body.pressJump();
       body.step(DT, leapt ? dir : { x: 0, z: 0 }, course);

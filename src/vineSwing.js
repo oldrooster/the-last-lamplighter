@@ -55,7 +55,7 @@ function deck(b, rand, s, trunk, lift) {
 function stump(b, rand, s) {
   const w = s.max[0] - s.min[0], cx = (s.min[0] + s.max[0]) / 2, cz = (s.min[2] + s.max[2]) / 2, y = s.max[1];
   b.as('bark');
-  put(b, s, new THREE.CylinderGeometry(w * 0.55, w * 0.75, 24, 8).translate(0, -12.25, 0), '#5e4e3c', cx, y, cz, rand() * 6);
+  put(b, s, new THREE.CylinderGeometry(w * 0.55, w * 0.75, 24, 8).translate(0, -12.3, 0), '#5e4e3c', cx, y, cz, rand() * 6);
   b.as('plain');
   put(b, s, new THREE.CylinderGeometry(w * 0.55, w * 0.55, 0.05, 8).translate(0, -0.2, 0), '#b08a5a', cx, y + 0.17, cz, rand() * 6); // (the cut top, with its rings)
   put(b, s, new THREE.CylinderGeometry(w * 0.3, w * 0.3, 0.05, 8).translate(0, -0.2, 0), '#8f6c44', cx, y + 0.19, cz, rand() * 6);
@@ -146,7 +146,14 @@ export function buildVines(course) {
 
   // --- Giant trees either side, rising out of the mist ------------------------------
   // (their trunks start under the mist, and they are tall: the crowns spread far overhead, a canopy above the canopy)
-  for (const t of course.trees) giantTree(b, rand, t.x, t.y - 8, t.z, 1.8 + rand() * 0.25);
+  const grown = [];
+  for (const t of course.trees) {
+    const size = 1.8 + rand() * 0.25;
+    // (where the path doubles back, two trees can stand too close: their trunks would clash)
+    if (grown.some((g) => Math.hypot(g.x - t.x, g.z - t.z) < 1.4 * (g.size + size))) continue;
+    grown.push({ x: t.x, z: t.z, size });
+    giantTree(b, rand, t.x, t.y - 8, t.z, size);
+  }
   // Further out, a wall of them in the fog.
   let next = -10;
   for (const sp of [{ ...course.spine[0], dist: -12 }, ...course.spine]) {
