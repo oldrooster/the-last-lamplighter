@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { flyBoots } from './bootsFlight.js';
-import { Body, floorBelow, turn, toLocal, MOVE } from './physics.js';
+import { Body, floorBelow, turn, toLocal, toWorld, MOVE } from './physics.js';
 import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT, LANE, keepOnDyke } from './meadow.js';
 import { GAMES } from './zone.js';
 import { buildDash, DashSim, DASH } from './runner.js';
@@ -57,7 +57,7 @@ const vineSim = new CourseSim(vineCourse);
 const PATHS = {
   wood: { level: woodLevel, course, view: wood, sim, cam: { up: 4.3, back: 7.8 }, start: 'Reach the great lantern!' },
   mill: { level: millLevel, course: millCourse, view: mill, sim: millSim, cam: { up: 3.6, back: 7.0 }, start: 'Pull the lever, then climb!' },
-  vines: { level: vineLevel, course: vineCourse, view: vineView, sim: vineSim, cam: { up: 4.2, back: 8.4 }, start: 'Jump to grab a vine. Jump again to let go!' },
+  vines: { level: vineLevel, course: vineCourse, view: vineView, sim: vineSim, cam: { up: 2.6, back: 13 }, start: 'Jump to grab a vine. Jump again to let go!' },
 };
 let pc = PATHS.wood; // the path game being played (or last played)
 // The Fen lies north of the Meadow, in the same world: one scene, one sky, one sun.
@@ -795,8 +795,8 @@ function openCard(id) {
   $('c-title').textContent = level.name;
   $('c-go').textContent = PLAY[id].go;
   $('c-blurb').textContent = level.blurb + (id === 'vines' ? (input.touch
-    ? ' Tap Jump to leap at a vine and grab it. Tap Jump again to let go: let go as you swing up and forwards to fly furthest.'
-    : ' Jump (Space) at a vine to grab it. Press Space again to let go: let go as you swing up and forwards to fly furthest.')
+    ? ' Move left and right to run. Tap Jump at a vine to grab it, and again to let go.'
+    : ' Left and right (A, D or the arrows) to run. Space at a vine to grab it, and again to let go.')
     : id !== 'cave' ? '' : input.touch
     ? ' Swipe left or right, or tap either side of the screen, to change lanes. Swipe up or tap Jump to jump.'
     : ' Left and right (A, D or the arrows) change lanes. Space to jump.');
@@ -854,10 +854,13 @@ function playRun(dt) {
   if (!run.started && (m.x || m.y || body.held)) run.started = true;
   if (run.started && !run.over) run.time += dt;
 
-  // Forwards is along the path, however it bends.
-  const [wx, wz] = turn(run.yaw, m.x, -m.y);
+  // Forwards is along the path, however it bends. Seen from the side, left and right run her
+  // back and forth along it, and that is all.
+  const sideOn = !!pc.level.side;
+  const [wx, wz] = sideOn ? turn(course.spine[run.at].yaw, 0, -m.x) : turn(run.yaw, m.x, -m.y);
   if (course.vines.length) stepSwing(dt, { x: wx, z: wz }, course, sim);
   else stepBody(dt, { x: wx, z: wz }, course, (s) => sim.update(s, body));
+  if (sideOn) keepOnLine(course.spine[run.at]);
   for (const e of sim.events.splice(0)) {
     if (e.type === 'throw') sfx.chatter();
     else { sfx.splat(); view.puff(e.x, e.y, e.z); }
@@ -922,6 +925,7 @@ function playRun(dt) {
   // The finish line.
   if (here.dist >= course.finish.dist && !run.over) finishRun();
 
+  if (sideOn) return sideCamera(dt, here);
   // Camera: behind and above, turning gently to follow the bends just ahead.
   const ahead = course.spine[Math.min(course.spine.length - 1, run.at + 6)];
   run.yaw += Math.atan2(Math.sin(ahead.yaw - run.yaw), Math.cos(ahead.yaw - run.yaw)) * (1 - Math.exp(-dt * 2.5));
@@ -938,6 +942,30 @@ function playRun(dt) {
   // (swinging high on a vine, the camera stays below the bough it hangs from)
   if (sim.hold) camera.position.y = Math.min(camera.position.y, sim.hold.vine.y - 1.3);
   camera.lookAt(cam.target.x + fx, cam.target.y + 1, cam.target.z + fz);
+}
+
+/** Seen from the side: keeps her on the path's middle line, never drifting towards or away from the camera. */
+function keepOnLine(s) {
+  const [, lz] = toLocal(s, body.pos.x, body.pos.z);
+  [body.pos.x, body.pos.z] = toWorld(s, 0, lz);
+  const [rx, rz] = turn(s.yaw, 1, 0), across = body.vel.x * rx + body.vel.z * rz;
+  body.vel.x -= across * rx;
+  body.vel.z -= across * rz;
+}
+
+/** Seen from the side: the camera off to the right of the path, looking across at her, a little ahead of where she runs. */
+function sideCamera(dt, here) {
+  const [rx, rz] = turn(here.yaw, 1, 0), [fx, fz] = turn(here.yaw, 0, -1);
+  const run2 = body.vel.x * fx + body.vel.z * fz;
+  cam.lead = (cam.lead ?? 0) + (Math.max(-1.5, Math.min(2.5, run2 * 0.35)) - (cam.lead ?? 0)) * (1 - Math.exp(-dt * 2));
+  const k = 1 - Math.exp(-dt * 6);
+  cam.target.x += (body.pos.x + fx * cam.lead - cam.target.x) * k;
+  cam.target.z += (body.pos.z + fz * cam.lead - cam.target.z) * k;
+  const wantY = body.grounded || body.pos.y > cam.target.y + 1.5 || body.pos.y < cam.target.y - 2 ? body.pos.y : cam.target.y;
+  cam.target.y += (wantY - cam.target.y) * (1 - Math.exp(-dt * (body.grounded ? 4 : 2.5)));
+  const { back, up } = pc.cam;
+  camera.position.set(cam.target.x + rx * back, cam.target.y + up, cam.target.z + rz * back);
+  camera.lookAt(cam.target.x, cam.target.y + 1.2, cam.target.z);
 }
 
 /** Steps Wren on a course with vines: grabbing them as she flies into them, and swinging on them. */

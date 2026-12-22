@@ -236,7 +236,11 @@ temple.
 **Games.** Three overgrown archways round the edge: **The Vine Swing** (below), and **The Canopy
 Walk** and **The Lost Temple**, still coming soon: for now they say the way in is choked with vines.
 
-- **The Vine Swing** (`src/levels/vineSwing.js`): a path game high in the canopy. Plank decks on
+- **The Vine Swing** (`src/levels/vineSwing.js`): a platform game high in the canopy, **seen from
+  the side**: left and right run Wren along a straight line of walkways (she can't drift towards or
+  away from the camera), which makes the vines easy to judge. Monkeys patrol along the decks, to be
+  jumped over; throwers, lanterns and trees stay on the far side, so nothing blocks the view; the
+  secret ember sits on a little ledge hung over the path, which takes the double jump. Plank decks on
   giant trunks, a misty gorge far below, and gaps too wide to jump with vines hanging over them.
   Jump at a vine to grab it: Wren slides down to its end and swings, higher and higher by herself.
   Jump again to let go, and she flies off the way she was swinging. Let go on the way up at the
@@ -249,8 +253,8 @@ Walk** and **The Lost Temple**, still coming soon: for now they say the way in i
     vines that swing a little lower, monkeys a little quicker) and **the far canopy** (three
     vines over one gorge). Kept gentle on purpose: only a step up from the swamp's games.
   - **The fog-possessed monkeys**, the first real enemies: grey, with glowing violet eyes, cross
-    brows, and fog streaming off them. *Prowlers* scamper from side to side across some decks,
-    hopping: slip past on the other side, or jump over them. *Throwers* sit up in the trees beside
+    brows, and fog streaming off them. *Prowlers* scamper back and forth along some decks,
+    hopping, pausing at each end: jump over them. *Throwers* sit up in the trees beside
     the path and lob balls of fog at Wren (not while she is swinging); a ring on the deck shows
     where each will land, so she can step out of the way. A touch or a hit costs a heart.
   - When Wren lights the great lantern at the end, the fog streams out of the monkeys and they are
@@ -273,6 +277,9 @@ Wren from the Meadow, through the gate, into the clearing and up the temple with
 - Each new area relights a lantern and visibly pushes the fog back.
 - More game styles (puzzle, chase, stealth, race, flying...).
 - More enemies.
+- **The Mirror Lamps** (for a later temple or ruin): a dark place where Wren carries a beam of
+  light from her lantern and turns old bronze mirrors to bounce it onto sun-gems that open the
+  doors. Fog creatures shrink from the beam, so it also clears the way.
 
 ## Where things live
 

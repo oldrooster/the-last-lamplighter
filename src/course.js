@@ -64,9 +64,11 @@ export function buildCourse(level) {
         if (p.swings) {
           for (let i = 0; i < p.swings; i++) c.swings.push({ f, lz: -((i + 0.5) * p.path) / p.swings, y: y + SWING.length + 1.1, phase: i * 2.1 });
         }
-        // Fog-possessed monkeys, scampering from side to side across the path.
+        // Fog-possessed monkeys, scampering from side to side across the path (or, seen from the
+        // side, back and forth along it, each over its own stretch).
         for (let i = 0; i < (p.monkeys ?? 0); i++) {
-          c.monkeys.push({ kind: 'prowl', f, lz: -((i + 0.5) * p.path) / p.monkeys, y, half: w / 2 - 0.6, phase: i * 1.9 + c.monkeys.length, speed: p.speed ?? MONKEY.speed });
+          const lz = -((i + 0.5) * p.path) / p.monkeys, half = level.side ? p.path / p.monkeys / 2 - 1.2 : w / 2 - 0.6;
+          c.monkeys.push({ kind: 'prowl', f, lz, y, half, along: !!level.side, phase: i * 1.9 + c.monkeys.length, speed: p.speed ?? MONKEY.speed });
         }
         advance(p.path);
       } else {
@@ -184,6 +186,11 @@ export function buildCourse(level) {
       c.lever = { ...at(f, W / 2 - 0.4, -0.5), yaw: f.yaw, dist: dist + 0.5 };
     } else if ('checkpoint' in p) {
       c.checkpoints.push({ ...at(f, 0, -0.5), yaw: f.yaw, dist: dist + 0.5 });
+    } else if ('secret' in p && p.secret.ledge) {
+      // A little platform hung high over the path ahead: one jump goes under it, two land on it.
+      const top = y + p.secret.ledge, spot = at(f, 0, -1.6);
+      c.solids.push({ kind: 'box', min: [-1.4, top - 0.35, -3.2], max: [1.4, top, 0], o: [f.x, f.z], yaw: f.yaw, look: 'ledge' });
+      c.secret = { x: spot.x, y: top + 1, z: spot.z };
     } else if ('secret' in p) {
       const side = p.secret.side ?? 6, top = y + (p.secret.height ?? 4.4), spot = at(f, side, 2);
       c.solids.push({ kind: 'cyl', x: spot.x, z: spot.z, r: 1.1, bottom: y - 12, top, look: 'pillar' });
@@ -196,7 +203,8 @@ export function buildCourse(level) {
   }
   c.length = dist;
   c.killY = level.killY ?? lowest - 7; // below this she has fallen (into the mist, or the water)
-  plantTrees(c, W);
+  plantTrees(c, W, level.side);
+  c.side = !!level.side;
   return c;
 }
 
@@ -205,12 +213,12 @@ function platform(f, y, z, motion) {
 }
 
 /** Big trees stand on rock columns either side of the path, never on it. */
-function plantTrees(c, W) {
+function plantTrees(c, W, sideOn) {
   let next = 2, i = 0;
   for (const s of c.spine) {
     if (s.dist < next) continue;
     next = s.dist + 4.5;
-    for (const side of [-1, 1]) {
+    for (const side of sideOn ? [-1] : [-1, 1]) { // (seen from the side, none between her and the camera)
       const off = side * (W / 2 + 4.5 + ((s.dist * 7.3) % 2.5)), [x, z] = toWorld(s, off, 0);
       if (clearOfPath(c, x, z, W / 2 + 3.2) && !(c.secret && Math.hypot(x - c.secret.x, z - c.secret.z) < 3)) {
         c.trees.push({ x, z, y: s.y - 1.5, seed: i++ });

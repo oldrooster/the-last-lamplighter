@@ -86,12 +86,18 @@ export function flingOff(v, a, r, w) {
   return { x: f.x * along, y: speed * Math.sin(a) + VINE.letGo, z: f.z * along };
 }
 
-/** A prowling monkey now: where it is (world), which way it faces across the path (-1, 0, 1). */
+/**
+ * A prowling monkey now: where it is (world), and which way it faces (-1, 0, 1). It scampers from
+ * side to side across the path, or (`along`, in a game seen from the side) back and forth along it;
+ * `spin` is how far to turn it from facing back down the path.
+ */
 export function prowlAt(m, t) {
   const w = (m.speed ?? MONKEY.speed) / m.half, s = Math.sin(w * t + m.phase), u = Math.max(-1, Math.min(1, s * 1.3));
-  const moving = Math.abs(u) < 1;
-  const [x, z] = toWorld(m.f, m.half * u, m.lz);
-  return { x, y: m.y + (moving ? Math.abs(Math.sin(w * t * 3 + m.phase)) * 0.3 : 0), z, face: moving ? Math.sign(Math.cos(w * t + m.phase)) : 0 };
+  const moving = Math.abs(u) < 1, face = moving ? Math.sign(Math.cos(w * t + m.phase)) : 0;
+  const [x, z] = m.along ? toWorld(m.f, 0, m.lz + m.half * u) : toWorld(m.f, m.half * u, m.lz);
+  // (along the path: facing the way it runs, or out at the camera while it waits)
+  const spin = m.along ? (face < 0 ? Math.PI : face > 0 ? 0 : Math.PI / 2) : face * Math.PI / 2;
+  return { x, y: m.y + (moving ? Math.abs(Math.sin(w * t * 3 + m.phase)) * 0.3 : 0), z, face, spin };
 }
 
 /** A fog ball in flight, k (0 to 1) of the way along: a lob from the monkey to the ring. */

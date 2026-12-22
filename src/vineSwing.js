@@ -73,6 +73,17 @@ function perch(b, rand, s) {
   b.as('plain');
 }
 
+/** The secret's ledge: a little plank platform hung on ropes high over the path. */
+function ledge(b, rand, s) {
+  const [cx, cz] = [(s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2], w = s.max[0] - s.min[0], d = s.max[2] - s.min[2], y = s.max[1];
+  b.as('planks');
+  for (let i = 0; i < 5; i++) put(b, s, new THREE.BoxGeometry(w, 0.1, d / 5 - 0.04).translate(0, -0.05, 0), ['#8a6a46', '#7c5e3e', '#94724c'][i % 3], cx, y, s.min[2] + (i + 0.5) * (d / 5));
+  b.as('bark');
+  for (const sz of [-1, 1]) put(b, s, new THREE.BoxGeometry(w + 0.2, 0.16, 0.18).translate(0, -0.2, 0), '#5a4430', cx, y, cz + sz * (d / 2 - 0.2));
+  b.as('plain');
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(b, s, new THREE.CylinderGeometry(0.035, 0.035, 9, 5).translate(0, 4.5, 0), '#8a7a52', cx + sx * (w / 2 - 0.1), y - 0.1, cz + sz * (d / 2 - 0.25));
+}
+
 /** A fog-possessed monkey. Its fur and eyes are shared materials, so freeing them changes them all. */
 function monkey(fur, face, eyes, fogMat, brow) {
   const g = new THREE.Group(), body = new THREE.Group();
@@ -142,6 +153,7 @@ export function buildVines(course) {
     if (s.look === 'path') deck(b, rand, s, s.max[2] - s.min[2] > 3.5 || slice++ % 4 === 0, (nth++ % 3) * 0.016 - 0.016);
     else if (s.look === 'stone') stump(b, rand, s);
     else if (s.look === 'pillar') perch(b, rand, s);
+    else if (s.look === 'ledge') ledge(b, rand, s);
   }
 
   // --- Giant trees either side, rising out of the mist ------------------------------
@@ -161,6 +173,7 @@ export function buildVines(course) {
     next = sp.dist + 6;
     for (const side of [-1, 1]) {
       const [x, z] = toWorld(sp, side * (15 + rand() * 12), rand() * 3);
+      if (course.side && side > 0) continue; // (seen from the side: none between her and the camera)
       if (!clearOfPath(course, x, z, 12)) continue;
       if (rand() < 0.65) giantTree(b, rand, x, sp.y - 16, z, 1.5 + rand() * 0.4);
       else palm(b, rand, x, sp.y - 3 - rand() * 4, z, 1.6 + rand() * 0.5);
@@ -169,7 +182,7 @@ export function buildVines(course) {
 
   // --- The boughs the vines hang from: one across each gorge, from a great trunk to one side ------
   for (const v of course.vines) {
-    const side = (Math.round(v.phase * 10) % 2 ? 1 : -1), span = 7.5;
+    const side = course.side || !(Math.round(v.phase * 10) % 2) ? -1 : 1, span = 7.5; // (seen from the side, all on the far side)
     const [tx, tz] = toWorld(v.f, side * span, v.lz);
     b.as('bark');
     b.add(new THREE.CylinderGeometry(1.1, 1.8, 40, 9).translate(0, -20 + 6, 0), '#5e4e3c', tx, v.y, tz, v.phase);
@@ -279,10 +292,11 @@ export function buildVines(course) {
     scene.add(m);
     return m;
   });
+  const far = course.side ? -1 : 1; // (lanterns stand on the side of the path away from the camera)
   const checkpoints = course.checkpoints.map((cp) => {
     if (cp.start) return null;
     const g = stoneLantern();
-    const [x, z] = toWorld(cp, course.width / 2 - 0.5, 0);
+    const [x, z] = toWorld(cp, far * (course.width / 2 - 0.5), 0);
     g.position.set(x, cp.y, z);
     g.rotation.y = cp.yaw;
     scene.add(g);
@@ -291,7 +305,7 @@ export function buildVines(course) {
   const cpLight = new THREE.PointLight('#ffad5c', 0, 12, 1.6);
   scene.add(cpLight);
   const dead = greatLantern(false), lit = greatLantern(true);
-  const fin = course.finish, [lx, lz] = toWorld(fin.f, course.width / 2 + 0.4, -8);
+  const fin = course.finish, [lx, lz] = toWorld(fin.f, far * (course.width / 2 + 0.4), -8);
   for (const g of [dead, lit]) { g.position.set(lx, fin.y, lz); scene.add(g); }
   lit.visible = false;
   const finishLight = new THREE.PointLight('#ffb062', 0, 40, 1.3);
@@ -329,7 +343,7 @@ export function buildVines(course) {
       for (const { m, k, seed } of monkeys) {
         const now = sim.monkeyOf(m);
         k.g.position.set(now.x, now.y, now.z);
-        if (m.kind === 'prowl') k.g.rotation.y = m.f.yaw + (now.face ? now.face * Math.PI / 2 : 0);
+        if (m.kind === 'prowl') k.g.rotation.y = m.f.yaw + now.spin;
         else k.g.rotation.y = body ? Math.atan2(body.pos.x - now.x, body.pos.z - now.z) : m.f.yaw;
         // Arms and legs: scampering, or (freed) waving and bouncing for joy.
         const run = freed ? Math.sin(t * 6 + seed) : now.face ? Math.sin(t * 14 + seed) : Math.sin(t * 3 + seed) * 0.3;
