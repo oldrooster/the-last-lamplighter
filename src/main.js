@@ -17,7 +17,7 @@ import { buildJungle } from './jungle.js';
 import { JUNGLE_O, SEAM_X as JUNGLE_SEAM_X, ARRIVE as JUNGLE_ARRIVE, JUNGLE_GAMES, keepInJungle } from './jungleWorld.js';
 import { buildFalls } from './falls.js';
 import { buildBadlands } from './badlands.js';
-import { FALLS_O, R as FALLS_R, ARRIVE as FALLS_ARRIVE, FALLS_GAMES, WATER as FALLS_WATER, DEEP as FALLS_DEEP, keepInFalls } from './fallsWorld.js';
+import { FALLS_O, R as FALLS_R, ARRIVE as FALLS_ARRIVE, FALLS_GAMES, WATER as FALLS_WATER, DEEP as FALLS_DEEP, overPool as fallsOverPool, keepInFalls } from './fallsWorld.js';
 import { BAD_O, R as BAD_R, ARRIVE as BAD_ARRIVE, BAD_GAMES, keepInBadlands } from './badlandsWorld.js';
 import { EXITS, OUT as LAND_OUT, BACK as LAND_BACK, onPath, fromJungleMiddle } from './outlands.js';
 import { buildBellTower } from './bellTower.js';
@@ -760,7 +760,7 @@ function playLand(dt) {
   // Out of her depth in the pool: back to where she last stood.
   if (place === 'falls') {
     if (body.grounded && body.pos.y > FALLS_WATER - 0.3) Object.assign(landSafe, body.pos);
-    if (body.pos.y < FALLS_DEEP) {
+    if (body.pos.y < FALLS_DEEP && fallsOverPool(body.pos.x - FALLS_O.x, body.pos.z - FALLS_O.z)) { // (only in the pool: the path up from the jungle starts lower than that)
       sfx.fall();
       flash();
       body.place(landSafe.x, landSafe.y + 0.05, landSafe.z);
