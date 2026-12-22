@@ -359,7 +359,7 @@ export function buildMeadow() {
 
   // Beyond the gate: the raised paths' low walls, and a signpost where they part.
   scene.add(dykeWalls());
-  const sign = signpost(['North:', 'The Lantern Fen', '', 'West:', 'The West Gate']);
+  const sign = signpost(['North:', 'The Lantern Swamp', '', 'West:', 'The West Gate']);
   sign.position.set(GATE.x + 2.1, dykeTop(GATE.x, WEST_PATH_Z) + 0.9, WEST_PATH_Z + 0.4);
   sign.rotation.y = -Math.PI / 2;
   scene.add(sign);

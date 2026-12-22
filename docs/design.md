@@ -132,24 +132,26 @@ until it's found.
    - the layout is in `src/levels/oldMill.js`, with notes on how each side is measured so
      floors never run into one another (the tests check this, and that a simple bot can climb it).
 6. **Score screen** with the embers earned.
-7. **The gate** opens once Wren has three embers. Walking through it takes her north into the Fen.
+7. **The gate** opens once Wren has three embers. Walking through it takes her north into the swamp.
 8. **Saving** in the browser.
 
-## The Lantern Fen (the second area)
+## The Lantern Swamp (the second area)
+
+(In the code it is still called the Fen: `fen.js`, `fenWorld.js`, `FEN_O`.)
 
 A drowned marsh north of the gate: islands joined by boardwalks on stilts, black water
 that rises and falls with a slow **tide** (about 40 seconds round), and a ruined village.
 
-**One world.** The Fen is not a separate level: it lies in the same world as the Meadow.
+**One world.** The swamp is not a separate level: it lies in the same world as the Meadow.
 Through the open gate lies a strip of deep fen water, with two raised paths across it between
-low mossy walls: the **causeway** north to the Fen's broken south wall, and a **path west**,
+low mossy walls: the **causeway** north to the swamp's broken south wall, and a **path west**,
 between the Meadow's wall and Hazel's boathouse, to the **West Gate**. There is no fade or
-loading: the ground, the fog, the sky and the light blend from the Meadow's to the Fen's as Wren
+loading: the ground, the fog, the sky and the light blend from the Meadow's to the swamp's as Wren
 walks north (and back). Once the gate is open, the Meadow's ring of fog is gone north of its wall:
 the air itself is misty out there.
 
 **The West Gate** has its own ember bowl: it needs **9 embers**. It leads to the next area
-(coming soon): for now its doors open onto a wall of thick fog. (In code, the Fen keeps its own measurements from its middle, `FEN_O`, and
+(coming soon): for now its doors open onto a wall of thick fog. (In code, the swamp keeps its own measurements from its middle, `FEN_O`, and
 `SEAM` is the line between the two lands.)
 
 - **Deep water** sends Wren back to the last dry spot (no heart lost). Shallow water just slows her.
@@ -159,8 +161,8 @@ the air itself is misty out there.
   where Hazel left Wren a note.
 - **Three archways**: the Sunken Bell Tower (west), the Ferry Race (east, at the dock) and the
   Wisp Chase (north, in a ring of standing stones).
-- **Hazel's boathouse** (north-west) is padlocked. Finishing all three Fen games opens it: the Boots.
-- **A fallen causeway** leads north out of the Fen, for later (six embers or the Boots).
+- **Hazel's boathouse** (north-west) is padlocked. Finishing all three swamp games opens it: the Boots.
+- **A fallen causeway** leads north out of the swamp, for later (six embers or the Boots).
 - **The Sunken Bell Tower** (west), a puzzle climb inside a flooded tower, open to the sky.
   Three bells hang inside, each with a rope and a coloured tuft to grab. Walking (or swimming)
   into a rope rings its bell, and the water rises or drains to that bell's mark, painted round
@@ -214,7 +216,7 @@ No enemies yet.
 - `src/physics.js` handles movement and jumping. All the jump numbers are at the top.
 - `src/course.js` turns a level's layout into platforms, coins and hazards.
 - `src/rules.js` decides which embers a run earns.
-- `src/fenWorld.js` is the Fen's layout and tide; `src/fen.js` draws it.
+- `src/fenWorld.js` is the swamp's layout and tide; `src/fen.js` draws it.
 - `src/bellWorld.js` is the Bell Tower's layout, water and bells; `src/bellTower.js` draws it.
 - `src/ferryWorld.js` is the Ferry Race's channel and raft; `src/ferry.js` draws it.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.

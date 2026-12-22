@@ -216,13 +216,13 @@ function goal() {
   const n = emberCount(save);
   if (place === 'fen') {
     if (!save.notes.includes('fen-hut')) return save.fenLit.length < 3 ? (save.flicker ? 'Flicker can light the dark lantern posts. Find the way through the fog.' : 'Light the dark lantern posts to find the way through the fog.') : 'Someone lived in a hut out on the water, to the east. Wait for low tide.';
-    return 'Light the Fen\'s three lanterns, and Hazel\'s boathouse will open.';
+    return 'Light the swamp\'s three lanterns, and Hazel\'s boathouse will open.';
   }
   if (!n) return 'Find the way into the Whispering Wood, to the west.';
   if (!save.gateOpen && n < GATE_EMBERS) return `The sealed gate in the north needs ${GATE_EMBERS} embers. You have ${n}.`;
   if (!save.gateOpen) return 'Take your embers to the sealed gate, in the north.';
   if (!save.westOpen && n >= WEST_EMBERS) return `Out past the gate, a path runs west to the West Gate. You have the ${WEST_EMBERS} embers it needs.`;
-  return 'The gate is open. Hazel went north, into the Lantern Fen.';
+  return 'The gate is open. Hazel went north, into the Lantern Swamp.';
 }
 
 let toastTimer = 0;
@@ -359,7 +359,7 @@ function arriveInFen() {
   save.seenFen = true;
   persist();
   hud();
-  toast(first ? '<b>The Lantern Fen</b>A drowned land of reeds and black water. Somewhere out there, Hazel walked this way.' : '<b>The Lantern Fen</b>', first ? 5 : 2.5);
+  toast(first ? '<b>The Lantern Swamp</b>A drowned land of reeds and black water. Somewhere out there, Hazel walked this way.' : '<b>The Lantern Swamp</b>', first ? 5 : 2.5);
 }
 
 /** Back over the Fen's wall, onto the causeway to the Meadow. */
@@ -447,7 +447,7 @@ function playFen(dt) {
     nearFen = here;
     if (here === 'hut') return showNote();
     if (here === 'boathouse') toast('<b>Hazel’s boathouse</b>Chained shut, with a heavy padlock. Something inside is very important…', 4);
-    if (here === 'causeway') toast('The old causeway north has fallen into the fen. It’s far too far to jump… for now.', 4);
+    if (here === 'causeway') toast('The old causeway north has fallen into the swamp. It’s far too far to jump… for now.', 4);
     const g = FEN_GAMES.find((x) => x.id === here);
     if (g) { if (g.ready) openCard(g.id); else toast(`<b>${g.name}</b>Coming soon. The way in is boarded up… for now.`, 3.5); }
   }
@@ -474,8 +474,8 @@ function showNote() {
     : 'Wren — if you are reading this, you came after me. Of course you did.';
   $('n-text').innerHTML = [
     found,
-    'The fog isn’t weather. Something is breathing it out, far away to the north, and every lantern I light, it breathes harder.',
-    'The Fen’s three lanterns have gone out. Light them, and my boathouse will open for you. My old boots are in there. You will need them.',
+    'The fog isn’t ordinary weather. It comes from somewhere far away to the north.',
+    'The swamp’s three lanterns have gone out. Light them, and my boathouse will open for you. My old boots are in there. You will need them.',
     'Don’t wait for me. Keep the lanterns burning.',
     '<span class="sign">— H.</span>',
   ].map((l) => `<span>${l}</span>`).join('');
@@ -821,7 +821,7 @@ function showResults({ got, fresh }) {
   const total = PLAY[game].coins(), best = save.best[game];
   $('r-facts').innerHTML = `<dt>Time</dt><dd>${formatTime(run.time)}${got.fast ? ' 🔥' : ''}</dd><dt>Coins</dt><dd>${run.coins} / ${total}</dd><dt>Best time</dt><dd>${formatTime(best.time)}</dd>`;
   $('r-secret').hidden = !save.embers[game]?.secret;
-  $('r-back').textContent = FEN_GAMES.some((g) => g.id === game) ? 'Back to the Fen' : 'Back to the meadow';
+  $('r-back').textContent = FEN_GAMES.some((g) => g.id === game) ? 'Back to the swamp' : 'Back to the meadow';
   $('r-secret').textContent = 'And one secret ember, found where no one thought to look.';
   $('toast').hidden = true;
   $('results').hidden = false;
