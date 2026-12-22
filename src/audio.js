@@ -160,6 +160,8 @@ const MOODS = {
   mill: { root: 46, notes: [0, 2, 3, 7, 10, 12], wind: 0.07, bells: 3.0 },
   fen: { root: 44, notes: [0, 3, 5, 7, 10, 15], wind: 0.08, bells: 4.2 },
   jungle: { root: 50, notes: [0, 2, 4, 7, 9, 14], wind: 0.05, bells: 2.4 },
+  falls: { root: 48, notes: [0, 2, 4, 7, 11, 14], wind: 0.11, bells: 3.0 },
+  badlands: { root: 45, notes: [0, 1, 4, 5, 7, 10], wind: 0.16, bells: 3.8 },
   temple: { root: 45, notes: [0, 2, 3, 7, 8, 12], wind: 0.05, bells: 3.2 },
   canopy: { root: 50, notes: [0, 2, 5, 7, 9, 12], wind: 0.12, bells: 2.6 },
   vines: { root: 52, notes: [0, 2, 4, 7, 9, 12], wind: 0.07, bells: 2.0 },

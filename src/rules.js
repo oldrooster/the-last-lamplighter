@@ -5,6 +5,8 @@ export const HEARTS = 4;
 export const maxHearts = (save) => HEARTS + (save.heart ? 1 : 0);
 export const GATE_EMBERS = 3; // embers needed to open the Meadow gate
 export const WEST_EMBERS = 9; // and the West Gate, at the end of the path west
+export const FALLS_EMBERS = 15; // and the jungle's gate south, up to the Misty Falls
+export const BAD_EMBERS = 18; // and its gate north-west, out to the Badlands
 
 /** The three embers a game shows, in order. The hidden ember is separate. */
 export const TASKS = ['finish', 'fast', 'coins'];
@@ -32,6 +34,10 @@ export const freshSave = () => ({
   heart: false, // the heart in the little cave up the cliff behind the cottage: one more heart, for good
   fenCoins: [], // the Lantern Fen's flame coins picked up
   jungleCoins: [], // the Tangled Jungle's flame coins picked up
+  fallsOpen: false, // the jungle's gate to the Misty Falls
+  badOpen: false, // and to the Badlands
+  fallsCoins: [], // the Misty Falls' flame coins picked up
+  badCoins: [], // the Badlands' flame coins picked up
   fenLit: [], // the Fen's lantern posts lit (by their number)
   notes: [], // Hazel's notes found
   music: true,
@@ -52,6 +58,8 @@ export function loadSave(storage) {
       meadowCoins: Array.isArray(got.meadowCoins) ? got.meadowCoins : [],
       fenCoins: Array.isArray(got.fenCoins) ? got.fenCoins : [],
       jungleCoins: Array.isArray(got.jungleCoins) ? got.jungleCoins : [],
+      fallsCoins: Array.isArray(got.fallsCoins) ? got.fallsCoins : [],
+      badCoins: Array.isArray(got.badCoins) ? got.badCoins : [],
       fenLit: Array.isArray(got.fenLit) ? got.fenLit : [],
       notes: Array.isArray(got.notes) ? got.notes : [],
     };

@@ -338,6 +338,41 @@ temple.
 Layout, ground and edges in `src/jungleWorld.js`; drawing in `src/jungle.js`. The tests walk
 Wren from the Meadow, through the gate, into the clearing and up the temple with the real physics.
 
+## Beyond the jungle: the Misty Falls and the Badlands (the fourth and fifth areas)
+
+Two more iron gates stand on the jungle's edge, each with an empty ember bowl: one to the north
+(**15 embers**) and one to the south-west (**18 embers**). Both lands are part of the same world
+again, with the air, light and sound blending as Wren walks in. Their games are built later: for
+now each land has three boarded-up archways ("Coming soon").
+
+**The Misty Falls** (north). The path climbs steeply out of the jungle, through a cut in the
+rocks, up about 10 m into a high basin of grey cliffs, behind and above the Meadow's waterfall and
+the jungle. This is where the river begins: a great waterfall pours off the west cliffs into a deep
+pool, mist and spray hang over it, and a rainbow shows by day. The river runs east out of the
+pool, under an old stone bridge, and out through a gorge, the river that drops over the cliff
+into the Meadow. Firs, birches, ferns, fireflies at night, dragonflies by day.
+- The basin's **great lantern** stands on a rock island in the middle of the pool. The water round
+  it is over Wren's head: three stepping stones lead out to it, each a jump. Falling into the deep
+  water puts her back on the shore.
+- 16 coins: on the stepping stones and the island, up on the bridge, round the basin.
+- Archways (names are placeholders): The Hidden Grotto, The Misty Ascent, The Log Flume.
+
+**The Badlands** (south-west). The path winds down a dry canyon out of the jungle into a hot, dusty
+bowl of banded red cliffs. Hoodoos (rock towers with caps), a natural stone arch, the ribs and
+skull of something huge half buried in the sand, a dry wash, an old mine entrance with rails and a
+cart, dead trees, cacti, agaves and tumbleweeds rolling in the wind.
+- The **great lantern** is on top of a tall layered mesa, reached by a stair of rock slabs winding
+  round its side. Two of the hoodoos are low enough to jump onto.
+- 16 coins: up the mesa's stair and on top, on the low hoodoos, under the arch and the bones, round the bowl.
+- Archways (names are placeholders): The Runaway Mine, The Hoodoo Hop, The Dust Storm.
+
+Shared paths and gates in `src/outlands.js`; layouts in `src/fallsWorld.js` and
+`src/badlandsWorld.js`; drawing in `src/falls.js` and `src/badlands.js`, with shared drawing
+(ground, cliff rings, water, motes) in `src/landView.js`. The tests (`test/lands.test.js`) walk Wren
+out of the jungle into each land with the real physics, check the shut gates hold, the ground meets
+the jungle's and Meadow's with no seam, every coin can be reached, the stepping stones and the
+mesa's stair can be climbed, and the low hoodoos jumped onto.
+
 ## Ideas for later
 
 - Flicker's hints along the way.
@@ -357,6 +392,9 @@ Wren from the Meadow, through the gate, into the clearing and up the temple with
 - `src/rules.js` decides which embers a run earns.
 - `src/fenWorld.js` is the swamp's layout and tide; `src/fen.js` draws it.
 - `src/jungleWorld.js` is the jungle's layout and ground; `src/jungle.js` draws it.
+- `src/outlands.js` is the paths and gates out of the jungle; `src/fallsWorld.js` and `src/falls.js`
+  are the Misty Falls, `src/badlandsWorld.js` and `src/badlands.js` the Badlands; `src/landView.js`
+  has the drawing they share.
 - `src/cliffClimb.js` is the ledges and cave up the cliff behind the cottage; `src/bootsFlight.js`
   flies a power-up (the Boots, the heart) onto Wren.
 - `src/vines.js` is the vines and monkeys; `src/vineSwing.js` draws the Vine Swing.

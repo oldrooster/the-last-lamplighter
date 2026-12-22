@@ -12,6 +12,9 @@ import { toWorld, toLocal } from './physics.js';
 import { GAMES, GATE, CLIFFS, naturalEdge, fogEdge, fogLifted, blockedAt, keepInside, gamesDone } from './zone.js';
 import { SEAM, fenGroundWorld } from './fenWorld.js';
 import { jungleGround, nearLine, PATH as JUNGLE_PATH, SEAM_X as JUNGLE_SEAM_X } from './jungleWorld.js';
+import { carveExits } from './outlands.js';
+import { fallsBlend } from './fallsWorld.js';
+import { badBlend } from './badlandsWorld.js';
 
 export const FOG = '#232a3a';
 export const COTTAGE = { x: 7, z: 21 };
@@ -107,7 +110,8 @@ const CAVE_AT = GAMES.find((g) => g.id === 'cave');
  * one turns smoothly into the other.
  */
 export function groundHeight(x, z) {
-  if (z >= LANE.z0) return meadowGround(x, z);
+  // (up in the south-west, the Misty Falls' basin is laid over it; and the paths out of the jungle cut through)
+  if (z >= LANE.z0) return carveExits(x, z, fallsBlend(x, z, meadowGround(x, z)));
   let h;
   if (z <= SEAM) h = fenGroundWorld(x, z);
   else {
@@ -127,7 +131,8 @@ export function westGround(x, z) {
   const j = jungleGround(x, z);
   let k = smooth(LANE.z0 - 5.4, LANE.z0, z) * smooth(WEST_SIDE, WEST_SIDE - 2, x);
   if (k > 0) k *= smooth(LANE.half + 1, LANE.half + 4, Math.min(dykeNear(x, z).d, nearLine(JUNGLE_PATH, x, z).d)); // (the paths keep their own banks)
-  return k > 0 ? j + (meadowGround(x, z) - j) * k : j;
+  // (out in the north-west, the Badlands' basin is laid over it; and the paths out of the jungle cut through)
+  return carveExits(x, z, badBlend(x, z, k > 0 ? j + (meadowGround(x, z) - j) * k : j));
 }
 /** How much the jungle's own ground covers (x, z): there the Meadow's ground hides under it. */
 export const jungleCover = (x, z) => smooth(-31, -32, x) * smooth(-32.5, -33.5, z);
@@ -1346,7 +1351,7 @@ const BOTTOM_Y = -2.4; // (the bottom of the fen water)
  * The `main` one is the Meadow's, in a long wall, and its doors open onto the Fen. The West Gate
  * (not main) stands at the end of the path west; beyond it, for now, only thick fog.
  */
-function buildGate(solids, spot = { x: GATE.x, z: GATE.z, yaw: 0 }, main = true) {
+export function buildGate(solids, spot = { x: GATE.x, z: GATE.z, yaw: 0 }, main = true, deep = null) {
   const g = new THREE.Group(), b = new Batch(), y = groundHeight(spot.x, spot.z);
   g.position.set(spot.x, y, spot.z);
   g.rotation.y = spot.yaw;
@@ -1364,8 +1369,8 @@ function buildGate(solids, spot = { x: GATE.x, z: GATE.z, yaw: 0 }, main = true)
     for (const side of [-1, 1]) solids.push(box([side < 0 ? -38 : 2.75, y - 4, -0.55], [side < 0 ? -2.75 : 38, y + 4, 0.55]));
   }
   for (const side of [-1, 1]) {
-    const deep = main ? 0 : BOTTOM_Y - y; // (the West Gate's pillars stand up out of the water)
-    b.as('blocks').add(new THREE.BoxGeometry(1.1, 4 - deep, 1.4).translate(0, (4 + deep) / 2, 0), '#7a7e80', side * 2.2, 0, 0);
+    const down = deep ?? (main ? 0 : BOTTOM_Y - y); // (the West Gate's pillars stand up out of the water)
+    b.as('blocks').add(new THREE.BoxGeometry(1.1, 4 - down, 1.4).translate(0, (4 + down) / 2, 0), '#7a7e80', side * 2.2, 0, 0);
     b.as('stone').add(new THREE.BoxGeometry(1.3, 0.3, 1.6).translate(0, 4.1, 0), '#5c6063', side * 2.2, 0, 0);
     solids.push(box([side * 2.2 - 0.55, y - 2, -0.7], [side * 2.2 + 0.55, y + 8, 0.7]));
   }

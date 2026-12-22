@@ -4,7 +4,8 @@
 // the marsh between it and the West Gate, the swamp's reeds and dead trees give way to it.
 import * as THREE from 'three';
 import { Batch, seeded, mat, softDot, flameCoin, spookyTree, firTree } from './build.js';
-import { archway, greatLantern, westGround } from './meadow.js';
+import { archway, greatLantern, westGround, buildGate } from './meadow.js';
+import { EXITS } from './outlands.js';
 import { setSurface, textured } from './surfaces.js';
 import { fenGroundWorld } from './fenWorld.js';
 import {
@@ -140,7 +141,8 @@ export function buildJungle() {
   const swampy = (x, z) => fenGroundWorld(...W(x, z)) > -1.6; // the swamp's islands and shores: leave them be
   const temple = { x: TEMPLE.x, z: TEMPLE.z };
   const trails = [[ARRIVE.x, ARRIVE.z], [TEMPLE.x + TEMPLE.tiers[0] / 2 + 2, TEMPLE.z]];
-  const nearPath = (x, z) => Math.min(nearLine(PATH_LOCAL, x, z).d, nearLine(trails, x, z).d);
+  const exits = Object.values(EXITS).map((e) => e.pts.map(([x, z]) => [x - JUNGLE_O.x, z - JUNGLE_O.z])); // the paths out, to the Misty Falls and the Badlands
+  const nearPath = (x, z) => Math.min(nearLine(PATH_LOCAL, x, z).d, nearLine(trails, x, z).d, ...exits.map((e) => nearLine(e, x, z).d));
 
   // --- Ground: deep green under the trees, leaf litter, mud at the water, the paths of earth --------
   // (where it meets the Meadow's bank and the swamp's shores, it takes their colours, so no seam shows)
@@ -428,11 +430,24 @@ export function buildJungle() {
     else { s.min[0] += JUNGLE_O.x; s.max[0] += JUNGLE_O.x; s.min[2] += JUNGLE_O.z; s.max[2] += JUNGLE_O.z; }
   }
 
+  // --- The gates out: to the Misty Falls and the Badlands, each with its ember bowl -----------------
+  // (built in the world's measurements, like the Meadow's gates)
+  const outer = new THREE.Group();
+  outer.position.set(-JUNGLE_O.x, 0, -JUNGLE_O.z);
+  scene.add(outer);
+  const gates = {};
+  for (const e of Object.values(EXITS)) {
+    gates[e.id] = buildGate(solids, e.gate, false, 0.6);
+    outer.add(gates[e.id].group);
+    updates.push(gates[e.id].update);
+  }
+
   return {
     root: scene,
     world: { solids, groundAt: (x, z) => westGround(x, z) },
     coins,
     entrances,
+    gates,
     update(t, dt) {
       for (const u of updates) u(t, dt);
       for (const cn of coins) if (cn.mesh.visible) { cn.mesh.rotation.y = t * 2.4 + cn.x; cn.mesh.position.y = cn.y + Math.sin(t * 2 + cn.z) * 0.08; }

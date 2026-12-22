@@ -130,24 +130,32 @@ export const JUNGLE_COINS = [
   ].map((c) => ({ ...c, y: groundLocal(TEMPLE.x, TEMPLE.z) + (c.top ? TEMPLE_TOP + 0.9 : (c.tier + 1) * TEMPLE.rise + 0.9) })));
 
 /**
- * The edge is a wall: she may be anywhere in the clearing, or on the path in from the gate. If `p`
- * (WORLD) has gone outside both, she is put back on the nearer edge, keeping the part of her speed
- * that runs along it, so she slides. Says whether it stopped her.
+ * The edge is a wall: she may be anywhere in the clearing, or on the path in from the gate, or on
+ * a path out (`exits`, from outlands.js: those whose gates are open) up to a little way past the
+ * edge. If `p` (WORLD) has gone outside all of them, she is put back on the nearest edge, keeping
+ * the part of her speed that runs along it, so she slides. Says whether it stopped her.
  */
-export function keepInJungle(p, v) {
+export function keepInJungle(p, v, exits = []) {
   const x = p.x - JUNGLE_O.x, z = p.z - JUNGLE_O.z, d = Math.hypot(x, z);
   if (d <= R) return false;
-  const n = nearLine(PATH, p.x, p.z);
-  if (n.d <= PATH_HALF && p.x <= SEAM_X + 1) return false;
-  // Back onto whichever edge is nearer: the clearing's, or the path's side.
-  let nx, nz, tx, tz;
-  const pathOK = p.x <= SEAM_X + 1;
-  if (!pathOK || d - R < n.d - PATH_HALF) { nx = x / d; nz = z / d; tx = JUNGLE_O.x + nx * R; tz = JUNGLE_O.z + nz * R; }
-  else { nx = (p.x - n.x) / n.d; nz = (p.z - n.z) / n.d; tx = n.x + nx * PATH_HALF; tz = n.z + nz * PATH_HALF; }
-  p.x = tx;
-  p.z = tz;
-  const outV = v.x * nx + v.z * nz;
-  if (outV > 0) { v.x -= outV * nx; v.z -= outV * nz; }
+  // How far outside each place she is, and the nearest point on its edge.
+  let best = { out: d - R, nx: x / d, nz: z / d, tx: JUNGLE_O.x + (x / d) * R, tz: JUNGLE_O.z + (z / d) * R };
+  const tryPath = (pts, half, ok) => {
+    if (!ok) return false;
+    const n = nearLine(pts, p.x, p.z);
+    if (n.d <= half) return true;
+    if (n.d - half < best.out) {
+      const nx = (p.x - n.x) / n.d, nz = (p.z - n.z) / n.d;
+      best = { out: n.d - half, nx, nz, tx: n.x + nx * half, tz: n.z + nz * half };
+    }
+    return false;
+  };
+  if (tryPath(PATH, PATH_HALF, p.x <= SEAM_X + 1)) return false;
+  for (const e of exits) if (tryPath(e.pts, e.half, d <= R + 4)) return false;
+  p.x = best.tx;
+  p.z = best.tz;
+  const outV = v.x * best.nx + v.z * best.nz;
+  if (outV > 0) { v.x -= outV * best.nx; v.z -= outV * best.nz; }
   return true;
 }
 
