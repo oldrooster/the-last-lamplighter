@@ -10,6 +10,8 @@ import { buildWood } from './wood.js';
 import { buildMill } from './mill.js';
 import { Follower } from './flicker.js';
 import { buildFen } from './fen.js';
+import { buildJungle } from './jungle.js';
+import { JUNGLE_O, SEAM_X as JUNGLE_SEAM_X, ARRIVE as JUNGLE_ARRIVE, JUNGLE_GAMES, keepInJungle } from './jungleWorld.js';
 import { buildBellTower } from './bellTower.js';
 import { buildFerry } from './ferry.js';
 import { buildWisp } from './wisp.js';
@@ -56,8 +58,13 @@ const fen = buildFen();
 meadow.scene.add(fen.root);
 Object.assign(fen, { scene: meadow.scene, sun: meadow.sun });
 let fenLook = fen.setTime(true); // the Fen's air and light, blended in as Wren walks north
+// And the jungle lies west, through the West Gate: the same again.
+const jungle = buildJungle();
+meadow.scene.add(jungle.root);
+Object.assign(jungle, { scene: meadow.scene, sun: meadow.sun });
+let jungleLook = jungle.setTime(true);
 // (Far into one, the other isn't drawn at all.)
-const meadowBits = meadow.scene.children.filter((o) => !o.isLight && o !== fen.root && o.renderOrder !== -1 && !(o.isSprite && o.material.fog === false));
+const meadowBits = meadow.scene.children.filter((o) => !o.isLight && o !== fen.root && o !== jungle.root && o.renderOrder !== -1 && !(o.isSprite && o.material.fog === false));
 /** The Fen's own measurements (from its middle) to the world's, and back. */
 const fenToWorld = (p) => ({ x: p.x + FEN_O.x, y: p.y, z: p.z + FEN_O.z });
 const worldToFen = (p) => ({ x: p.x - FEN_O.x, y: p.y, z: p.z - FEN_O.z });
@@ -90,6 +97,7 @@ function setTime(time) {
   wood.setTime(day);
   mill.setTime(day);
   fenLook = fen.setTime(day);
+  jungleLook = jungle.setTime(day);
   bell.setTime(day);
   ferry.setTime(day);
   wispView.setTime(day);
@@ -109,8 +117,8 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, wood, cave, mill, fen, bell, ferry, wisp: wispView };
-const HUBS = { meadow, fen }; // the places Wren walks about freely, between games
+const PLACES = { meadow, wood, cave, mill, fen, jungle, bell, ferry, wisp: wispView };
+const HUBS = { meadow, fen, jungle }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
 const world = () => (place === 'bell' ? bellSim.world : place === 'wisp' ? wispSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
 
@@ -134,6 +142,7 @@ function showProgress() {
   ferry.setCleared(!!save.embers.ferry?.finish);
   wispView.setCleared(!!save.embers.wisp?.finish);
   fen.setProgress(save);
+  jungle.setProgress(save);
 }
 
 function goTo(where) {
@@ -155,6 +164,7 @@ function placeInMeadow(x, z, heading) {
 // Coins already picked up stay picked up.
 for (const c of meadow.coins) if (save.meadowCoins.includes(c.id)) c.mesh.visible = false;
 for (const c of fen.coins) if (save.fenCoins.includes(c.id)) c.mesh.visible = false;
+for (const c of jungle.coins) if (save.jungleCoins.includes(c.id)) c.mesh.visible = false;
 for (const i of save.fenLit) fen.lightPost(i);
 if (save.gateOpen) meadow.gate.unlock(true);
 if (save.westOpen) meadow.west.unlock(true);
@@ -212,6 +222,8 @@ function hud() {
     $('hearts').innerHTML = Array.from({ length: HEARTS }, (_, i) => heart.replace('<svg', `<svg class="${i < run.hearts ? '' : 'lost'}"`)).join('');
   } else if (place === 'fen') {
     $('coins').textContent = `${save.fenCoins.length} / ${fen.coins.length}`;
+  } else if (place === 'jungle') {
+    $('coins').textContent = `${save.jungleCoins.length} / ${jungle.coins.length}`;
   } else {
     $('coins').textContent = `${save.meadowCoins.length} / ${meadow.coins.length}`;
   }
@@ -220,6 +232,10 @@ function hud() {
 
 function goal() {
   const n = emberCount(save);
+  if (place === 'jungle') {
+    if (save.jungleCoins.length < jungle.coins.length) return 'Explore the jungle. There are flame coins all through the clearing, and up on the old temple.';
+    return 'The jungle’s great lantern is dark, up on the temple. Its games are still overgrown… for now.';
+  }
   if (place === 'fen') {
     if (!save.notes.includes('fen-hut')) return save.fenLit.length < 3 ? (save.flicker ? 'Flicker can light the dark lantern posts. Find the way through the fog.' : 'Light the dark lantern posts to find the way through the fog.') : 'Someone lived in a hut out on the water, to the east. Wait for low tide.';
     if (!boathouseOpen) return 'Light the lanterns of the swamp\'s three games, and Hazel\'s boathouse will open.';
@@ -230,6 +246,7 @@ function goal() {
   if (!save.gateOpen && n < GATE_EMBERS) return `The sealed gate in the north needs ${GATE_EMBERS} embers. You have ${n}.`;
   if (!save.gateOpen) return 'Take your embers to the sealed gate, in the north.';
   if (!save.westOpen && n >= WEST_EMBERS) return `Out past the gate, a path runs west to the West Gate. You have the ${WEST_EMBERS} embers it needs.`;
+  if (save.westOpen && !save.seenJungle) return 'The West Gate is open. Through it, the path leads west, into the jungle.';
   return 'The gate is open. Hazel went north, into the Lantern Swamp.';
 }
 
@@ -494,6 +511,87 @@ function playFen(dt) {
   camera.lookAt(cam.target);
 }
 
+// --- The Tangled Jungle ------------------------------------------------------------------
+// West of the Meadow, through the West Gate: the same world again. Walking west past the end of the
+// Meadow's raised path (JUNGLE_SEAM_X) she is in the jungle; back east past it, the Meadow.
+
+function arriveInJungle() {
+  place = 'jungle';
+  setMood('jungle');
+  nearJungle = null;
+  const first = !save.seenJungle;
+  save.seenJungle = true;
+  persist();
+  hud();
+  toast(first ? '<b>The Tangled Jungle</b>Hot, green shade, and the smell of rain on leaves. The trees here are older than the fog.' : '<b>The Tangled Jungle</b>', first ? 5 : 2.5);
+}
+
+function leaveJungle() {
+  place = 'meadow';
+  setMood('meadow');
+  hud();
+  toast('<b>The Meadow</b>', 2.5);
+}
+
+/** Straight into the jungle, just inside the clearing (after a jungle game, or from the console). */
+function enterJungle() {
+  if (place !== 'jungle') goTo('jungle');
+  const a = { x: JUNGLE_ARRIVE.x + JUNGLE_O.x, z: JUNGLE_ARRIVE.z + JUNGLE_O.z };
+  body.place(a.x, groundHeight(a.x, a.z) + 0.05, a.z);
+  wren.heading = JUNGLE_ARRIVE.heading;
+  cam.yaw = JUNGLE_ARRIVE.heading - Math.PI;
+  cam.pitch = 0.3;
+  cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
+  wren.tailReady = false;
+  save.seenJungle = true;
+  persist();
+  hud();
+}
+
+let nearJungle = null;
+const jungleStone = jungle.world.solids.filter((s) => s.kind === 'box' && !s.o && s.look); // the temple's tiers and steps
+function playJungle(dt) {
+  const [lx, ly] = input.takeLook();
+  cam.yaw -= lx;
+  cam.pitch = Math.min(1.1, Math.max(-0.15, cam.pitch + ly));
+  const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  stepBody(dt, { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y }, jungle.world);
+  // Back east along the path, past the end of the Meadow's: the Meadow.
+  if (body.pos.x > JUNGLE_SEAM_X) return leaveJungle();
+  keepInJungle(body.pos, body.vel);
+
+  const lp = { x: body.pos.x - JUNGLE_O.x, z: body.pos.z - JUNGLE_O.z };
+  for (const c of jungle.coins) {
+    if (c.mesh.visible && Math.hypot(lp.x - c.x, lp.z - c.z) < 0.95 && Math.abs(body.pos.y + 0.7 - c.y) < 1.2) {
+      c.mesh.visible = false;
+      save.jungleCoins.push(c.id);
+      persist();
+      sfx.coin();
+      hud();
+    }
+  }
+  // The games' archways: overgrown, for now.
+  let here = null;
+  for (const g of JUNGLE_GAMES) if (Math.hypot(lp.x - g.x, lp.z - g.z) < 2.2) here = g.id;
+  if (here !== nearJungle) {
+    nearJungle = here;
+    const g = JUNGLE_GAMES.find((x) => x.id === here);
+    if (g) { if (g.ready) openCard(g.id); else toast(`<b>${g.name}</b>Coming soon. The way in is choked with vines… for now.`, 3.5); }
+  }
+
+  // Camera: orbits behind Wren, never below the ground, and never inside the temple's stone.
+  cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
+  const cp = Math.cos(cam.pitch), ox = Math.sin(cam.yaw) * cp, oy = Math.sin(cam.pitch), oz = Math.cos(cam.yaw) * cp;
+  let d = 6.2;
+  for (let r = 0.6; r <= 6.2; r += 0.2) {
+    const px = cam.target.x + ox * r, py = cam.target.y + oy * r, pz = cam.target.z + oz * r;
+    if (jungleStone.some((s) => px > s.min[0] - 0.3 && px < s.max[0] + 0.3 && pz > s.min[2] - 0.3 && pz < s.max[2] + 0.3 && py < s.max[1] + 0.3)) { d = Math.max(0.6, r - 0.3); break; }
+  }
+  camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * d, cam.target.y + Math.sin(cam.pitch) * d, cam.target.z + Math.cos(cam.yaw) * cp * d);
+  camera.position.y = Math.max(camera.position.y, groundHeight(camera.position.x, camera.position.z) + 0.5, 0.4);
+  camera.lookAt(cam.target);
+}
+
 /** Hazel's note, found in the ferryman's hut. */
 function showNote() {
   state = 'panel';
@@ -591,16 +689,15 @@ function playMeadow(dt) {
       save.westOpen = true;
       persist();
       sfx.gate();
-      toast(`<b>The West Gate opens</b>Wren sets ${WEST_EMBERS} embers in the bowl. The doors swing wide… onto a wall of fog.`, 4.5);
+      toast(`<b>The West Gate opens</b>Wren sets ${WEST_EMBERS} embers in the bowl. The doors swing wide, the fog thins… and beyond, a path leads into the trees.`, 4.5);
       hud();
     } else if (time - gateHintAt > 6) {
       gateHintAt = time;
       toast(`<b>The West Gate</b>Another empty bowl, shaped for flames. This one needs ${WEST_EMBERS} embers. Wren has ${emberCount(save)}.`, 4);
     }
-  } else if (west.open && west.inFront(body.pos.x, body.pos.z) && time - gateHintAt > 6) {
-    gateHintAt = time;
-    toast('<b>The West Gate</b>Coming soon. The fog beyond is far too thick to find the way… for now.', 4);
   }
+  // Through the West Gate and along the path: the jungle.
+  if (body.pos.x < JUNGLE_SEAM_X) return arriveInJungle();
   // Along the causeway, and over the Fen's broken wall: the Lantern Fen.
   if (body.pos.z < SEAM) return arriveInFen();
 
@@ -666,7 +763,7 @@ $('c-back').addEventListener('click', () => {
   $('card').hidden = true;
   state = 'meadow';
   // Step back out of the archway, towards the middle of the Meadow (or the Fen).
-  const mid = place === 'fen' ? FEN_O : { x: 0, z: 0 }, dx = body.pos.x - mid.x, dz = body.pos.z - mid.z, d = Math.hypot(dx, dz) || 1;
+  const mid = place === 'fen' ? FEN_O : place === 'jungle' ? JUNGLE_O : { x: 0, z: 0 }, dx = body.pos.x - mid.x, dz = body.pos.z - mid.z, d = Math.hypot(dx, dz) || 1;
   body.vel.x = (-dx / d) * 5;
   body.vel.z = (-dz / d) * 5;
 });
@@ -1350,14 +1447,26 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
  * turn to the Fen's, and whichever land is far behind is not drawn.
  */
 function updateHub(dt) {
-  const z = camera.position.z, open = !!save.gateOpen;
-  const w = open ? Math.min(1, Math.max(0, (GATE.z - 3 - z) / (GATE.z - 3 - SEAM))) : 0;
-  renderer.toneMappingExposure = meadow.mix(fenLook, w);
+  const { x, z } = camera.position, open = !!save.gateOpen;
+  // West, through the West Gate, into the jungle; north, along the causeway, into the swamp.
+  const wj = save.westOpen ? smooth(Math.min(1, Math.max(0, (WEST_FROM - x) / (WEST_FROM - WEST_TO)))) * smooth(Math.min(1, Math.max(0, (-28 - z) / 6))) : 0;
+  const wf = (open ? Math.min(1, Math.max(0, (GATE.z - 3 - z) / (GATE.z - 3 - SEAM))) : 0) * (1 - wj);
+  renderer.toneMappingExposure = meadow.mix(blendLook(fenLook, jungleLook, wj / (wf + wj || 1)), Math.max(wf, wj));
   fen.root.visible = open && z < 20;
-  const showMeadow = z > SEAM - 43;
+  jungle.root.visible = !!save.westOpen && x < -14 && z < -8;
+  const showMeadow = z > SEAM - 43 && x > -95;
   for (const o of meadowBits) o.visible = showMeadow;
   meadow.update(time, dt);
   if (fen.root.visible) fen.update(time, dt);
+  if (jungle.root.visible) jungle.update(time, dt);
+}
+const WEST_FROM = -31, WEST_TO = -52; // the jungle's air comes in between these, walking west
+/** Two places' air and light, mixed: `k` of the way from `a` to `b`. */
+function blendLook(a, b, k) {
+  if (k <= 0) return a;
+  if (k >= 1) return b;
+  const c = (p, q) => `#${new THREE.Color(p).lerp(new THREE.Color(q), k).getHexString()}`, n = (p, q) => p + (q - p) * k;
+  return { fog: c(a.fog, b.fog), density: n(a.density, b.density), hemi: [c(a.hemi[0], b.hemi[0]), c(a.hemi[1], b.hemi[1]), n(a.hemi[2], b.hemi[2])], sun: [c(a.sun[0], b.sun[0]), n(a.sun[1], b.sun[1])], exposure: n(a.exposure, b.exposure) };
 }
 
 let last = performance.now();
@@ -1382,7 +1491,7 @@ function frame(now) {
     updateIntro(dt);
     stepBody(dt, { x: 0, z: 0 }, meadow.world);
   } else if (!paused) {
-    if (state === 'meadow') (place === 'fen' ? playFen : playMeadow)(dt);
+    if (state === 'meadow') (place === 'fen' ? playFen : place === 'jungle' ? playJungle : playMeadow)(dt);
     else if (state === 'run') ({ cave: playDash, bell: playBell, ferry: playFerry, wisp: playWisp }[place] ?? playRun)(dt);
   }
 
@@ -1433,4 +1542,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { get place() { return place; }, bellEel, wispView, wispSim, guide, startWisp, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { get place() { return place; }, jungle, enterJungle, setTime, bellEel, wispView, wispSim, guide, startWisp, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

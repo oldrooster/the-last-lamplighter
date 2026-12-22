@@ -150,8 +150,8 @@ loading: the ground, the fog, the sky and the light blend from the Meadow's to t
 walks north (and back). Once the gate is open, the Meadow's ring of fog is gone north of its wall:
 the air itself is misty out there.
 
-**The West Gate** has its own ember bowl: it needs **9 embers**. It leads to the next area
-(coming soon): for now its doors open onto a wall of thick fog. (In code, the swamp keeps its own measurements from its middle, `FEN_O`, and
+**The West Gate** has its own ember bowl: it needs **9 embers**. Its doors open onto the path
+west, into the Tangled Jungle (below). (In code, the swamp keeps its own measurements from its middle, `FEN_O`, and
 `SEAM` is the line between the two lands.)
 
 - **Deep water** sends Wren back to the last dry spot (no heart lost). Shallow water just slows her.
@@ -205,6 +205,31 @@ the air itself is misty out there.
 
 No enemies yet.
 
+## The Tangled Jungle (the third area)
+
+Through the West Gate, the path carries on west as a raised bank of earth across the marsh, over a
+little plank bridge, and climbs into a round jungle clearing. It is the same world again: no
+loading, and the air and light blend from the Meadow's to the jungle's (warm, green, misty) as Wren
+walks west, just as they do walking north into the swamp.
+
+**Blending in.** To the south the jungle's ground runs up into the Meadow's wooded bank, with
+the Meadow's grass colours, firs and old trees mixed in where they meet. To the east it slopes
+down into the swamp's water: mangroves on stilt roots at the shore, then the swamp's reeds and
+dead trees. To the west and north it climbs into wooded hills. The swamp keeps its own reeds and
+trees off the jungle's land.
+
+**The clearing.** Giant trees on buttress roots with vines hanging from them, palms, bamboo,
+ferns, big leaves, flowers, mossy rocks; butterflies by day, fireflies by night. In the middle,
+a ruined stepped temple, four tiers of mossy stone with a stair up the east face, and the
+jungle's **great lantern**, dark, on top. 16 flame coins: 13 round the clearing, 3 up on the
+temple.
+
+**Games (coming soon).** Three overgrown archways round the edge: **The Canopy Walk**, **The
+Lost Temple** and **The Vine Swing**. For now they say the way in is choked with vines.
+
+Layout, ground and edges in `src/jungleWorld.js`; drawing in `src/jungle.js`. The tests walk
+Wren from the Meadow, through the gate, into the clearing and up the temple with the real physics.
+
 ## Ideas for later
 
 - Flicker's hints along the way.
@@ -220,6 +245,7 @@ No enemies yet.
 - `src/course.js` turns a level's layout into platforms, coins and hazards.
 - `src/rules.js` decides which embers a run earns.
 - `src/fenWorld.js` is the swamp's layout and tide; `src/fen.js` draws it.
+- `src/jungleWorld.js` is the jungle's layout and ground; `src/jungle.js` draws it.
 - `src/bellWorld.js` is the Bell Tower's layout, water and bells; `src/bellTower.js` draws it.
 - `src/ferryWorld.js` is the Ferry Race's channel and raft; `src/ferry.js` draws it.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.

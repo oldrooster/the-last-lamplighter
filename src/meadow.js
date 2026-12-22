@@ -9,6 +9,7 @@ import { setSurface, textured } from './surfaces.js';
 import { toWorld, toLocal } from './physics.js';
 import { GAMES, GATE, CLIFFS, naturalEdge, fogEdge, fogLifted, blockedAt, keepInside, gamesDone } from './zone.js';
 import { SEAM, fenGroundWorld } from './fenWorld.js';
+import { jungleGround, nearLine, PATH as JUNGLE_PATH, SEAM_X as JUNGLE_SEAM_X } from './jungleWorld.js';
 
 export const FOG = '#232a3a';
 export const COTTAGE = { x: 7, z: 21 };
@@ -29,7 +30,7 @@ export const WEST_PATH_Z = GATE.z - 4.4; // the path west runs along here
 export const WEST_GATE = { x: -30, z: WEST_PATH_Z }; // the West Gate, at its end (its doors face east)
 export const DYKES = [
   [[GATE.x, LANE.z0 + 1], [GATE.x, SEAM - 6]], // the causeway (on past the Fen's wall, for the camera)
-  [[GATE.x, WEST_PATH_Z], [WEST_GATE.x + 0.6, WEST_PATH_Z]], // the path west
+  [[GATE.x, WEST_PATH_Z], [JUNGLE_SEAM_X, WEST_PATH_Z]], // the path west, on through the West Gate to where the jungle's path begins
 ];
 /** How far (x, z) is from the middle of the nearest raised path, and the nearest point on it. */
 export function dykeNear(x, z) {
@@ -53,7 +54,7 @@ export function keepOnDyke(p, v, half = LANE.half) {
   return 'wall';
 }
 /** Is (x, z) past the Meadow's wall, out where the Fen is? (No meadow trees or flowers there.) */
-export const pastWall = (x, z) => z < GATE.z - 0.4 && Math.abs(x) < 52;
+export const pastWall = (x, z) => z < GATE.z - 0.4 && x < 52; // (and all the way west: the jungle is out there)
 
 
 const FLAT = [
@@ -105,11 +106,29 @@ const CAVE_AT = GAMES.find((g) => g.id === 'cave');
  */
 export function groundHeight(x, z) {
   if (z >= LANE.z0) return meadowGround(x, z);
-  if (z <= SEAM) return fenGroundWorld(x, z);
-  // Between: the fen's deep water, with the raised paths across it.
-  const n = dykeNear(x, z);
-  return Math.max(fenGroundWorld(x, z), dykeTop(n.x, n.z) - Math.max(0, n.d - LANE.half - 0.5) * 1.1);
+  let h;
+  if (z <= SEAM) h = fenGroundWorld(x, z);
+  else {
+    // Between: the fen's deep water, with the raised paths across it.
+    const n = dykeNear(x, z);
+    h = Math.max(fenGroundWorld(x, z), dykeTop(n.x, n.z) - Math.max(0, n.d - LANE.half - 0.5) * 1.1);
+  }
+  // West of the West Gate, the jungle's land rises out of that water.
+  return x < WEST_SIDE ? Math.max(h, westGround(x, z)) : h;
 }
+const WEST_SIDE = WEST_GATE.x - 0.5; // west of here, the jungle's ground counts
+/**
+ * The jungle's ground (jungleWorld.js), and where it meets the Meadow's line in the south, blended
+ * into the Meadow's own: the bank under the Meadow's forest. jungle.js draws this.
+ */
+export function westGround(x, z) {
+  const j = jungleGround(x, z);
+  let k = smooth(LANE.z0 - 5.4, LANE.z0, z) * smooth(WEST_SIDE, WEST_SIDE - 2, x);
+  if (k > 0) k *= smooth(LANE.half + 1, LANE.half + 4, Math.min(dykeNear(x, z).d, nearLine(JUNGLE_PATH, x, z).d)); // (the paths keep their own banks)
+  return k > 0 ? j + (meadowGround(x, z) - j) * k : j;
+}
+/** How much the jungle's own ground covers (x, z): there the Meadow's ground hides under it. */
+export const jungleCover = (x, z) => smooth(-31, -32, x) * smooth(-32.5, -33.5, z);
 /** The top of a raised path: up from the Meadow's ground at the gate, and down to the Fen's at its wall. */
 function dykeTop(x, z) {
   const h = meadowGround(GATE.x, LANE.z0), fen = fenGroundWorld(GATE.x, SEAM);
@@ -129,7 +148,9 @@ function meadowGround(x, z) {
   // The ground climbs towards the cliffs, except along the floor of the cave tunnel.
   const ca = Math.atan2(CAVE_AT.z, CAVE_AT.x), along = x * Math.cos(ca) + z * Math.sin(ca), across = Math.abs(x * Math.sin(ca) - z * Math.cos(ca));
   const tunnel = along > 30 ? 1 - smooth(3, 5, across) : 0;
-  h += Math.max(0, r - 40) * 0.25 * (1 - tunnel);
+  // (in the north-west, where the jungle's bank meets it, it climbs no higher than a gentle wooded rise)
+  const climb = Math.max(0, r - 40) * 0.25;
+  h += (climb + (Math.min(climb, 4.5) - climb) * smooth(-22, -34, z)) * (1 - tunnel);
   return h;
 }
 
@@ -170,7 +191,7 @@ export function buildMeadow() {
     dirt = new THREE.Color('#6a5640'), mud = new THREE.Color('#4f4636'), bed = new THREE.Color('#3f4a3c'), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    pos.setY(i, groundHeight(x, z) - Math.max(0, SEAM - z) * 0.6); // (north of the Fen's wall, the Fen's own ground is on top)
+    pos.setY(i, groundHeight(x, z) - Math.max(0, SEAM - z) * 0.6 - jungleCover(x, z) * 0.8); // (north of the Fen's wall, the Fen's own ground is on top; west of the West Gate, the jungle's)
     c.copy(grassA).lerp(grassB, (Math.sin(x * 0.4) * Math.cos(z * 0.33) + 1) / 2 * 0.8 + rand() * 0.2);
     c.lerp(dry, Math.max(0, Math.sin(x * 0.11 + 2) * Math.sin(z * 0.09)) * 0.5);
     const p = pathDistance(x, z), dr = riverDistance(x, z);
@@ -359,7 +380,7 @@ export function buildMeadow() {
 
   // Beyond the gate: the raised paths' low walls, and a signpost where they part.
   scene.add(dykeWalls());
-  const sign = signpost(['North:', 'The Lantern Swamp', '', 'West:', 'The West Gate']);
+  const sign = signpost(['North:', 'The Lantern Swamp', '', 'West:', 'The Tangled Jungle']);
   sign.position.set(GATE.x + 2.1, dykeTop(GATE.x, WEST_PATH_Z) + 0.9, WEST_PATH_Z + 0.4);
   sign.rotation.y = -Math.PI / 2;
   scene.add(sign);
@@ -1372,7 +1393,8 @@ function buildGate(solids, spot = { x: GATE.x, z: GATE.z, yaw: 0 }, main = true)
   });
   const doorSolid = box([-1.7, y - 2, -0.3], [1.7, y + 8, 0.3]);
   solids.push(doorSolid);
-  if (!main) solids.push(box([-1.7, y - 2, -3], [1.7, y + 8, -0.3])); // (beyond the West Gate, the fog: no way on, yet)
+  const beyond = box([-1.7, y - 2, -3], [1.7, y + 8, -0.3]); // (beyond the West Gate, until it opens: the fog, no way on)
+  if (!main) solids.push(beyond);
 
   // Lanterns on the pillars, dark until the gate opens.
   const flames = [-1, 1].map((side) => {
@@ -1413,7 +1435,8 @@ function buildGate(solids, spot = { x: GATE.x, z: GATE.z, yaw: 0 }, main = true)
     /** Places an ember and swings the doors open. `instant` skips the animation (loading a save). */
     unlock(instant = false) {
       open = true;
-      if (main) doorSolid.off = true;
+      doorSolid.off = true;
+      beyond.off = true;
       ember.visible = true;
       opening = instant ? 3 : 0;
     },
@@ -1429,6 +1452,8 @@ function buildGate(solids, spot = { x: GATE.x, z: GATE.z, yaw: 0 }, main = true)
       doors[1].rotation.y = k * 1.7;
       for (const f of flames) f.material.emissiveIntensity = lit * (4 + Math.sin(t * 9) * 0.4);
       light.intensity = lit * 40;
+      // The fog beyond the West Gate thins away as its doors open.
+      for (const m of mists) { m.material.opacity = 0.85 * (1 - k); m.visible = k < 1; }
     },
   };
 }

@@ -27,6 +27,7 @@ export const freshSave = () => ({
   westOpen: false, // the West Gate, beyond the Meadow's wall
   boots: false, // Hazel's Boots, from her boathouse: a second jump in mid-air
   fenCoins: [], // the Lantern Fen's flame coins picked up
+  jungleCoins: [], // the Tangled Jungle's flame coins picked up
   fenLit: [], // the Fen's lantern posts lit (by their number)
   notes: [], // Hazel's notes found
   music: true,
@@ -46,6 +47,7 @@ export function loadSave(storage) {
       best: typeof got.best === 'object' && got.best ? got.best : {},
       meadowCoins: Array.isArray(got.meadowCoins) ? got.meadowCoins : [],
       fenCoins: Array.isArray(got.fenCoins) ? got.fenCoins : [],
+      jungleCoins: Array.isArray(got.jungleCoins) ? got.jungleCoins : [],
       fenLit: Array.isArray(got.fenLit) ? got.fenLit : [],
       notes: Array.isArray(got.notes) ? got.notes : [],
     };

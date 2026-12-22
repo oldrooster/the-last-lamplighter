@@ -6,6 +6,7 @@ import { toWorld } from './physics.js';
 import { archway, greatLantern, dykeNear } from './meadow.js';
 import { setSurface, textured } from './surfaces.js';
 import { cottage, ferryHut, boathouse, bellTower } from './fenBuildings.js';
+import { jungleGround, WATER_FLOOR as JUNGLE_FLOOR } from './jungleWorld.js';
 import {
   ISLANDS, HUMMOCKS, FEN_GAMES, PLACES, POSTS, FEN_COINS, BOTTOM, DECK, WALK_W, STONE,
   walks, tideStones, groundAt, fenSolids, waterAt, stonesUp, FEN_GATE, FEN_O, SEAM_LOCAL, fenGroundWorld,
@@ -144,10 +145,12 @@ export function buildFen() {
   for (const side of [-1, 1]) b.add(new THREE.BoxGeometry(1, 3.6, 1.3).translate(0, 1.8, 0), '#747670', side * 2.2, groundAt(side * 2.2, FEN_GATE.z + 1.5) - 0.2, FEN_GATE.z + 1.5);
 
   // --- Dead trees in the water, and on the hummocks --------------------------------
+  // (none on the jungle's land, or its shores: out there, jungle.js has its own)
+  const jungly = (x, z) => x + FEN_O.x < -30 && jungleGround(x + FEN_O.x, z + FEN_O.z) > JUNGLE_FLOOR + 0.3;
   const crowns = ['#3a4232', '#343c2e', '#41483a'];
   for (let i = 0; i < 70; i++) {
     const a = rand() * Math.PI * 2, r = 30 + rand() * 32, x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Object.values(ISLANDS).some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 4) || Math.abs(x) < 5 || nearWalk(x, z, 4) || z > SEAM_LOCAL) continue;
+    if (Object.values(ISLANDS).some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 4) || Math.abs(x) < 5 || nearWalk(x, z, 4) || z > SEAM_LOCAL || jungly(x, z)) continue;
     spookyTree(b, rand, x, groundAt(x, z) - 0.3, z, 0.9 + rand() * 0.7, crowns);
   }
   for (const [x, z] of HUMMOCKS) spookyTree(b, rand, x, groundAt(x, z) - 0.3, z, 0.8 + rand() * 0.4, crowns);
@@ -163,7 +166,7 @@ export function buildFen() {
     // (And out in the water beyond the Fen's wall, either side of the raised paths.)
     const strip = z > SEAM_LOCAL + 1.2 && z < reach - 1.2 && dykeNear(x + FEN_O.x, z + FEN_O.z).d > 3 && rand() < 0.5;
     const shore = (y > -1.4 && y < 0.35) || strip, edge = r > 45 && r < 58 && z < SEAM_LOCAL;
-    if (!(shore || edge) || nearWalk(x, z, 1.6) || tideStones.some((s) => Math.hypot(x - s.x, z - s.z) < 1.4) || POSTS.some((p) => Math.hypot(x - p.x, z - p.z) < 0.6)) continue;
+    if (!(shore || edge) || jungly(x, z) || nearWalk(x, z, 1.6) || tideStones.some((s) => Math.hypot(x - s.x, z - s.z) < 1.4) || POSTS.some((p) => Math.hypot(x - p.x, z - p.z) < 0.6)) continue;
     if (FEN_COINS.some((cn) => Math.hypot(x - cn.x, z - cn.z) < 0.8) || (Math.abs(x) < 3 && z > 38) || z > reach - 1 || (z > SEAM_LOCAL - 1 && !strip && Math.abs(x) < 16)) continue;
     const h = edge ? 2.2 + rand() * 1.8 : 1.1 + rand() * 1.2;
     e.set((rand() - 0.5) * 0.3, 0, (rand() - 0.5) * 0.3);
