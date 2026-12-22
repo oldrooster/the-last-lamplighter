@@ -39,7 +39,7 @@ export const FALLS_GAMES = [
   { id: 'grotto', name: 'The Hidden Grotto', ...landEdge(R, 160) },
   { id: 'ascent', name: 'The Misty Ascent', ...landEdge(R, -128) },
   { id: 'flume', name: 'The Log Flume', ...landEdge(R, 38) },
-].map((g) => ({ ...g, ready: false }));
+].map((g) => ({ ...g, ready: true }));
 
 /** Where she arrives (local): where the path comes over the rim, facing the pool. */
 export const ARRIVE = (() => {

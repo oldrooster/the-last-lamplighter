@@ -1,0 +1,254 @@
+// What the Misty Ascent looks like: draws a course built by course.js, seen from the side, up the
+// grey cliff beside the Misty Falls' great waterfall. Ledges of rock (wet ones dark and shining,
+// mossy ones soft and green), threads of water down the cliff where the spray comes off, rocks
+// tumbling down the ledges, and mist far below.
+import * as THREE from 'three';
+import { Batch, seeded, glow, softDot, flameCoin, emberMesh, firTree } from './build.js';
+import { toWorld } from './physics.js';
+import { LOG_RADIUS } from './course.js';
+import { greatLantern, sunLight } from './meadow.js';
+import { stoneLantern } from './wood.js';
+import { waterSheet } from './landView.js';
+
+const frameOf = (s) => ({ x: s.o[0], z: s.o[1], yaw: s.yaw });
+const ROCK = ['#7c8584', '#727a79', '#858d8a', '#6a7271'];
+const WET = ['#4f5a5c', '#465153', '#55606a'];
+
+/** The middle of a turned box, in the world, and its size. */
+function boxAt(s) {
+  const [x, z] = toWorld(frameOf(s), (s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2);
+  return { x, z, w: s.max[0] - s.min[0], d: s.max[2] - s.min[2], top: s.max[1] };
+}
+
+export function buildAscent(course) {
+  const scene = new THREE.Scene(), rand = seeded(41), b = new Batch(), updates = [];
+  scene.fog = new THREE.FogExp2('#b2c5c7', 0.022);
+  scene.background = new THREE.Color('#b2c5c7');
+  const hemi = new THREE.HemisphereLight('#e6f2f2', '#3c4c48', 1.35);
+  scene.add(hemi);
+  const sun = sunLight(scene);
+  const len = course.length, top = course.finish.y, endZ = course.finish.z;
+
+  // --- Ledges and paths: blocks of rock, capped with moss, grass or wet stone -----------------
+  let nth = 0;
+  for (const s of course.solids) {
+    if (s.crumble || s.motion) continue;
+    const { x, z, w, d, top: y } = boxAt(s), lift = (nth++ % 3) * 0.012;
+    if (s.look === 'path' || s.look === 'ledgeRock') {
+      const wet = !!s.slick;
+      b.as('stone').add(new THREE.BoxGeometry(w, 3, d).translate(0, -1.5, 0), (wet ? WET : ROCK)[nth % (wet ? 3 : 4)], x, y - 0.02 + lift, z, s.yaw);
+      // Under it, the rock juts out of the cliff, narrowing as it goes down.
+      b.add(new THREE.ConeGeometry(Math.min(w, d) * 0.55, 3, 6).rotateX(Math.PI).translate(0, -4.4, 0), ROCK[(nth + 1) % 4], x - 0.3, y + lift, z, rand() * 6);
+      if (wet) {
+        // Puddles and a sheen of water over it.
+        b.as('plain').add(new THREE.BoxGeometry(w - 0.4, 0.04, d - 0.4), '#9fb8c0', x, y + 0.0 + lift, z, s.yaw + 0.004);
+      } else {
+        b.as('moss').add(new THREE.BoxGeometry(w * 0.35, 0.08, d * 0.7).translate(-w * 0.3, 0, 0), '#5f7f4a', x, y + 0.02 + lift, z, s.yaw + 0.01);
+        // Tufts of grass along the back edge.
+        b.as('leaves');
+        for (let k = 0; k < Math.floor(d / 1.2); k++) b.add(new THREE.ConeGeometry(0.12, 0.45, 4).translate(0, 0.22, 0), ['#6c8a4a', '#7a9654', '#5c7a40'][k % 3], x - w / 2 + 0.3, y + lift, z - d / 2 + 0.6 + k * 1.2, rand() * 3);
+      }
+    } else if (s.look === 'ledge') {
+      b.as('stone').add(new THREE.BoxGeometry(w, 0.35, d).translate(0, -0.175, 0), ROCK[2], x, y, z, s.yaw);
+      b.add(new THREE.ConeGeometry(w * 0.4, 1.4, 5).rotateX(Math.PI).translate(0, -1.0, 0), ROCK[1], x, y, z, rand() * 6);
+    }
+  }
+
+  // --- The cliff behind: a wall of rock blocks rising up beside the path all the way -----------
+  const sp = course.spine;
+  for (let i = 0; i < sp.length; i += 6) {
+    const p = sp[i], h = 9 + ((i / 6) % 13) * 0.46 + rand() * 0.03; // (neighbours' tops all differ)
+    const [x, z] = toWorld(p, -course.width / 2 - 2.6 - rand() * 0.8, 0);
+    const deep = 10 + (i % 7) * 0.13; // (bottoms at different depths, so none share a face)
+    b.as('stone').add(new THREE.BoxGeometry(4.2 + rand() * 1.2, h + deep, 3.2 + rand()).translate(0, (h + deep) / 2 - deep, 0), ROCK[Math.floor(rand() * 4)], x, p.y, z, (rand() - 0.5) * 0.3);
+    if (rand() < 0.6) b.as('moss').add(new THREE.DodecahedronGeometry(0.6 + rand() * 0.5, 0).scale(1.2, 0.5, 1.3), '#577a45', x + 2, p.y + 2 + rand() * 6, z, rand() * 6);
+    if (rand() < 0.35) b.as('leaves').add(new THREE.DodecahedronGeometry(0.5 + rand() * 0.4, 0), '#4e6e3e', x + 2.3, p.y + 1 + rand() * 5, z + (rand() - 0.5) * 2, rand() * 6);
+  }
+  // Firs on top of the cliff, against the sky, and on the rim above the finish.
+  for (let i = 0; i < sp.length; i += 9) {
+    const p = sp[i], [x, z] = toWorld(p, -course.width / 2 - 5 - rand() * 4, (rand() - 0.5) * 3);
+    if (rand() < 0.6) firTree(b, rand, x, p.y + 15 + rand() * 4, z, 1.2 + rand() * 0.5);
+  }
+  for (let k = 0; k < 6; k++) firTree(b, rand, -4 - rand() * 6, top, endZ - 6 - rand() * 8, 1.1 + rand() * 0.6);
+
+  // --- Water: the great waterfall behind, threads down the cliff where the spray is ------------
+  const flows = [];
+  const great = waterSheet(28, top + 14, -8, 3);
+  great.mesh.rotation.y = Math.PI / 2;
+  great.mesh.position.set(-22, 0, -len * 0.45);
+  scene.add(great.mesh);
+  flows.push(great);
+  b.as('stone');
+  for (const side of [-1, 1]) b.add(new THREE.BoxGeometry(6, top + 30, 10).translate(0, (top + 30) / 2 - 10, 0), ROCK[1], -24, 0, -len * 0.45 + side * 18, side * 0.1);
+  const sprayFx = course.sprays.map((g) => {
+    const [x, z] = toWorld(g.f, -course.width / 2 - 0.6, -g.len / 2), y = course.spine[Math.min(sp.length - 1, Math.round(g.from * 2))].y;
+    const sheet = waterSheet(Math.min(6, g.len * 0.6), y + 16, y - 8, 0.8);
+    sheet.mesh.rotation.y = Math.PI / 2;
+    sheet.mesh.position.set(x - 0.2, 0, z);
+    scene.add(sheet.mesh);
+    flows.push(sheet);
+    // Droplets drifting out first (the warning), then a burst of spray across the ledge.
+    const drops = Array.from({ length: 14 }, (_, i) => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(240,250,255,0.9)', 'rgba(220,235,245,0)'), depthWrite: false, transparent: true }));
+      scene.add(s);
+      return { s, p: i / 14, side: ((i * 0.618) % 1) - 0.5 };
+    });
+    return { g, x, z, y, drops };
+  });
+  // The pool at the foot, and its mist.
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(40, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#4f7c86', roughness: 0.2, metalness: 0.1 }));
+  pool.position.set(-10, -3, 10);
+  scene.add(pool);
+  scene.add(b.mesh({}, 'misty ascent'));
+
+  // --- Mist far below, following the climb up --------------------------------------------------
+  const mistMat = new THREE.SpriteMaterial({ map: softDot('rgba(236,244,246,0.85)', 'rgba(220,232,236,0)'), depthWrite: false, transparent: true });
+  const mist = [];
+  for (let i = 0; i < sp.length; i += 5) {
+    const s = new THREE.Sprite(mistMat), p = sp[i];
+    s.scale.set(14, 6, 1);
+    scene.add(s);
+    mist.push({ s, x: p.x - 3 + rand() * 4, y: p.y - 7 - rand() * 3, z: p.z, ph: rand() * 6 });
+  }
+  updates.push((t) => { for (const m of mist) m.s.position.set(m.x + Math.sin(t * 0.2 + m.ph) * 1.5, m.y + Math.sin(t * 0.3 + m.ph) * 0.5, m.z); });
+
+  // --- Crumbling moss ledges ----------------------------------------------------------------------
+  const fallers = course.solids.filter((s) => s.crumble).map((s) => {
+    const fb = new Batch(), { x, z, w, d } = boxAt(s);
+    fb.as('stone').add(new THREE.BoxGeometry(w * 0.9, 0.5, d * 0.9).translate(0, -0.33, 0), ROCK[3]);
+    fb.add(new THREE.ConeGeometry(Math.min(w, d) * 0.4, 1.3, 6).rotateX(Math.PI).translate(0, -1.2, 0), ROCK[1]);
+    fb.as('moss').add(new THREE.BoxGeometry(w, 0.18, d).translate(0, -0.09, 0), '#6f9a4e');
+    fb.as('leaves');
+    for (let k = 0; k < 5; k++) fb.add(new THREE.DodecahedronGeometry(0.22, 0).scale(1, 0.5, 1), ['#7aa858', '#6a984a'][k % 2], (rand() - 0.5) * w * 0.8, 0.02, (rand() - 0.5) * d * 0.8, rand() * 6);
+    const m = fb.mesh();
+    m.rotation.y = s.yaw;
+    scene.add(m);
+    return { s, m, x, z };
+  });
+
+  // --- Rocks tumbling down the ledges ----------------------------------------------------------
+  const rockMesh = (() => {
+    const rb = new Batch().as('stone');
+    rb.add(new THREE.DodecahedronGeometry(LOG_RADIUS, 0), ROCK[0]);
+    return rb.mesh();
+  })();
+  const logs = course.logs.map((log) => {
+    const holder = new THREE.Group();
+    holder.position.set(log.f.x, 0, log.f.z);
+    holder.rotation.y = log.f.yaw;
+    scene.add(holder);
+    const pool2 = Array.from({ length: 8 }, () => { const m = rockMesh.clone(); holder.add(m); return m; });
+    return { log, pool: pool2 };
+  });
+
+  // --- Coins, lanterns, the finish, the secret -------------------------------------------------------
+  const coins = course.coins.map((c) => {
+    const m = flameCoin();
+    m.position.set(c.x, c.y, c.z);
+    scene.add(m);
+    return m;
+  });
+  const checkpoints = course.checkpoints.map((cp) => {
+    if (cp.start) return null;
+    const g = stoneLantern(), [x, z] = toWorld(cp, -(course.width / 2 - 0.5), 0);
+    g.position.set(x, cp.y, z);
+    scene.add(g);
+    return g;
+  });
+  const cpLight = new THREE.PointLight('#ffad5c', 0, 12, 1.6);
+  scene.add(cpLight);
+  const fin = course.finish, [lx, lz] = toWorld(fin.f, -(course.width / 2 + 0.4), -8);
+  const dead = greatLantern(false), lit = greatLantern(true);
+  for (const g of [dead, lit]) { g.position.set(lx, fin.y, lz); scene.add(g); }
+  lit.visible = false;
+  const finishLight = new THREE.PointLight('#ffb062', 0, 40, 1.3);
+  finishLight.position.set(lx, fin.y + 6.4, lz);
+  scene.add(finishLight);
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(7, 0.35).rotateX(-Math.PI / 2), glow('#ffb347', 1.5));
+  const [fx, fz] = toWorld(fin.f, 0, -3);
+  line.position.set(fx, fin.y + 0.03, fz);
+  scene.add(line);
+  // Up at the top, the river slides past to the lip, beyond the lantern.
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(9, 30).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#5d8d96', roughness: 0.2 }));
+  river.position.set(-6, fin.y - 0.2, endZ - 14);
+  scene.add(river);
+  const secret = emberMesh('#ff5a3a');
+  secret.position.set(course.secret.x, course.secret.y, course.secret.z);
+  scene.add(secret);
+
+  const view = {
+    scene,
+    coins,
+    sun,
+    cpOn: false,
+    update(t, dt, sim) {
+      for (const u of updates) u(t, dt);
+      for (const f of flows) f.flow(t);
+      for (const f of fallers) {
+        const c = f.s.crumble, shake = c.state === 'shake' ? 0.05 : 0;
+        f.m.visible = !f.s.off;
+        f.m.position.set(f.x + (Math.random() - 0.5) * shake, f.s.max[1], f.z + (Math.random() - 0.5) * shake);
+      }
+      for (const { log, pool: pl } of logs) {
+        const now = sim.logsOf(log);
+        pl.forEach((m, i) => {
+          const l = now[i];
+          m.visible = !!l;
+          if (l) { m.position.set(0, l.y, l.z); m.rotation.set(l.spin, l.spin * 0.3, 0); }
+        });
+      }
+      for (const fx2 of sprayFx) {
+        const n = fx2.g.now ?? { warn: 0, blow: 0 };
+        fx2.drops.forEach((d) => {
+          const k = (t * (n.blow > 0 ? 1.4 : 0.5) + d.p) % 1, blow = n.blow;
+          d.s.visible = n.warn > 0;
+          // (warning: a few droplets drift out; blowing: a cloud of spray rolls across the ledge, back the way she came)
+          d.s.position.set(fx2.x + 0.6 + k * (1 + blow * 3), fx2.y + 0.6 + d.side * 2 + blow * 1.2, fx2.z + d.side * fx2.g.len * 0.8 + blow * k * 3);
+          d.s.scale.setScalar(blow > 0 ? 1.2 + blow * 2.4 : 0.35);
+          d.s.material.opacity = blow > 0 ? 0.75 * blow : 0.8 * n.warn;
+        });
+      }
+      for (const m of coins) if (m.visible) m.rotation.y = t * 2.4 + m.position.z;
+      if (secret.visible) { secret.userData.spin(t); secret.position.y = course.secret.y + Math.sin(t * 1.5) * 0.15; }
+      if (lit.visible) { lit.userData.flicker(t); finishLight.intensity = Math.min(90, finishLight.intensity + dt * 120); }
+      cpLight.intensity = this.cpOn ? 16 * (0.9 + Math.sin(t * 9) * 0.05) : 0;
+    },
+    puff() {},
+    setCleared(c) { this.cleared = c; if (this.day !== undefined) this.setTime(this.day); },
+    setTime(day) {
+      this.day = day;
+      const p = day
+        ? { fog: '#b2c5c7', density: 0.022, hemi: ['#e6f2f2', '#3c4c48', 1.35], sun: ['#fff1d6', 1.5], exposure: 1.0 }
+        : { fog: '#22303a', density: 0.03, hemi: ['#6f86a6', '#141c20', 0.8], sun: ['#a9bde0', 0.5], exposure: 1.15 };
+      scene.fog.color.set(p.fog);
+      scene.fog.density = p.density * (this.cleared ? 0.65 : 1);
+      scene.background.set(p.fog);
+      hemi.color.set(p.hemi[0]);
+      hemi.groundColor.set(p.hemi[1]);
+      hemi.intensity = p.hemi[2];
+      sun.color.set(p.sun[0]);
+      sun.intensity = p.sun[1];
+      sun.userData.from.set(30, 50, 25).normalize();
+      for (const f of flows) f.tint.set(day ? '#ffffff' : '#7f95b5');
+      return p.exposure;
+    },
+    lightCheckpoint(i) {
+      const g = checkpoints[i];
+      if (!g) return;
+      g.userData.light();
+      cpLight.position.set(g.position.x, g.position.y + 1.6, g.position.z);
+      this.cpOn = true;
+    },
+    lightFinish() { lit.visible = true; dead.visible = false; },
+    hideSecret() { secret.visible = false; },
+    reset() {
+      for (const m of coins) m.visible = true;
+      for (const g of checkpoints) g?.userData.douse();
+      lit.visible = false;
+      dead.visible = true;
+      finishLight.intensity = 0;
+      this.cpOn = false;
+    },
+  };
+  return view;
+}

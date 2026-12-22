@@ -169,6 +169,9 @@ const MOODS = {
   wisp: { root: 47, notes: [0, 2, 5, 7, 9, 14], wind: 0.1, bells: 3.0 },
   bell: { root: 43, notes: [0, 3, 7, 10, 14, 15], wind: 0.06, bells: 5.0 },
   cave: { root: 41, notes: [0, 1, 3, 7, 8, 12], wind: 0.14, bells: 1.6 },
+  flume: { root: 48, notes: [0, 2, 4, 7, 9, 12], wind: 0.15, bells: 1.8 },
+  ascent: { root: 46, notes: [0, 2, 5, 7, 11, 14], wind: 0.16, bells: 2.6 },
+  grotto: { root: 42, notes: [0, 3, 5, 7, 10, 15], wind: 0.04, bells: 3.4 },
 };
 
 /** Change the background sound: 'meadow', 'wood', 'cave', 'mill', 'intro', or null for quiet. */

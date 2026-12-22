@@ -26,6 +26,7 @@ export const MOVE = {
   step: 0.35, // walks up anything lower than this without jumping
   airJumps: 0, // jumps she can make in mid-air: 1 once she has Hazel's Boots (main.js sets it)
   jump2: 11.5, // the mid-air jump's take-off speed: together, about 4.4 m
+  slick: 0.22, // on wet rock (a solid with `slick: true`) she gets going and stops this much more slowly
 };
 
 /**
@@ -169,7 +170,7 @@ export class Body {
       const now = Math.hypot(v.x, v.z);
       if (now > was && now > 0) { v.x *= was / now; v.z *= was / now; }
     } else {
-      const accel = (this.grounded ? m.groundAccel : m.airAccel) * dt;
+      const accel = (this.grounded ? m.groundAccel * (this.on?.slick ? m.slick : 1) : m.airAccel) * dt;
       let dx = wish.x * m.speed - v.x, dz = wish.z * m.speed - v.z;
       const change = Math.hypot(dx, dz);
       if (change > accel) { dx *= accel / change; dz *= accel / change; }

@@ -163,3 +163,11 @@ test('a simple bot can swing all the way through the Vine Swing', () => {
   assert.ok(r.t < vines.parTime, `bot took ${r.t.toFixed(1)} s, target is ${vines.parTime} s`);
   console.log(`  bot finished the Vine Swing in ${r.t.toFixed(1)} s (target ${vines.parTime} s)`);
 });
+
+test('a simple bot can climb the whole Misty Ascent', async () => {
+  const ascent = (await import('../src/levels/mistyAscent.js')).default;
+  const r = botRun(ascent);
+  assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
+  assert.ok(r.t < ascent.parTime * 0.75, `bot took ${r.t.toFixed(1)} s, target is ${ascent.parTime} s`);
+  console.log(`  bot finished the Misty Ascent in ${r.t.toFixed(1)} s (target ${ascent.parTime} s)`);
+});

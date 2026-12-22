@@ -6,6 +6,7 @@
 
 import { MOVE, toWorld, toLocal, turn } from './physics.js';
 import { BRIDGE, ROT, GUST, plankSpots, bridgeShape, gustAt, toppled } from './bridges.js';
+export { gustAt };
 import { VINE, MONKEY, BALL, vinePoint, feetAt, swingStep, stillVine, reachFor, grabSpin, flingOff, prowlAt, ballAt } from './vines.js';
 
 const STONE = 2.2, MOVER = 2.8, FALLER = 2.3, FALLER_GAP = 0.5, SLICE = 1.6;
@@ -15,12 +16,14 @@ export const MILLSTONE = { r: 1.2, top: 0.3, arm: 0.35 }; // the stone, how high
 export const LOG_RADIUS = 0.45;
 export const SWING = { length: 3.6, weight: 0.5, period: 3.4, amp: 0.95 };
 export const CRUMBLE = { shake: 1.0, fall: 1.6, back: 4 };
+export const LEDGE = { len: 2.2, width: 3.2 }; // a rock ledge up a cliff, along the path and across it
+export const SPRAY = { push: 2.2 }; // how fast a burst of spray off a waterfall pushes her back (m/s)
 const DEG = Math.PI / 180;
 
 export function buildCourse(level) {
   const W = level.width ?? 5.4;
   const T = level.floor ?? 3; // how thick the path is (thin in the mill, so one floor can run above another)
-  const c = { solids: [], coins: [], logs: [], swings: [], vines: [], monkeys: [], bridges: [], snaps: [], gears: [], wheels: [], sweeps: [], checkpoints: [], trees: [], spine: [], secret: null, finish: null, lever: null, length: 0, width: W };
+  const c = { solids: [], coins: [], logs: [], swings: [], vines: [], monkeys: [], bridges: [], snaps: [], gears: [], wheels: [], sweeps: [], checkpoints: [], trees: [], sprays: [], spine: [], secret: null, finish: null, lever: null, length: 0, width: W };
   const cur = { x: 0, z: 0, yaw: 0 }; // where the next piece starts, and which way it faces
   let y = 0, dist = 0, lowest = 0;
 
@@ -49,6 +52,9 @@ export function buildCourse(level) {
     }
   };
 
+  /** Bursts of spray off a waterfall across `len` metres of path from frame f: warned of, then they push her back. */
+  const spray = (f, len, o) => c.sprays.push({ f, len, every: o.every ?? 3.5, phase: o.phase ?? c.sprays.length * 1.3, from: dist, to: dist + len });
+
   for (const p of level.pieces) {
     const f = frame();
     if ('start' in p) {
@@ -59,7 +65,8 @@ export function buildCourse(level) {
       y += p.rise ?? 0;
       const bend = ((p.left ?? 0) - (p.right ?? 0)) * DEG, w = p.width ?? W;
       if (!bend) {
-        box(f, -w / 2, w / 2, y, 0, -p.path, { look: 'path' });
+        box(f, -w / 2, w / 2, y, 0, -p.path, p.slick ? { look: 'path', slick: true } : { look: 'path' });
+        if (p.spray) spray(f, p.path, p.spray);
         if (p.coins) coinLine(f, p.coins, p.path);
         if (p.logs) c.logs.push({ f, y, near: 0, far: -p.path, width: w - 0.2, every: p.logs.every, speed: p.logs.speed });
         if (p.swings) {
@@ -156,11 +163,30 @@ export function buildCourse(level) {
       // A monkey up in a tree beside the path, throwing fog.
       const t = p.thrower, spot = at(f, t.side, -(t.ahead ?? 0), y + MONKEY.perch);
       c.monkeys.push({ kind: 'throw', f, ...spot, side: t.side, every: t.every ?? MONKEY.every });
-    } else if ('gap' in p && !('stones' in p) && !('gears' in p)) {
+    } else if ('gap' in p && !('stones' in p) && !('gears' in p) && !('ledges' in p)) {
       const y0 = y;
       y += p.rise ?? 0;
       if (p.coins) coinArc(f, p.coins, p.gap, y0, y);
       advance(p.gap);
+    } else if ('ledges' in p) {
+      // Rock ledges up a cliff face, like a stair: each `rise` higher than the last, `gap` apart.
+      // Mossy ones crumble soon after she lands; wet ones are slippery.
+      const len = p.len ?? LEDGE.len, gap = p.gap ?? 1, w = p.width ?? LEDGE.width;
+      const moss = new Set(p.moss === true ? [...Array(p.ledges).keys()] : p.moss ?? []);
+      let z = 0;
+      for (let i = 0; i < p.ledges; i++) {
+        z -= gap;
+        y += p.rise ?? 1;
+        const extra = { look: moss.has(i) ? 'moss' : 'ledgeRock' };
+        if (moss.has(i)) extra.crumble = { state: 'still', t: 0, home: y };
+        if (p.slick) extra.slick = true;
+        const s = box(f, -w / 2, w / 2, y, z, z - len, extra);
+        if (moss.has(i)) s.min[1] = y - 0.6;
+        if (p.coins && i < p.coins) c.coins.push(at(f, 0, z - len / 2, y + 1));
+        z -= len;
+      }
+      if (p.spray) spray(f, -z + gap, p.spray);
+      advance(-z + gap);
     } else if ('stones' in p) {
       const gap = p.gap ?? 1.2;
       let z = 0;
@@ -318,6 +344,7 @@ export class CourseSim {
     for (const v of this.course.vines) stillVine(v);
     for (const m of this.course.monkeys) if (m.kind === 'throw') Object.assign(m, { cool: 1.5, wind: 0 });
     for (const b of this.course.bridges) for (const p of b.planks) if (p.rotten) Object.assign(p, { state: 'still', t: 0 });
+    for (const g of this.course.sprays) { g.told = false; g.now = { warn: 0, blow: 0 }; }
     this.hold = null;
     this.balls = [];
   }
@@ -356,6 +383,23 @@ export class CourseSim {
     }
     this.#monkeys(dt, body);
     this.#bridges(dt, body);
+    this.#sprays(body, dt);
+  }
+
+  /** Spray off the falls: a hiss and a drift of droplets first, then a burst that pushes her back along the path. */
+  #sprays(body, dt) {
+    for (const g of this.course.sprays) {
+      const now = gustAt(g, this.t);
+      if (now.warn > 0 && !g.told) { this.events.push({ type: 'gust', spray: g }); g.told = true; }
+      if (now.warn === 0) g.told = false;
+      g.now = now;
+      if (now.blow <= 0 || !body) continue;
+      const [lx, lz] = toLocal(g.f, body.pos.x, body.pos.z);
+      if (lz > 1 || lz < -g.len - 1 || Math.abs(lx) > this.course.width) continue;
+      const [px, pz] = turn(g.f.yaw, 0, SPRAY.push * now.blow * dt);
+      body.pos.x += px;
+      body.pos.z += pz;
+    }
   }
 
   #monkeys(dt, body) {

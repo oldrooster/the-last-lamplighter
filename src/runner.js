@@ -1,5 +1,6 @@
-// The rules of a three-lane run (the Rumbling Cave). No three.js in here, so it can
-// be unit tested. The tunnel runs from z = 0 towards -z.
+// The rules of a three-lane run (the Rumbling Cave, the Log Flume). No three.js in here, so it
+// can be unit tested. The run goes from z = 0 towards -z. A level can change any of DASH's numbers
+// with `dash: { speed: 9 }`: the Log Flume is a little faster than the cave.
 import { MOVE } from './physics.js';
 
 export const LANES = [-1.7, 0, 1.7];
@@ -32,18 +33,18 @@ export function buildDash(level) {
 
 /** Wren's run: lanes, jumping, holes, the boulder. `update` takes { lane: -1|0|1 (a press), jump, held }. */
 export class DashSim {
-  constructor(dash) { this.dash = dash; this.reset(); }
+  constructor(dash) { this.dash = dash; this.cfg = { ...DASH, ...dash.level.dash }; this.reset(); }
 
   reset() {
     Object.assign(this, {
       z: 0, x: 0, y: 0, vy: 0, lane: 1, grounded: true, coyote: 0, buffer: 0, airLeft: 0, held: false,
-      boost: 0, stumble: 0, safe: 0, boulder: DASH.gap, time: 0, done: false, falling: false,
+      boost: 0, stumble: 0, safe: 0, boulder: this.cfg.gap, time: 0, done: false, falling: false,
     });
     this.hit = new Set();
     for (const c of this.dash.coins) c.got = false;
   }
 
-  get speed() { return (this.boost > 0 ? DASH.boost : DASH.speed) * (this.stumble > 0 ? DASH.slow : 1); }
+  get speed() { const c = this.cfg; return (this.boost > 0 ? c.boost : c.speed) * (this.stumble > 0 ? c.slow : 1); }
   /** How far behind her the boulder is. */
   get gap() { return this.boulder; }
 
@@ -67,7 +68,7 @@ export class DashSim {
     // Forwards, and across towards her lane.
     const sp = this.speed, before = this.z;
     this.z -= sp * dt;
-    const want = LANES[this.lane], step = (1.7 / DASH.laneTime) * dt;
+    const want = LANES[this.lane], step = (1.7 / this.cfg.laneTime) * dt;
     this.x += Math.max(-step, Math.min(step, want - this.x));
 
     // Up and down.
@@ -100,7 +101,7 @@ export class DashSim {
     for (const t of this.dash.things) {
       if (t.kind === 'P' || this.z > t.near + 0.3 || this.z < t.far - 0.3 || Math.abs(this.x - t.x) > 0.85 + MOVE.radius * 0.6) continue;
       if (t.kind === 'B') {
-        if (this.grounded && this.boost < DASH.boostTime - 0.2) { this.boost = DASH.boostTime; e.boost = true; }
+        if (this.grounded && this.boost < this.cfg.boostTime - 0.2) { this.boost = this.cfg.boostTime; e.boost = true; }
       } else if (!this.hit.has(t) && (t.kind === 'T' || this.y < LOW - 0.1) && this.safe <= 0) {
         this.hit.add(t);
         e.hurt = true;
@@ -115,11 +116,11 @@ export class DashSim {
     });
 
     // The boulder rolls at her running speed, and catches up faster when far behind.
-    const ran = before - this.z, roll = DASH.speed * dt + Math.max(0, this.boulder - DASH.gap) * 0.8 * dt;
+    const ran = before - this.z, roll = this.cfg.speed * dt + Math.max(0, this.boulder - this.cfg.gap) * 0.8 * dt;
     this.boulder += ran - roll;
-    if (this.boulder < DASH.caught) {
+    if (this.boulder < this.cfg.caught) {
       // It catches her (even straight after a knock): the run is over and starts again.
-      this.boulder = DASH.caught;
+      this.boulder = this.cfg.caught;
       this.done = true;
       e.caught = true;
       return e;
@@ -129,5 +130,5 @@ export class DashSim {
     return e;
   }
 
-  knock() { this.stumble = DASH.stumble; this.safe = DASH.safe; this.boost = 0; }
+  knock() { this.stumble = this.cfg.stumble; this.safe = this.cfg.safe; this.boost = 0; }
 }

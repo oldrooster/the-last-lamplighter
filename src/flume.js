@@ -1,0 +1,243 @@
+// What the Log Flume looks like: the river out of the Misty Falls' basin, running fast down a
+// wooded gorge, three lanes wide, with Wren riding a log and a bank of fog rolling after her.
+// Draws a run built by runner.js; the river runs from z = 0 towards -z.
+import * as THREE from 'three';
+import { Batch, seeded, glow, softDot, canvasTexture, flameCoin, emberMesh, firTree } from './build.js';
+import { greatLantern, sunLight } from './meadow.js';
+import { LANES } from './runner.js';
+
+const HALF = 3.4; // half the river's width
+const WATER = -0.55; // the river's surface (Wren stands on the log, at 0)
+export const LOG = { r: 0.42, len: 2.1 };
+
+/** A texture of streaks of foam, for water to scroll. */
+function streaks(seed, base, foam, n = 70) {
+  const rand = seeded(seed);
+  const t = canvasTexture(256, 256, (g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < n; i++) {
+      g.strokeStyle = foam.replace('A', (0.15 + rand() * 0.45).toFixed(2));
+      g.lineWidth = 1 + rand() * 3;
+      const x = rand() * w, y = rand() * h, len = 20 + rand() * 60;
+      g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + 6, y + len * 0.3, x - 6, y + len * 0.7, x + (rand() - 0.5) * 8, y + len); g.stroke();
+    }
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+export function buildFlume(dash) {
+  const scene = new THREE.Scene(), rand = seeded(61), b = new Batch(), updates = [];
+  const end = -dash.length, far = end - 40;
+  scene.fog = new THREE.FogExp2('#a9bcc0', 0.022);
+  scene.background = new THREE.Color('#a9bcc0');
+  const hemi = new THREE.HemisphereLight('#e3f0f0', '#3e5048', 1.35);
+  scene.add(hemi);
+  const sun = sunLight(scene);
+  sun.intensity = 1.4;
+  sun.color.set('#fff1d6');
+  sun.userData.from.set(0.5, 1, 0.3).normalize();
+
+  // --- The river: fast water, with foam lines between the lanes -----------------------------
+  const flowTex = streaks(7, '#3f6e78', 'rgba(230,245,250,A)');
+  flowTex.repeat.set(2, (dash.length + 80) / 12);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 3, dash.length + 80).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ map: flowTex, roughness: 0.25, metalness: 0.1, color: '#d6eef2' }));
+  water.position.set(0, WATER, (30 + far) / 2);
+  water.receiveShadow = true;
+  scene.add(water);
+  const laneTex = streaks(9, 'rgba(0,0,0,0)', 'rgba(255,255,255,A)', 40);
+  laneTex.repeat.set(1, (dash.length + 80) / 6);
+  const laneMat = new THREE.MeshBasicMaterial({ map: laneTex, transparent: true, opacity: 0.55, depthWrite: false, color: '#f4fbfc' });
+  for (const x of [-0.86, 0.86]) {
+    const l = new THREE.Mesh(new THREE.PlaneGeometry(0.22, dash.length + 80).rotateX(-Math.PI / 2), laneMat);
+    l.position.set(x, WATER + 0.015, (30 + far) / 2);
+    scene.add(l);
+  }
+  updates.push((t) => { flowTex.offset.y = t * 0.55; laneTex.offset.y = t * 1.3; });
+  // The riverbed shows through at the edges: a darker bank under the water.
+  b.as('stone');
+  for (const side of [-1, 1]) {
+    b.add(new THREE.BoxGeometry(2.4, 2.9, dash.length + 80).translate(0, -1.45, 0), '#5d6658', side * (HALF + 1.7), WATER + 0.25, (30 + far) / 2);
+  }
+
+  // --- The banks: mossy rocks, a steep wooded gorge either side ----------------------------
+  const rocks = ['#7b827a', '#6d746c', '#848b80', '#646a63'];
+  let ledge = 0;
+  for (let z = 24; z > far; z -= 2.6 + rand() * 1.6) {
+    for (const side of [-1, 1]) {
+      const s = 0.9 + rand() * 1.1;
+      b.as('stone').add(new THREE.DodecahedronGeometry(s, 0).scale(1.3, 0.8 + rand() * 0.5, 1.2), rocks[Math.floor(rand() * 4)], side * (HALF + 0.9 + rand() * 0.8), WATER + 0.25, z, rand() * 6);
+      // Up the gorge's side: ledges of rock, getting higher further from the water.
+      const step = ledge++ % 11, h = 3 + ((step * 7) % 11) * 0.37 + rand() * 0.05; // (tops and bottoms all at different heights, so none share a face)
+      const sink = 1 + step * 0.14;
+      b.add(new THREE.BoxGeometry(4 + rand() * 2, h + sink, 3 + rand() * 2).translate(0, (h - sink) / 2, 0), rocks[Math.floor(rand() * 4)], side * (HALF + 4.6 + rand()), WATER, z, (rand() - 0.5) * 0.4);
+      if (rand() < 0.7) b.as('leaves').add(new THREE.DodecahedronGeometry(0.7 + rand() * 0.5, 0).scale(1.4, 0.5, 1.2), ['#4f6a3f', '#5a7646', '#46603a'][Math.floor(rand() * 3)], side * (HALF + 3.4 + rand()), WATER + h * 0.35 + 0.2, z + (rand() - 0.5), rand() * 6 + 0.4);
+    }
+  }
+  // Firs and birches above, on the gorge's rim.
+  for (let z = 30; z > far; z -= 4 + rand() * 3) {
+    for (const side of [-1, 1]) {
+      const x = side * (HALF + 8 + rand() * 6);
+      firTree(b, rand, x, WATER + 6 + rand() * 2, z + (rand() - 0.5) * 2, 1.1 + rand() * 0.7);
+    }
+  }
+  b.as('stone');
+  for (const side of [-1, 1]) b.add(new THREE.BoxGeometry(30, 12, dash.length + 100).translate(0, 1 - side * 0.1, 0), '#606a5e', side * (HALF + 22), WATER, (30 + far) / 2);
+
+  // --- Things in the river ------------------------------------------------------------------
+  const chuteTex = canvasTexture(128, 256, (g, w, h) => {
+    g.fillStyle = 'rgba(0,0,0,0)'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(240,252,255,0.95)'; g.lineWidth = 14; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let i = 0; i < 3; i++) { const y = 60 + i * 70; g.beginPath(); g.moveTo(24, y + 30); g.lineTo(64, y - 10); g.lineTo(104, y + 30); g.stroke(); }
+  });
+  chuteTex.wrapT = THREE.RepeatWrapping;
+  const chuteMat = new THREE.MeshBasicMaterial({ map: chuteTex, transparent: true, depthWrite: false, color: '#e6fbff' });
+  const swirlTex = canvasTexture(128, 128, (g, w) => {
+    const r = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    r.addColorStop(0, 'rgba(10,30,36,1)'); r.addColorStop(0.55, 'rgba(30,70,80,0.9)'); r.addColorStop(1, 'rgba(60,110,120,0)');
+    g.fillStyle = r; g.fillRect(0, 0, w, w);
+    g.strokeStyle = 'rgba(220,240,245,0.7)'; g.lineWidth = 4;
+    for (let k = 0; k < 3; k++) {
+      g.beginPath();
+      for (let a = 0; a < 9; a += 0.1) { const rr = 6 + a * 6.2, x = 64 + Math.cos(a + k * 2.1) * rr, y = 64 + Math.sin(a + k * 2.1) * rr; if (a === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+      g.stroke();
+    }
+  });
+  const swirls = [], foamMat = new THREE.SpriteMaterial({ map: softDot('rgba(255,255,255,0.8)', 'rgba(255,255,255,0)'), depthWrite: false, transparent: true });
+  for (const t of dash.things) {
+    const z = (t.near + t.far) / 2, len = t.near - t.far;
+    if (t.kind === 'L') {
+      // A branch lying across the lane, its ends on stones, a few leaves still on it.
+      b.as('bark').add(new THREE.CylinderGeometry(0.22, 0.28, 1.9, 8).rotateZ(Math.PI / 2).translate(0, 0.3, 0), '#6e5236', t.x, 0, z, (rand() - 0.5) * 0.25);
+      b.add(new THREE.CylinderGeometry(0.07, 0.1, 0.8, 5).rotateZ(0.9).translate(0.3, 0.6, 0), '#6e5236', t.x, 0, z, rand() * 0.3);
+      b.as('leaves').add(new THREE.DodecahedronGeometry(0.28, 0), '#58743f', t.x + 0.55, 0.85, z + 0.05, rand() * 6);
+      b.as('stone').add(new THREE.DodecahedronGeometry(0.35, 0), rocks[1], t.x - 0.75, WATER + 0.15, z, rand() * 6);
+    } else if (t.kind === 'T') {
+      // A rock standing out of the water, with white water round it.
+      b.as('stone').add(new THREE.DodecahedronGeometry(0.85, 0).scale(1, 1.6, 0.9), rocks[Math.floor(rand() * 4)], t.x, WATER + 0.7, z, rand() * 6);
+      b.as('leaves').add(new THREE.DodecahedronGeometry(0.45, 0).scale(1.2, 0.3, 1), '#5f7a45', t.x + 0.1, WATER + 1.95, z, rand() * 6);
+      const f = new THREE.Sprite(foamMat);
+      f.scale.set(2.2, 0.8, 1);
+      f.position.set(t.x, WATER + 0.2, z + 0.7);
+      scene.add(f);
+    } else if (t.kind === 'B') {
+      const pad = new THREE.Mesh(new THREE.PlaneGeometry(1.5, len).rotateX(-Math.PI / 2), chuteMat);
+      pad.position.set(t.x, WATER + 0.03, z);
+      scene.add(pad);
+    } else if (t.kind === 'P') {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(1.1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: swirlTex, transparent: true, depthWrite: false }));
+      m.position.set(t.x, WATER + 0.025, z);
+      scene.add(m);
+      swirls.push(m);
+    }
+  }
+  updates.push((t) => { chuteTex.offset.y = -t * 2.2; for (const s of swirls) s.rotation.y = t * 3; });
+
+  // --- The log she rides ---------------------------------------------------------------------
+  const lb = new Batch().as('bark');
+  lb.add(new THREE.CylinderGeometry(LOG.r, LOG.r, LOG.len, 12, 1, true).rotateZ(Math.PI / 2), '#7a5a3a'); // (open: the cut ends close it)
+  lb.add(new THREE.CylinderGeometry(0.06, 0.08, 0.35, 5).rotateZ(1.2).translate(0.5, LOG.r + 0.05, 0.1), '#6a4c30');
+  lb.as('plain');
+  for (const side of [-1, 1]) lb.add(new THREE.CircleGeometry(LOG.r - 0.01, 12).rotateY(side * Math.PI / 2).translate(side * (LOG.len / 2 + 0.005), 0, 0), '#c9a274');
+  const logMesh = lb.mesh(), log = new THREE.Group();
+  log.add(logMesh);
+  scene.add(log);
+  const wake = Array.from({ length: 8 }, () => { const s = new THREE.Sprite(foamMat); s.scale.setScalar(0.6); scene.add(s); return s; });
+
+  // --- The fog bank rolling after her ------------------------------------------------------
+  const fogMat = new THREE.SpriteMaterial({ map: softDot('rgba(215,222,226,0.95)', 'rgba(200,208,214,0)'), depthWrite: false, transparent: true });
+  const bank = new THREE.Group();
+  const puffs = Array.from({ length: 26 }, (_, i) => {
+    const s = new THREE.Sprite(fogMat);
+    bank.add(s);
+    return { s, x: (((i * 0.618) % 1) - 0.5) * (HALF * 2 + 6), y: 0.5 + ((i * 0.37) % 1) * 5, z: ((i * 0.29) % 1) * 4, p: i * 1.7 };
+  });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 12, 12), new THREE.MeshBasicMaterial({ color: '#c9d1d5', transparent: true, opacity: 0.85, depthWrite: false }));
+  wall.position.set(0, 4, 2.6);
+  bank.add(wall);
+  scene.add(bank);
+
+  // --- Coins, the secret ember on its bough, and the landing ----------------------------------
+  const coins = dash.coins.map((c) => {
+    const m = flameCoin();
+    m.position.set(c.x, c.y, c.z);
+    scene.add(m);
+    return m;
+  });
+  const secret = emberMesh('#ff5a3a');
+  secret.position.set(dash.secret.x, dash.secret.y, dash.secret.z);
+  scene.add(secret);
+  // An old bough leaning out over the river from the bank, the ember in a fork of it.
+  const s = dash.secret, side = Math.sign(s.x) || 1;
+  b.as('bark').add(new THREE.CylinderGeometry(0.22, 0.4, 7, 8).rotateZ(side * 1.25).translate(0, 0, 0), '#5b4330', side * (HALF + 1.4), s.y - 1.5, s.z);
+  b.add(new THREE.BoxGeometry(1.4, 0.3, 1.3), '#5b4330', s.x, s.y - 0.82, s.z);
+  b.as('leaves').add(new THREE.DodecahedronGeometry(1.2, 0).scale(1.6, 0.7, 1.3), '#4f6a3f', side * (HALF + 3.6), s.y + 0.6, s.z, rand() * 6);
+
+  // The landing: a flat rock in the middle of a calm pool, the lantern on it, and beyond, the
+  // river pours over a lip into the mist.
+  b.as('stone').add(new THREE.CylinderGeometry(2.6, 3, 1.2, 9).translate(0, -0.6, 0), '#7b827a', 0, 0.02, end - 6);
+  const dead = greatLantern(false), lit = greatLantern(true);
+  for (const l of [dead, lit]) { l.scale.setScalar(0.6); l.position.set(0, 0, end - 6.5); scene.add(l); }
+  lit.visible = false;
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 0.35).rotateX(-Math.PI / 2), glow('#ffb347', 1.5));
+  line.position.set(0, WATER + 0.04, end);
+  scene.add(line);
+  const mist = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(250,252,255,0.95)', 'rgba(240,246,250,0)'), depthWrite: false, fog: false }));
+  mist.scale.set(26, 12, 1);
+  mist.position.set(0, 1, end - 24);
+  scene.add(mist);
+  b.as('plain');
+  scene.add(b.mesh({}, 'flume'));
+
+  let cleared = false, day = true;
+  const look = () => {
+    const fog = day ? '#a9bcc0' : '#2a3a48';
+    scene.fog.color.set(fog);
+    scene.background.set(fog);
+    scene.fog.density = cleared ? 0.016 : 0.022;
+    hemi.color.set(day ? '#e3f0f0' : '#7d93b8');
+    hemi.intensity = day ? 1.35 : 0.9;
+    sun.intensity = day ? 1.4 : 0.5;
+    sun.color.set(day ? '#fff1d6' : '#a9bde0');
+  };
+  look();
+  return {
+    scene,
+    coins,
+    sun,
+    /** Draw the log, the fog bank and the moving water. `sim` is the DashSim. */
+    update(t, dt, sim) {
+      for (const u of updates) u(t, dt);
+      const bob = Math.sin(t * 5) * 0.03;
+      log.position.set(sim.x, -LOG.r + bob, sim.z);
+      logMesh.rotation.x = sim.z / LOG.r;
+      log.rotation.z = (LANES[sim.lane] - sim.x) * 0.12;
+      wake.forEach((w, i) => {
+        const k = (t * 1.6 + i / wake.length) % 1;
+        w.position.set(sim.x + (i % 2 ? 1 : -1) * (LOG.len / 2 + k * 0.6), WATER + 0.12, sim.z + 0.2 + k * 2.4);
+        w.material.opacity = 0.7;
+        w.scale.setScalar(0.5 + k);
+      });
+      const bz = sim.z + sim.gap;
+      bank.position.z = bz;
+      for (const p of puffs) {
+        p.s.position.set(p.x + Math.sin(t * 0.7 + p.p) * 0.6, p.y + Math.sin(t * 0.9 + p.p) * 0.4, p.z);
+        p.s.scale.setScalar(4 + Math.sin(t * 0.5 + p.p) * 0.8);
+      }
+      for (const m of coins) if (m.visible) m.rotation.y = t * 2.4 + m.position.z;
+      if (secret.visible) secret.userData.spin(t);
+      if (lit.visible) lit.userData.flicker(t);
+    },
+    setTime(d) { day = d; look(); return 1.0; },
+    /** After the first win, the river's mist thins: easier to see what is coming. */
+    setCleared(c) { cleared = c; look(); },
+    lightFinish() { lit.visible = true; dead.visible = false; },
+    hideSecret() { secret.visible = false; },
+    reset() {
+      for (const m of coins) m.visible = true;
+      lit.visible = false;
+      dead.visible = true;
+    },
+  };
+}

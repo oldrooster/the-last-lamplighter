@@ -6,6 +6,8 @@ import { GAMES } from './zone.js';
 import { buildDash, DashSim, DASH } from './runner.js';
 import { buildCave } from './cave.js';
 import caveLevel from './levels/rumblingCave.js';
+import flumeLevel from './levels/logFlume.js';
+import { buildFlume } from './flume.js';
 import { buildCourse, CourseSim, nearestOnPath } from './course.js';
 import { buildWood } from './wood.js';
 import { buildMill } from './mill.js';
@@ -34,8 +36,12 @@ import millLevel from './levels/oldMill.js';
 import vineLevel from './levels/vineSwing.js';
 import { buildVines } from './vineSwing.js';
 import canopyLevel from './levels/canopyWalk.js';
+import ascentLevel from './levels/mistyAscent.js';
+import { buildAscent } from './ascent.js';
 import { buildTemple, TempleSim, SAND } from './templeWorld.js';
 import { buildTempleView } from './temple.js';
+import { buildGrotto, GrottoSim } from './grottoWorld.js';
+import { buildGrottoView } from './grotto.js';
 import { bridgesView } from './canopyBridges.js';
 import { maxHearts, secretCount, HEART_DOOR, TASKS, GATE_EMBERS, WEST_EMBERS, FALLS_EMBERS, BAD_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
 
@@ -66,9 +72,14 @@ const temple = buildTemple();
 const templeSim = new TempleSim(temple);
 const templeView = buildTempleView(temple);
 const templeLevel = { id: 'temple', name: 'The Lost Temple', blurb: 'Deep in the temple, the way up is shut by great stone doors. Push the sliding stones onto the plates to open them, fill the pits to make bridges, and find the way to the great lantern on top.', parTime: 190 };
+const grotto = buildGrotto();
+const grottoSim = new GrottoSim(grotto);
+const grottoView = buildGrottoView(grotto);
+const grottoLevel = { id: 'grotto', name: 'The Hidden Grotto', blurb: 'Behind the great waterfall, a cave. Old stone lamps stand dark along its walls, and bronze mirrors gleam in the gloom. Something moves in the fog further in.', parTime: 170 };
 const canopyCourse = buildCourse(canopyLevel);
 const canopyView = buildVines(canopyCourse);
 const canopySim = new CourseSim(canopyCourse);
+const ascentCourse = buildCourse(ascentLevel), ascentView = buildAscent(ascentCourse), ascentSim = new CourseSim(ascentCourse);
 {
   // The Canopy Walk is drawn like the Vine Swing (treetops, decks, monkeys), plus its rope bridges.
   const bridges = bridgesView(canopyView.scene, canopyCourse), up = canopyView.update;
@@ -80,6 +91,7 @@ const PATHS = {
   mill: { level: millLevel, course: millCourse, view: mill, sim: millSim, cam: { up: 3.6, back: 7.0 }, start: 'Pull the lever, then climb!' },
   vines: { level: vineLevel, course: vineCourse, view: vineView, sim: vineSim, cam: { up: 2.6, back: 13 }, start: 'Jump to grab a vine. Jump again to let go!' },
   canopy: { level: canopyLevel, course: canopyCourse, view: canopyView, sim: canopySim, cam: { up: 4.0, back: 7.6 }, start: 'Across the bridges, to the great lantern!' },
+  ascent: { level: ascentLevel, course: ascentCourse, view: ascentView, sim: ascentSim, cam: { up: 2.8, back: 13 }, start: 'Up the cliff, to the top of the falls!' },
 };
 let pc = PATHS.wood; // the path game being played (or last played)
 // The Fen lies north of the Meadow, in the same world: one scene, one sky, one sun.
@@ -117,11 +129,18 @@ const flicker = new Follower(); // once freed from the mill, she follows Wren ev
 const dash = buildDash(caveLevel);
 const cave = buildCave(dash);
 const dashSim = new DashSim(dash);
+const flumeDash = buildDash(flumeLevel), flume = buildFlume(flumeDash), flumeSim = new DashSim(flumeDash);
+/** The three-lane runs: the cave, with a boulder behind; the Log Flume, with a bank of fog. */
+const RUNS = {
+  cave: { dash, sim: dashSim, view: cave, level: caveLevel, chaser: 'Boulder', go: '<b>Run!</b>', caught: () => sfx.rumble(), secret: 'Hidden high above the tunnel…' },
+  flume: { dash: flumeDash, sim: flumeSim, view: flume, level: flumeLevel, chaser: 'Fog', go: '<b>Hold on!</b>', caught: () => sfx.gust(), secret: 'Up on the old bough, high over the river…' },
+};
+let rn = RUNS.cave; // the run being played (or last played)
 const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, wispView.scene];
+graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, wispView.scene, flume.scene, ascentView.scene, grottoView.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -131,6 +150,7 @@ function setTime(time) {
   mill.setTime(day);
   vineView.setTime(day);
   canopyView.setTime(day);
+  ascentView.setTime(day);
   templeView.setTime(day);
   fenLook = fen.setTime(day);
   jungleLook = jungle.setTime(day);
@@ -140,6 +160,7 @@ function setTime(time) {
   ferry.setTime(day);
   wispView.setTime(day);
   cave.setTime(day);
+  flume.setTime(day);
   renderer.toneMappingExposure = exposure;
   wren.lightPower = day ? 0 : 3;
 }
@@ -155,20 +176,23 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, wood, cave, mill, vines: vineView, canopy: canopyView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView };
+const PLACES = { meadow, wood, cave, flume, mill, vines: vineView, canopy: canopyView, ascent: ascentView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView };
 const HUBS = { meadow, fen, jungle, falls, badlands }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
-const world = () => (place === 'bell' ? bellSim.world : place === 'temple' ? templeSim.world : place === 'wisp' ? wispSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
+const world = () => (place === 'bell' ? bellSim.world : place === 'temple' ? templeSim.world : place === 'grotto' ? grottoSim.world : place === 'wisp' ? wispSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
 
 /** What each game needs: its level, how many coins it has, and how to start it. */
 const PLAY = {
   wood: { go: 'Enter the wood', level: woodLevel, coins: () => course.coins.length, start: () => startRun('wood'), finish: ['Reach the great lantern', 'Light it to finish'], none: 'Three embers wait in the wood.' },
   mill: { go: 'Enter the mill', level: millLevel, coins: () => millCourse.coins.length, start: () => startRun('mill'), finish: ['Climb to the lantern at the top', 'Light it to finish'], none: 'Three embers wait in the mill.' },
-  cave: { go: 'Enter the cave', level: caveLevel, coins: () => dash.coins.length, start: () => startDash(), finish: ['Reach the light at the end', 'And light the lantern there'], none: 'Three embers wait in the cave.' },
+  flume: { go: 'Climb onto the log', level: flumeLevel, coins: () => flumeDash.coins.length, start: () => startDash('flume'), finish: ['Ride the river to the landing', 'And light the lantern there'], none: 'Three embers wait downstream.' },
+  cave: { go: 'Enter the cave', level: caveLevel, coins: () => dash.coins.length, start: () => startDash('cave'), finish: ['Reach the light at the end', 'And light the lantern there'], none: 'Three embers wait in the cave.' },
   ferry: { go: 'Push off', level: FERRY, coins: () => river.coins.length, start: () => startFerry(), finish: ['Reach the landing', 'And light the lantern there'], none: 'Three embers wait down the channel.' },
   wisp: { go: 'Follow the wisp', level: wispLevel, coins: () => WISP_COINS.length, start: () => startWisp(), finish: ['Follow the wisp to the lantern', 'And light it'], none: 'Three embers wait out on the marsh.' },
   temple: { go: 'Enter the temple', level: templeLevel, coins: () => temple.coins.length, start: () => startTemple(), finish: ['Open the way to the top of the temple', 'And light the great lantern'], none: 'Three embers wait in the temple.' },
   canopy: { go: 'Climb up to the bridges', level: canopyLevel, coins: () => canopyCourse.coins.length, start: () => startRun('canopy'), finish: ['Cross the bridges to the great lantern', 'And light it'], none: 'Three embers wait out on the bridges.' },
+  grotto: { go: 'Step behind the falls', level: grottoLevel, coins: () => grotto.coins.length, start: () => startGrotto(), finish: ['Find the way to the lantern deep in the grotto', 'And light it'], none: 'Three embers wait behind the falls.' },
+  ascent: { go: 'Start the climb', level: ascentLevel, coins: () => ascentCourse.coins.length, start: () => startRun('ascent'), finish: ['Climb to the lantern at the top of the falls', 'And light it'], none: 'Three embers wait up the cliff.' },
   vines: { go: 'Climb to the canopy', level: vineLevel, coins: () => vineCourse.coins.length, start: () => startRun('vines'), finish: ['Swing to the great lantern', 'And light it'], none: 'Three embers wait up in the canopy.' },
   bell: { go: 'Enter the tower', level: bellLevel, coins: () => BELL_COINS.length, start: () => startBell(), finish: ['Climb to the belfry', 'And light the lantern there'], none: 'Three embers wait in the tower.' },
 };
@@ -178,9 +202,12 @@ function showProgress() {
   meadow.setProgress(save);
   wood.setCleared(!!save.embers.wood?.finish);
   cave.setCleared(!!save.embers.cave?.finish);
+  flume.setCleared(!!save.embers.flume?.finish);
   mill.setCleared(!!save.embers.mill?.finish);
   vineView.setCleared(!!save.embers.vines?.finish);
   canopyView.setCleared(!!save.embers.canopy?.finish);
+  ascentView.setCleared(!!save.embers.ascent?.finish);
+  grottoView.setCleared(!!save.embers.grotto?.finish);
   templeView.setCleared(!!save.embers.temple?.finish);
   bell.setCleared(!!save.embers.bell?.finish);
   ferry.setCleared(!!save.embers.ferry?.finish);
@@ -227,11 +254,14 @@ let bootsFx = null; // the Boots flying onto her feet, just after she picks them
 wren.setBoots(save.boots);
 if (save.embers.wood?.secret) wood.hideSecret();
 if (save.embers.cave?.secret) cave.hideSecret();
+if (save.embers.flume?.secret) flume.hideSecret();
 if (save.embers.mill?.secret) mill.hideSecret();
 if (save.embers.bell?.secret) bell.hideSecret();
 if (save.embers.ferry?.secret) ferry.hideSecret();
 if (save.embers.wisp?.secret) wispView.hideSecret();
 if (save.embers.temple?.secret) templeView.hideSecret();
+if (save.embers.ascent?.secret) ascentView.hideSecret();
+if (save.embers.grotto?.secret) grottoView.hideSecret();
 showProgress();
 
 goTo('meadow');
@@ -240,20 +270,20 @@ placeInMeadow(START.x, START.z, START.heading);
 // --- Input -----------------------------------------------------------------
 const input = new Input($('game'), {
   active: () => (state === 'meadow' || state === 'run') && !paused,
-  steers: () => (state === 'meadow' || (state === 'run' && (place === 'bell' || place === 'wisp' || place === 'temple'))) && !paused,
-  lanes: () => place === 'cave' && state === 'run',
-  onLane: (dir) => { if (!paused && run.intro <= 0) dashSim.move(dir); },
-  onJump: () => (place === 'cave' ? dashSim.pressJump() : place === 'ferry' ? ferrySim.pressJump() && sfx.jump() : jumpOrLetGo()),
-  onJumpEnd: () => (place === 'cave' ? dashSim.releaseJump() : place === 'ferry' ? ferrySim.releaseJump() : body.releaseJump()),
+  steers: () => (state === 'meadow' || (state === 'run' && (place === 'bell' || place === 'wisp' || place === 'temple' || place === 'grotto'))) && !paused,
+  lanes: () => !!RUNS[place] && state === 'run',
+  onLane: (dir) => { if (!paused && run.intro <= 0) rn.sim.move(dir); },
+  onJump: () => (RUNS[place] ? rn.sim.pressJump() : place === 'ferry' ? ferrySim.pressJump() && sfx.jump() : jumpOrLetGo()),
+  onJumpEnd: () => (RUNS[place] ? rn.sim.releaseJump() : place === 'ferry' ? ferrySim.releaseJump() : body.releaseJump()),
   onKey,
   onTouchMode: (on) => document.body.classList.toggle('touch', on),
 });
 
 function onKey(code) {
-  // Lanes in the cave: one step per key press, acted on straight away.
-  if (place === 'cave' && state === 'run' && !paused && run.intro <= 0) {
-    if (code === 'ArrowLeft' || code === 'KeyA') dashSim.move(-1);
-    if (code === 'ArrowRight' || code === 'KeyD') dashSim.move(1);
+  // Lanes in the cave and on the river: one step per key press, acted on straight away.
+  if (RUNS[place] && state === 'run' && !paused && run.intro <= 0) {
+    if (code === 'ArrowLeft' || code === 'KeyA') rn.sim.move(-1);
+    if (code === 'ArrowRight' || code === 'KeyD') rn.sim.move(1);
   }
   if (state === 'intro' && (code === 'Space' || code === 'Enter')) return nextShot();
   if ((code === 'Escape' || code === 'KeyP') && (state === 'meadow' || state === 'run')) {
@@ -278,7 +308,8 @@ function hud() {
   $('embers').textContent = emberCount(save);
   const inRun = !HUBS[place];
   $('hearts').hidden = $('timer').hidden = !inRun;
-  $('rumble').hidden = place !== 'cave';
+  $('rumble').hidden = !RUNS[place];
+  if (RUNS[place]) { $('rumble').querySelector('span').textContent = rn.chaser; $('rumble').title = `The ${rn.chaser.toLowerCase()}`; }
   if (inRun) {
     $('coins').textContent = `${run.coins} / ${PLAY[game].coins()}`;
     $('hearts').innerHTML = Array.from({ length: maxHearts(save) }, (_, i) => heart.replace('<svg', `<svg class="${i < run.hearts ? '' : 'lost'}"`)).join('');
@@ -940,7 +971,7 @@ function stepBody(dt, wish, w, before) {
 // --- Level card ------------------------------------------------------------
 const TASK_TEXT = {
   finish: () => PLAY[game].finish,
-  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!', vines: 'Swing, Wren, swing!', canopy: 'Don’t stop on the rotten planks!', temple: 'Think ahead, then push!', bell: 'Think quickly!', wisp: 'Keep up with the wisp!', ferry: 'Pole hard, and ride the rapids!' }[game] ?? 'Run, Wren, run!'],
+  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!', vines: 'Swing, Wren, swing!', canopy: 'Don’t stop on the rotten planks!', temple: 'Think ahead, then push!', bell: 'Think quickly!', wisp: 'Keep up with the wisp!', ferry: 'Pole hard, and ride the rapids!', flume: 'Ride the white water!', ascent: 'Keep climbing!', grotto: 'Think it through, then go!' }[game] ?? 'Run, Wren, run!'],
   coins: () => [`Collect all ${PLAY[game].coins()} flame coins`, 'In a single run'],
 };
 function emberList(el, got, fresh = []) {
@@ -958,10 +989,11 @@ function openCard(id) {
   input.reset();
   $('c-title').textContent = level.name;
   $('c-go').textContent = PLAY[id].go;
-  $('c-blurb').textContent = level.blurb + (id === 'vines' ? (input.touch
+  $('c-blurb').textContent = level.blurb + (id === 'ascent' ? (input.touch ? ' Move left and right to run along the ledges.' : ' Left and right (A, D or the arrows) run her along the ledges.')
+    : id === 'vines' ? (input.touch
     ? ' Move left and right to run. Tap Jump at a vine to grab it, and again to let go.'
     : ' Left and right (A, D or the arrows) to run. Space at a vine to grab it, and again to let go.')
-    : id !== 'cave' ? '' : input.touch
+    : !RUNS[id] ? '' : input.touch
     ? ' Swipe left or right, or tap either side of the screen, to change lanes. Swipe up or tap Jump to jump.'
     : ' Left and right (A, D or the arrows) change lanes. Space to jump.');
   emberList($('c-embers'), save.embers[id] ?? {});
@@ -1069,7 +1101,7 @@ function playRun(dt) {
     persist();
     view.hideSecret();
     sfx.ember();
-    toast(`<b>A secret ember!</b>${game === 'mill' ? 'Up on the weathervane, above the whole mill…' : 'Hidden high above the path…'}`, 4);
+    toast(`<b>A secret ember!</b>${game === 'mill' ? 'Up on the weathervane, above the whole mill…' : game === 'ascent' ? 'Tucked away on a ledge, high on the cliff face…' : 'Hidden high above the path…'}`, 4);
     hud();
   }
 
@@ -1219,7 +1251,7 @@ function showResults({ got, fresh }) {
   const total = PLAY[game].coins(), best = save.best[game];
   $('r-facts').innerHTML = `<dt>Time</dt><dd>${formatTime(run.time)}${got.fast ? ' 🔥' : ''}</dd><dt>Coins</dt><dd>${run.coins} / ${total}</dd><dt>Best time</dt><dd>${formatTime(best.time)}</dd>`;
   $('r-secret').hidden = !save.embers[game]?.secret;
-  $('r-back').textContent = FEN_GAMES.some((g) => g.id === game) ? 'Back to the swamp' : JUNGLE_GAMES.some((g) => g.id === game) ? 'Back to the jungle' : 'Back to the meadow';
+  $('r-back').textContent = FEN_GAMES.some((g) => g.id === game) ? 'Back to the swamp' : JUNGLE_GAMES.some((g) => g.id === game) ? 'Back to the jungle' : FALLS_GAMES.some((g) => g.id === game) ? 'Back to the falls' : 'Back to the meadow';
   $('r-secret').textContent = 'And one secret ember, found where no one thought to look.';
   $('toast').hidden = true;
   $('results').hidden = false;
@@ -1231,6 +1263,7 @@ $('r-back').addEventListener('click', () => { $('results').hidden = true; fade(b
 function backToMeadow() {
   if (FEN_GAMES.some((g) => g.id === game)) return backToFen();
   if (JUNGLE_GAMES.some((g) => g.id === game)) return backToJungle();
+  if (FALLS_GAMES.some((g) => g.id === game)) return backToFalls();
   goTo('meadow');
   // Come out in front of the game's archway, facing the middle of the Meadow.
   const g = GAMES.find((x) => x.id === game), d = Math.hypot(g.x, g.z);
@@ -1287,6 +1320,33 @@ function backToJungle() {
     const all = JUNGLE_GAMES.every((x) => save.embers[x.id]?.finish);
     setTimeout(() => toast(all
       ? `<b>The jungle is lit!</b>The lantern by ${g.name} blazes into life, and up on the temple, the jungle’s great lantern flares into light.`
+      : `<b>A lantern is lit!</b>The lantern by ${g.name} blazes into life.`, 5), 600);
+  }
+}
+
+/** Out of a Falls game, in front of its archway, facing the pool. */
+function backToFalls() {
+  const g = FALLS_GAMES.find((x) => x.id === game), d = Math.hypot(g.x, g.z);
+  const x = FALLS_O.x + g.x - (g.x / d) * 4.5, z = FALLS_O.z + g.z - (g.z / d) * 4.5, heading = Math.atan2(-g.x, -g.z);
+  goTo('falls');
+  body.place(x, groundHeight(x, z) + 0.05, z);
+  Object.assign(landSafe, body.pos);
+  wren.heading = heading;
+  cam.yaw = heading - Math.PI;
+  cam.pitch = 0.3;
+  cam.target.set(x, body.pos.y + 1.3, z);
+  wren.tailReady = false;
+  nearLand = g.id;
+  state = 'meadow';
+  $('hud').hidden = false;
+  showProgress();
+  hud();
+  if (run.lit) {
+    run.lit = false;
+    sfx.ember();
+    const all = FALLS_GAMES.every((x) => save.embers[x.id]?.finish);
+    setTimeout(() => toast(all
+      ? `<b>The falls are lit!</b>The lantern by ${g.name} blazes into life, and out on the rock in the pool, the great lantern flares into light through the spray.`
       : `<b>A lantern is lit!</b>The lantern by ${g.name} blazes into life.`, 5), 600);
   }
 }
@@ -1557,6 +1617,102 @@ function playTemple(dt) {
   camera.lookAt(t);
 }
 
+// --- The Hidden Grotto (lamps, mirrors and beams of light, behind the great waterfall) ------------
+function startGrotto() {
+  $('intro').hidden = $('title').hidden = true;
+  game = 'grotto';
+  if (place !== 'grotto') goTo('grotto');
+  state = 'run';
+  paused = false;
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, over: false, cutscene: false });
+  run.got.clear();
+  grottoView.reset();
+  grottoSim.restart();
+  const st = grotto.start;
+  body.place(st.x, 0.05, st.z);
+  wren.heading = Math.PI;
+  wren.tailReady = false;
+  cam.yaw = 0;
+  cam.pitch = 1.05;
+  cam.target.set(st.x, 1.3, st.z);
+  $('hud').hidden = false;
+  $('timer').classList.remove('fast');
+  $('timer').textContent = formatTime(0);
+  hud();
+  toast(`<b>${grottoLevel.name}</b>The roar of the falls fades behind her. It is very dark in here.`, 3);
+}
+
+function playGrotto(dt) {
+  const [lx, ly] = input.takeLook();
+  cam.yaw -= lx;
+  cam.pitch = Math.min(1.3, Math.max(0.35, cam.pitch + ly));
+  const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  if (!run.started && (m.x || m.y || body.held)) run.started = true;
+  if (run.started && !run.over) run.time += dt;
+  run.hurt = Math.max(0, run.hurt - dt);
+  const wish = { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y };
+  stepBody(dt, wish, grottoSim.world, (s) => grottoSim.update(s, body, wish));
+  for (const e of grottoSim.events.splice(0)) {
+    if (e.type === 'light') sfx.checkpoint();
+    else if (e.type === 'turn') sfx.creak();
+    else if (e.type === 'slide') sfx.slide();
+    else if (e.type === 'gem') sfx.ember();
+    else if (e.type === 'door') sfx.gate();
+    else if (e.type === 'gone') sfx.gust();
+    else if (e.type === 'reset') { sfx.slide(); grottoView.flashRune(e.x, e.z); }
+    else if (e.type === 'hit' && run.hurt <= 0) {
+      // A fog creature: a heart, and a knock back away from it.
+      sfx.hurt();
+      flash();
+      run.hearts--;
+      hud();
+      if (run.hearts <= 0) return outOfHearts();
+      run.hurt = 1.5;
+      body.vel.x = e.dx * 6;
+      body.vel.z = e.dz * 6;
+      body.vel.y = 4;
+      body.grounded = false;
+    }
+  }
+  // Lanterns
+  for (let i = run.checkpoint + 1; i < grotto.checkpoints.length; i++) {
+    const cp = grotto.checkpoints[i];
+    if (Math.hypot(body.pos.x - cp.x, body.pos.z - cp.z) < 1.6 && body.grounded) {
+      run.checkpoint = i;
+      grottoView.lightCheckpoint(i);
+      sfx.checkpoint();
+    }
+  }
+  // Coins
+  grotto.coins.forEach((c, i) => {
+    if (!run.got.has(i) && near(c, 0.95)) {
+      run.got.add(i);
+      run.coins++;
+      grottoView.coins[i].visible = false;
+      sfx.coin();
+      hud();
+    }
+  });
+  // The hidden ember, on top of the tall pillar.
+  if (grotto.secret && !save.embers.grotto?.secret && near(grotto.secret, 1.3)) {
+    (save.embers.grotto ??= {}).secret = true;
+    persist();
+    grottoView.hideSecret();
+    sfx.ember();
+    toast('<b>A secret ember!</b>Right up on top of the stone pillar…', 4);
+    hud();
+  }
+  // The grotto's lantern.
+  const fin = grotto.finish;
+  if (!run.over && Math.hypot(body.pos.x - fin.x, body.pos.z - fin.z) < 1.9) return finishRun();
+
+  // Camera: high, looking down over the walls, so she can see where the beams go.
+  cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.0, body.pos.z), 1 - Math.exp(-dt * 8));
+  const d = 10, t = cam.target;
+  camera.position.set(t.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * d, t.y + Math.sin(cam.pitch) * d, t.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * d);
+  camera.lookAt(t);
+}
+
 // --- The Wisp Chase (follow a will-o'-wisp across a marsh) ------------------------------------
 function startWisp() {
   $('intro').hidden = $('title').hidden = true;
@@ -1739,15 +1895,16 @@ function ferryEvents(e) {
 }
 
 // --- The Rumbling Cave (a three-lane run) ---------------------------------------------
-function startDash() {
+function startDash(id = game) {
   $('intro').hidden = $('title').hidden = true;
-  game = 'cave';
-  if (place !== 'cave') goTo('cave');
+  game = id;
+  rn = RUNS[id];
+  if (place !== id) goTo(id);
   state = 'run';
   paused = false;
   Object.assign(run, { time: 0, started: true, coins: 0, hearts: maxHearts(save), hurt: 0, over: false, intro: 1.8 });
-  cave.reset();
-  dashSim.reset();
+  rn.view.reset();
+  rn.sim.reset();
   syncBody();
   wren.heading = Math.PI;
   wren.tailReady = false;
@@ -1755,15 +1912,15 @@ function startDash() {
   $('timer').classList.remove('fast');
   $('timer').textContent = formatTime(0);
   hud();
-  sfx.rumble();
-  toast('<b>Run!</b>', 1.6, true);
+  rn.caught();
+  toast(rn.go, 1.6, true);
 }
 
 /** Wren's model follows the run's simulation. */
 function syncBody() {
-  Object.assign(body.pos, { x: dashSim.x, y: dashSim.y, z: dashSim.z });
-  Object.assign(body.vel, { x: 0, y: dashSim.vy, z: run.intro > 0 ? 0 : -dashSim.speed });
-  body.grounded = dashSim.grounded;
+  Object.assign(body.pos, { x: rn.sim.x, y: rn.sim.y, z: rn.sim.z });
+  Object.assign(body.vel, { x: 0, y: rn.sim.vy, z: run.intro > 0 ? 0 : -rn.sim.speed });
+  body.grounded = rn.sim.grounded;
 }
 
 function playDash(dt) {
@@ -1774,44 +1931,44 @@ function playDash(dt) {
     leftover += dt;
     while (leftover >= STEP && state === 'run') {
       leftover -= STEP;
-      dashEvents(dashSim.update(STEP));
+      dashEvents(rn.sim.update(STEP));
     }
-    run.time = dashSim.time;
+    run.time = rn.sim.time;
   }
   syncBody();
 
   // Camera: behind and above. At the start it looks back at what is coming.
-  const x = dashSim.x, y = dashSim.y, z = dashSim.z, k = smooth(Math.min(1, run.intro / 1.2));
+  const x = rn.sim.x, y = rn.sim.y, z = rn.sim.z, k = smooth(Math.min(1, run.intro / 1.2));
   const behind = new THREE.Vector3(x * 0.55, 3.6 + y * 0.5, z + 6.3), back = new THREE.Vector3(1.6, 2.0, z - 5.5);
   const want = behind.lerp(back, k);
   camera.position.lerp(want, run.intro > 1.2 ? 1 : 1 - Math.exp(-dt * 8));
   const look = new THREE.Vector3(x * 0.6, 1.2 + y * 0.5, z - 6).lerp(new THREE.Vector3(0, 1.8, z + 5), k);
-  const close = Math.max(0, 5 - dashSim.gap) * 0.05;
+  const close = Math.max(0, 5 - rn.sim.gap) * 0.05;
   camera.position.x += (Math.random() - 0.5) * close;
   camera.position.y += (Math.random() - 0.5) * close;
   camera.lookAt(look);
 
-  const closeness = Math.min(1, Math.max(0, (DASH.gap + 1 - dashSim.gap) / (DASH.gap + 1 - DASH.caught)));
+  const closeness = Math.min(1, Math.max(0, (rn.sim.cfg.gap + 1 - rn.sim.gap) / (rn.sim.cfg.gap + 1 - rn.sim.cfg.caught)));
   $('rumble').querySelector('b').style.width = `${15 + closeness * 85}%`;
-  $('rumble').classList.toggle('close', dashSim.gap < 5);
+  $('rumble').classList.toggle('close', rn.sim.gap < 5);
 }
 
 function dashEvents(e) {
   if (e.jumped) sfx.jump();
   if (e.landed > 3) { sfx.land(e.landed); wren.land(e.landed); }
-  for (const i of e.coin ?? []) { run.coins++; cave.coins[i].visible = false; sfx.coin(); hud(); }
+  for (const i of e.coin ?? []) { run.coins++; rn.view.coins[i].visible = false; sfx.coin(); hud(); }
   if (e.boost) sfx.boost();
   if (e.hurt) dashHurt(sfx.hurt);
   if (e.fell) dashHurt(sfx.fall);
-  if (e.caught) { sfx.rumble(); flash(); dashRestart(); }
+  if (e.caught) { rn.caught(); flash(); dashRestart(); }
   // The hidden ember (out of reach for now).
-  const s = dash.secret;
-  if (!save.embers.cave?.secret && Math.abs(dashSim.x - s.x) < 1 && Math.abs(dashSim.z - s.z) < 1 && Math.abs(dashSim.y + 0.7 - s.y) < 1.3) {
-    (save.embers.cave ??= {}).secret = true;
+  const s = rn.dash.secret;
+  if (!save.embers[game]?.secret && Math.abs(rn.sim.x - s.x) < 1 && Math.abs(rn.sim.z - s.z) < 1 && Math.abs(rn.sim.y + 0.7 - s.y) < 1.3) {
+    (save.embers[game] ??= {}).secret = true;
     persist();
-    cave.hideSecret();
+    rn.view.hideSecret();
     sfx.ember();
-    toast('<b>A secret ember!</b>Hidden high above the tunnel…', 4);
+    toast(`<b>A secret ember!</b>${rn.secret}`, 4);
     hud();
   }
   if (e.finished) finishRun();
@@ -1821,7 +1978,7 @@ function dashHurt(sound) {
   sound();
   flash();
   run.hearts--;
-  run.hurt = DASH.safe;
+  run.hurt = rn.sim.cfg.safe;
   hud();
   if (run.hearts <= 0) dashRestart();
 }
@@ -1830,7 +1987,7 @@ function dashHurt(sound) {
 function dashRestart() {
   if (state !== 'run') return;
   state = 'panel';
-  setTimeout(() => fade(startDash), 700);
+  setTimeout(() => fade(() => startDash(game)), 700);
 }
 
 // --- Pause -------------------------------------------------------------------
@@ -1908,7 +2065,7 @@ function blendLook(a, b, k) {
 let last = performance.now();
 const fallsDir = new THREE.Vector3();
 function frame(now) {
-  document.body.classList.toggle('lanes', place === 'cave' && state === 'run');
+  document.body.classList.toggle('lanes', !!RUNS[place] && state === 'run');
   const ms = now - last, dt = Math.min(0.05, ms / 1000);
   last = now;
   time += dt;
@@ -1928,16 +2085,17 @@ function frame(now) {
     stepBody(dt, { x: 0, z: 0 }, meadow.world);
   } else if (!paused) {
     if (state === 'meadow') (place === 'fen' ? playFen : place === 'jungle' ? playJungle : LANDS[place] ? playLand : playMeadow)(dt);
-    else if (state === 'run') ({ cave: playDash, temple: playTemple, bell: playBell, ferry: playFerry, wisp: playWisp }[place] ?? playRun)(dt);
+    else if (state === 'run') ({ cave: playDash, flume: playDash, grotto: playGrotto, temple: playTemple, bell: playBell, ferry: playFerry, wisp: playWisp }[place] ?? playRun)(dt);
   }
 
   if (HUBS[place] || state === 'title' || state === 'intro') updateHub(dt);
   else if (place === 'bell') bell.update(time, dt, bellSim, bellEel);
   else if (place === 'temple') templeView.update(time, dt, templeSim);
+  else if (place === 'grotto') grottoView.update(time, dt, grottoSim, body);
   else if (place === 'wisp') wispView.update(time, dt, wispSim, guide);
   else if (place === 'ferry') ferry.update(time, dt, ferrySim, state === 'run' && !paused ? run.push : 0);
   else if (PATHS[place]) PATHS[place].view.update(time, dt, PATHS[place].sim, body);
-  else cave.update(time, dt, dashSim);
+  else if (RUNS[place]) RUNS[place].view.update(time, dt, RUNS[place].sim);
   flicker.mesh.visible = !!save.flicker && state !== 'title' && state !== 'intro';
   if (flicker.mesh.visible) {
     if (flicker.wait > 0) { flicker.wait -= dt; flicker.mesh.position.copy(flicker.pos); flicker.mesh.userData.update(time, dt); }
@@ -1950,7 +2108,7 @@ function frame(now) {
     cam.look.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.5, body.pos.z), 1 - Math.exp(-dt * 3));
     camera.lookAt(cam.look);
   }
-  const floor = place === 'cave' ? (dashSim.floorAt(dashSim.x, dashSim.z) ? 0 : -20) : floorBelow(world(), body.pos.x, body.pos.z, body.pos.y + 0.1).y;
+  const floor = RUNS[place] ? (rn.sim.floorAt(rn.sim.x, rn.sim.z) ? 0 : -20) : floorBelow(world(), body.pos.x, body.pos.z, body.pos.y + 0.1).y;
   const held = state === 'run' && PATHS[place]?.sim.hold;
   wren.hang = held ? { angle: held.vine.a, heading: held.vine.f.yaw + Math.PI } : null;
   wren.update(paused ? 0 : dt, body.pos, body.vel, body.grounded, floor, run.hurt > 0 && !HUBS[place] && Math.floor(time * 12) % 2 === 0);
@@ -1983,4 +2141,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { get place() { return place; }, falls, badlands, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { get place() { return place; }, falls, badlands, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, ascentView, ascentSim, ascentCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

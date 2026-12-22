@@ -342,8 +342,8 @@ Wren from the Meadow, through the gate, into the clearing and up the temple with
 
 Two more iron gates stand on the jungle's edge, each with an empty ember bowl: one to the north
 (**15 embers**) and one to the south-west (**18 embers**). Both lands are part of the same world
-again, with the air, light and sound blending as Wren walks in. Their games are built later: for
-now each land has three boarded-up archways ("Coming soon").
+again, with the air, light and sound blending as Wren walks in. The Falls' three games are built
+(below); the Badlands' archways are still boarded up ("Coming soon").
 
 **The Misty Falls** (north). The path climbs steeply out of the jungle, through a cut in the
 rocks, up about 10 m into a high basin of grey cliffs, behind and above the Meadow's waterfall and
@@ -355,7 +355,8 @@ into the Meadow. Firs, birches, ferns, fireflies at night, dragonflies by day.
   it is over Wren's head: three stepping stones lead out to it, each a jump. Falling into the deep
   water puts her back on the shore.
 - 16 coins: on the stepping stones and the island, up on the bridge, round the basin.
-- Archways (names are placeholders): The Hidden Grotto, The Misty Ascent, The Log Flume.
+- Archways: The Hidden Grotto, The Misty Ascent, The Log Flume. Each lights its lantern when
+  cleared; all three light the great lantern on the island.
 
 **The Badlands** (south-west). The path winds down a dry canyon out of the jungle into a hot, dusty
 bowl of banded red cliffs. Hoodoos (rock towers with caps), a natural stone arch, the ribs and
@@ -373,6 +374,50 @@ out of the jungle into each land with the real physics, check the shut gates hol
 the jungle's and Meadow's with no seam, every coin can be reached, the stepping stones and the
 mesa's stair can be climbed, and the low hoodoos jumped onto.
 
+### The Falls' games
+
+A little harder than the jungle's, each in a style Wren has met before, with a new twist.
+
+**The Log Flume** (a three-lane run, like the Rumbling Cave). Wren rides a log down the white
+water out of the pool, with a wall of fog rolling down the gorge behind her instead of a boulder.
+Branches across the river to jump, rocks to dodge, whirlpools that slow her, and chutes (arrow pads
+on the water) that shoot her forward. About 64 s at normal speed, faster than the cave; under 54 s
+for the fast ember means taking the chutes. 84 coins. The secret ember sits in the fork of an old
+bough hanging over the river, too high for one jump. Rows in `src/levels/logFlume.js`
+(`L` branch, `T` rock, `B` chute, `P` whirlpool); `dash: {}` in a level tunes the run engine
+(speed, boost...) for that game only. Drawn by `src/flume.js`.
+
+**The Misty Ascent** (side-on, like the Vine Swing). A climb up the cliff beside the great
+waterfall, from the pool to the top of the falls, about 34 m up. Four stretches: the foot of the
+falls; wet rock (dark, shiny ledges she slides on: `slick`); mossy ledges that crumble under her
+and come back; and the lip, with everything together. Bursts of spray from the falls blow across
+some stretches: first a few drops drift out, then the spray pushes her back. Rocks tumble down
+the slope near the top. Six lanterns. The secret ember is on two small ledges up off the wet rock,
+each a double jump. Layout in `src/levels/mistyAscent.js` (new course pieces: `ledges`, with
+`rise`, `gap`, `moss`, `slick`; `spray` on paths and ledges). Drawn by `src/ascent.js`.
+
+**The Hidden Grotto** (a puzzle in rooms, like the Lost Temple; the old "Mirror Lamps" idea).
+A dark cave behind the great waterfall, five chambers deep. Old stone lamps stand dark: Wren lights
+one by walking up to it, and a beam of light shoots out of it. Bronze mirrors on pivots turn a
+quarter turn when she leans on them; mirrors on stone sleds can be pushed but not turned. A beam on
+a sun-gem makes it blaze, and when all of a door's gems blaze, the door sinks open for good. Fog
+creatures hurt to touch (a heart and a knock back); a beam melts them away, and some drift back
+and forth across their chamber. Reset runes put a chamber's mirrors back. No tips. The chambers:
+1. one lamp, one mirror to turn; 2. two mirrors, with a fog creature blocking the way to the
+second until the first beam melts it; 3. a sled to push into the beam, with fog drifting across;
+4. two lamps and two gems for one door, a pivot and a sled; 5. everything together, the beam
+going up and back down onto the gem by the door you came in. The secret ember is on a tall pillar
+in the third chamber (a double jump). The map, as text, is at the top of `src/grottoWorld.js`;
+`src/grotto.js` draws it. The camera looks down from high up, and the walls are drawn low, so the
+beams are easy to follow.
+
+The tests check the flume's timing and that the careful bot can clear it, collect every coin and
+needs the Boots for the secret (`test/flume.test.js`); that the ascent climbs high enough, its moss
+crumbles and comes back, wet rock slides, spray warns then pushes, the secret ledges need a double
+jump, and the bot can climb it all (`test/ascent.test.js`, `test/bot.test.js`); and that the grotto
+can be solved with the real physics without touching the fog, no door opens with nothing touched,
+and the runes reset only their own chamber (`test/grotto.test.js`).
+
 ## Ideas for later
 
 - Flicker's hints along the way.
@@ -380,9 +425,6 @@ mesa's stair can be climbed, and the low hoodoos jumped onto.
 - Each new area relights a lantern and visibly pushes the fog back.
 - More game styles (puzzle, chase, stealth, race, flying...).
 - More enemies.
-- **The Mirror Lamps** (for a later temple or ruin): a dark place where Wren carries a beam of
-  light from her lantern and turns old bronze mirrors to bounce it onto sun-gems that open the
-  doors. Fog creatures shrink from the beam, so it also clears the way.
 
 ## Where things live
 
@@ -397,6 +439,8 @@ mesa's stair can be climbed, and the low hoodoos jumped onto.
   has the drawing they share.
 - `src/cliffClimb.js` is the ledges and cave up the cliff behind the cottage; `src/bootsFlight.js`
   flies a power-up (the Boots, the heart) onto Wren.
+- `src/flume.js` draws the Log Flume; `src/ascent.js` the Misty Ascent; `src/grottoWorld.js` and
+  `src/grotto.js` are the Hidden Grotto.
 - `src/vines.js` is the vines and monkeys; `src/vineSwing.js` draws the Vine Swing.
 - `src/bridges.js` is the Canopy Walk's rope bridges; `src/canopyBridges.js` draws them.
 - `src/templeWorld.js` is the Lost Temple's map and its sliding stones; `src/temple.js` draws it.
