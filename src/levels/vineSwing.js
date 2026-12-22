@@ -14,20 +14,17 @@
 //   { thrower: { side: 4.5, ahead: 6 } }  a monkey up in a tree, 4.5 m to the side and 6 m ahead,
 //                                   throwing balls of fog when she comes near (every: seconds
 //                                   between throws, 2.7 is the usual)
-//   { checkpoint: true, say: [html, seconds] }  ...and a message when she reaches it
 //
 // A vine carries her about 10 m at most, 15 m with two and 20 m with three. Keep monkeys on long
 // straight paths, so there is room to get round them, and leave 6 m of deck before each vine.
 //
-// It gets harder the further she goes from the Meadow, in four stretches: the edge of the
+// It gets harder as it goes, in four stretches: the edge of the
 // canopy (gentle), the deep canopy, the heart of the jungle, and the far canopy.
-
-const say = (title, text) => [`<b>${title}</b>${text}`, 3.6];
 
 export default {
   id: 'vines',
   name: 'The Vine Swing',
-  blurb: 'High in the canopy, the old walkways are broken. Swing across on the vines, and keep clear of the monkeys: the fog has got into them. The further from the Meadow, the wilder it gets.',
+  blurb: 'High in the canopy, the old walkways are broken. Swing across on the vines, and keep clear of the monkeys: the fog has got into them. The deeper into the canopy, the wilder it gets.',
   width: 4.6,
   parTime: 150,
   pieces: [
@@ -44,7 +41,7 @@ export default {
     { path: 8 },
 
     // 2. The deep canopy: a climb, a fog-thrower, two monkeys, two vines over one gorge.
-    { checkpoint: true, say: say('The deep canopy', 'The walkways are older here, and the fog is thicker.') },
+    { checkpoint: true },
     { path: 4 },
     { thrower: { side: 4.8, ahead: 7 } },
     { path: 14, right: 45, coins: 4 },
@@ -60,7 +57,7 @@ export default {
     { path: 8 },
 
     // 3. The heart of the jungle: wider gorges, lower swings, quicker monkeys.
-    { checkpoint: true, say: say('The heart of the jungle', 'Wider gorges, and the monkeys are quicker here. Keep your nerve!') },
+    { checkpoint: true },
     { thrower: { side: -4.8, ahead: 9, every: 2.3 } },
     { path: 12, left: 50, coins: 3 },
     { path: 12, monkeys: 1, speed: 2.8, coins: 3 },
@@ -77,7 +74,7 @@ export default {
     { path: 8 },
 
     // 4. The far canopy: three vines over one gorge, two throwers at once, the fastest monkeys.
-    { checkpoint: true, say: say('The far canopy', 'Far from the Meadow now, and the fog is everywhere. The great lantern is close!') },
+    { checkpoint: true },
     { path: 12, right: 45, coins: 3 },
     { vine: 10, amp: 0.8, coins: 3 },
     { path: 7 },

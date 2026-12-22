@@ -45,6 +45,10 @@ at the edge of the light. It's spooky but not frightening, so it suits the ages 
   1. **Ember gates** open new areas (the first one is the sealed gate out of the Meadow).
   2. **Power-up gates** open secrets in places you've already been. For example, a ledge in the
      first game that's too high until you have the **Boots** (planned for a later level).
+- **Each area is a little harder than the one before** (the Meadow, then the swamp, then the
+  jungle, and so on): wider gaps, tighter timing, quicker hazards. Inside an area, the games are
+  around the same level, and each game can build up gently from its start to its end. Keep the
+  step from one area to the next small: the players are 9 to 14.
 
 ### Embers in each game
 
@@ -234,8 +238,8 @@ Walk** and **The Lost Temple**, still coming soon: for now they say the way in i
   front of a swing to fly furthest; anywhere from about a third of the way up to the top works. One
   gorge has two vines: let go of the first and catch the second in the air. Coins hang along the
   swings. Falling costs a heart and goes back to the last lantern, as in the Whispering Wood.
-  - It is long (about 400 m, 100 coins, 9 lanterns, par 150 s) and gets harder the further Wren
-    goes from the Meadow, in four stretches, each announced at its first lantern: **the edge of the
+  - It is long (about 400 m, 100 coins, 9 lanterns, par 150 s) and gets harder as it goes, in
+    four stretches (no messages: the course itself shows the change): **the edge of the
     canopy** (short gorges, one slow monkey), **the deep canopy** (a climb, a fog-thrower, two
     vines over one gorge), **the heart of the jungle** (wider gorges, vines that swing less high
     so the timing is tighter, quicker monkeys and throwers) and **the far canopy** (three vines

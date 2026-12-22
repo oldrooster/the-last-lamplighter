@@ -183,7 +183,7 @@ export function buildCourse(level) {
       // The lever that opens the sluice: the wheel turns, and everything in the mill starts moving.
       c.lever = { ...at(f, W / 2 - 0.4, -0.5), yaw: f.yaw, dist: dist + 0.5 };
     } else if ('checkpoint' in p) {
-      c.checkpoints.push({ ...at(f, 0, -0.5), yaw: f.yaw, dist: dist + 0.5, say: p.say });
+      c.checkpoints.push({ ...at(f, 0, -0.5), yaw: f.yaw, dist: dist + 0.5 });
     } else if ('secret' in p) {
       const side = p.secret.side ?? 6, top = y + (p.secret.height ?? 4.4), spot = at(f, side, 2);
       c.solids.push({ kind: 'cyl', x: spot.x, z: spot.z, r: 1.1, bottom: y - 12, top, look: 'pillar' });
