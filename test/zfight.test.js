@@ -47,6 +47,8 @@ test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave
     buildMill(buildCourse((await import('../src/levels/oldMill.js')).default));
     const { buildVines } = await import('../src/vineSwing.js');
     buildVines(buildCourse((await import('../src/levels/vineSwing.js')).default));
+    const canopyCourse = buildCourse((await import('../src/levels/canopyWalk.js')).default);
+    (await import('../src/canopyBridges.js')).bridgesView(buildVines(canopyCourse).scene, canopyCourse);
     (await import('../src/fen.js')).buildFen();
     (await import('../src/jungle.js')).buildJungle();
     (await import('../src/bellTower.js')).buildBellTower();

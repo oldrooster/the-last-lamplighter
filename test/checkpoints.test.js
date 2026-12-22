@@ -7,10 +7,11 @@ import { Body } from '../src/physics.js';
 import whisperingWood from '../src/levels/whisperingWood.js';
 import oldMill from '../src/levels/oldMill.js';
 import vineSwing from '../src/levels/vineSwing.js';
+import canopyWalk from '../src/levels/canopyWalk.js';
 
 const DT = 1 / 120;
 
-for (const level of [whisperingWood, oldMill, vineSwing]) {
+for (const level of [whisperingWood, oldMill, vineSwing, canopyWalk]) {
   test(`every lantern in ${level.name} is safe to respawn at`, () => {
     const course = buildCourse(level);
     course.checkpoints.forEach((cp, i) => {

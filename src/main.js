@@ -28,6 +28,8 @@ import woodLevel from './levels/whisperingWood.js';
 import millLevel from './levels/oldMill.js';
 import vineLevel from './levels/vineSwing.js';
 import { buildVines } from './vineSwing.js';
+import canopyLevel from './levels/canopyWalk.js';
+import { bridgesView } from './canopyBridges.js';
 import { maxHearts, secretCount, HEART_DOOR, TASKS, GATE_EMBERS, WEST_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
@@ -53,11 +55,20 @@ const millSim = new CourseSim(millCourse);
 const vineCourse = buildCourse(vineLevel);
 const vineView = buildVines(vineCourse);
 const vineSim = new CourseSim(vineCourse);
+const canopyCourse = buildCourse(canopyLevel);
+const canopyView = buildVines(canopyCourse);
+const canopySim = new CourseSim(canopyCourse);
+{
+  // The Canopy Walk is drawn like the Vine Swing (treetops, decks, monkeys), plus its rope bridges.
+  const bridges = bridgesView(canopyView.scene, canopyCourse), up = canopyView.update;
+  canopyView.update = function (t, dt, s, b) { up.call(this, t, dt, s, b); bridges.update(t, s); };
+}
 /** The games that are a path to follow: their course, how they look, and what moves on them. */
 const PATHS = {
   wood: { level: woodLevel, course, view: wood, sim, cam: { up: 4.3, back: 7.8 }, start: 'Reach the great lantern!' },
   mill: { level: millLevel, course: millCourse, view: mill, sim: millSim, cam: { up: 3.6, back: 7.0 }, start: 'Pull the lever, then climb!' },
   vines: { level: vineLevel, course: vineCourse, view: vineView, sim: vineSim, cam: { up: 2.6, back: 13 }, start: 'Jump to grab a vine. Jump again to let go!' },
+  canopy: { level: canopyLevel, course: canopyCourse, view: canopyView, sim: canopySim, cam: { up: 4.0, back: 7.6 }, start: 'Across the bridges, to the great lantern!' },
 };
 let pc = PATHS.wood; // the path game being played (or last played)
 // The Fen lies north of the Meadow, in the same world: one scene, one sky, one sun.
@@ -95,7 +106,7 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, bell.scene, ferry.scene, wispView.scene];
+graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, bell.scene, ferry.scene, wispView.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -104,6 +115,7 @@ function setTime(time) {
   wood.setTime(day);
   mill.setTime(day);
   vineView.setTime(day);
+  canopyView.setTime(day);
   fenLook = fen.setTime(day);
   jungleLook = jungle.setTime(day);
   bell.setTime(day);
@@ -125,7 +137,7 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, wood, cave, mill, vines: vineView, fen, jungle, bell, ferry, wisp: wispView };
+const PLACES = { meadow, wood, cave, mill, vines: vineView, canopy: canopyView, fen, jungle, bell, ferry, wisp: wispView };
 const HUBS = { meadow, fen, jungle }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
 const world = () => (place === 'bell' ? bellSim.world : place === 'wisp' ? wispSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
@@ -137,6 +149,7 @@ const PLAY = {
   cave: { go: 'Enter the cave', level: caveLevel, coins: () => dash.coins.length, start: () => startDash(), finish: ['Reach the light at the end', 'And light the lantern there'], none: 'Three embers wait in the cave.' },
   ferry: { go: 'Push off', level: FERRY, coins: () => river.coins.length, start: () => startFerry(), finish: ['Reach the landing', 'And light the lantern there'], none: 'Three embers wait down the channel.' },
   wisp: { go: 'Follow the wisp', level: wispLevel, coins: () => WISP_COINS.length, start: () => startWisp(), finish: ['Follow the wisp to the lantern', 'And light it'], none: 'Three embers wait out on the marsh.' },
+  canopy: { go: 'Climb up to the bridges', level: canopyLevel, coins: () => canopyCourse.coins.length, start: () => startRun('canopy'), finish: ['Cross the bridges to the great lantern', 'And light it'], none: 'Three embers wait out on the bridges.' },
   vines: { go: 'Climb to the canopy', level: vineLevel, coins: () => vineCourse.coins.length, start: () => startRun('vines'), finish: ['Swing to the great lantern', 'And light it'], none: 'Three embers wait up in the canopy.' },
   bell: { go: 'Enter the tower', level: bellLevel, coins: () => BELL_COINS.length, start: () => startBell(), finish: ['Climb to the belfry', 'And light the lantern there'], none: 'Three embers wait in the tower.' },
 };
@@ -148,6 +161,7 @@ function showProgress() {
   cave.setCleared(!!save.embers.cave?.finish);
   mill.setCleared(!!save.embers.mill?.finish);
   vineView.setCleared(!!save.embers.vines?.finish);
+  canopyView.setCleared(!!save.embers.canopy?.finish);
   bell.setCleared(!!save.embers.bell?.finish);
   ferry.setCleared(!!save.embers.ferry?.finish);
   wispView.setCleared(!!save.embers.wisp?.finish);
@@ -257,7 +271,8 @@ function goal() {
     if (!save.embers.vines?.finish && save.jungleCoins.length >= 4) return 'The Vine Swing’s archway is across the clearing, beyond the temple.';
     if (save.jungleCoins.length < jungle.coins.length) return 'Explore the jungle. There are flame coins all through the clearing, and up on the old temple.';
     if (!save.embers.vines?.finish) return 'The Vine Swing’s archway is across the clearing, beyond the temple.';
-    return 'The jungle’s great lantern is dark, up on the temple. Its other games are still overgrown… for now.';
+    if (!save.embers.canopy?.finish) return 'The Canopy Walk’s archway is on the north side of the clearing. Old rope bridges, high in the trees…';
+    return 'The jungle’s great lantern is dark, up on the temple. The Lost Temple’s way in is still overgrown… for now.';
   }
   if (place === 'fen') {
     if (!save.notes.includes('fen-hut') && !boathouseOpen) return save.fenLit.length < 3 ? (save.flicker ? 'Flicker can light the dark lantern posts. Find the way through the fog.' : 'Light the dark lantern posts to find the way through the fog.') : 'Someone lived in a hut out on the water, to the east. Wait for low tide.';
@@ -792,7 +807,7 @@ function stepBody(dt, wish, w, before) {
 // --- Level card ------------------------------------------------------------
 const TASK_TEXT = {
   finish: () => PLAY[game].finish,
-  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!', vines: 'Swing, Wren, swing!', bell: 'Think quickly!', wisp: 'Keep up with the wisp!', ferry: 'Pole hard, and ride the rapids!' }[game] ?? 'Run, Wren, run!'],
+  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!', vines: 'Swing, Wren, swing!', canopy: 'Don’t stop on the rotten planks!', bell: 'Think quickly!', wisp: 'Keep up with the wisp!', ferry: 'Pole hard, and ride the rapids!' }[game] ?? 'Run, Wren, run!'],
   coins: () => [`Collect all ${PLAY[game].coins()} flame coins`, 'In a single run'],
 };
 function emberList(el, got, fresh = []) {
@@ -879,6 +894,10 @@ function playRun(dt) {
   if (sideOn) keepOnLine(course.spine[run.at]);
   for (const e of sim.events.splice(0)) {
     if (e.type === 'throw') sfx.chatter();
+    else if (e.type === 'snip') sfx.snip();
+    else if (e.type === 'thud') sfx.thud();
+    else if (e.type === 'gust') sfx.gust();
+    else if (e.type === 'creak') sfx.creak();
     else { sfx.splat(); view.puff(e.x, e.y, e.z); }
   }
   run.at = nearestOnPath(course, body.pos.x, body.pos.z, run.at);
@@ -1029,9 +1048,9 @@ function finishRun() {
   showProgress();
   hud();
   if (game === 'mill' && !save.flicker) return freeFlicker(result);
-  if (game === 'vines') {
+  if (game === 'vines' || game === 'canopy') {
     // The light floods the canopy, and the fog leaves the monkeys.
-    vineSim.free();
+    PATHS[game].sim.free();
     setTimeout(() => { sfx.chatter(); toast('<b>The fog lifts</b>The light floods the canopy. Fog streams out of the monkeys… and they blink, shake themselves, and chatter happily. Just monkeys again!', 4.5); }, 900);
     return setTimeout(() => showResults(result), 5200);
   }
@@ -1686,4 +1705,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { get place() { return place; }, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { get place() { return place; }, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

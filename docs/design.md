@@ -236,8 +236,8 @@ a ruined stepped temple, four tiers of mossy stone with a stair up the east face
 jungle's **great lantern**, dark, on top. 16 flame coins: 13 round the clearing, 3 up on the
 temple.
 
-**Games.** Three overgrown archways round the edge: **The Vine Swing** (below), and **The Canopy
-Walk** and **The Lost Temple**, still coming soon: for now they say the way in is choked with vines.
+**Games.** Three overgrown archways round the edge: **The Vine Swing** and **The Canopy Walk**
+(below), and **The Lost Temple**, still coming soon: for now it says the way in is choked with vines.
 
 - **The Vine Swing** (`src/levels/vineSwing.js`): a platform game high in the canopy, **seen from
   the side**: left and right run Wren along a straight line of walkways (she can't drift towards or
@@ -270,6 +270,28 @@ Walk** and **The Lost Temple**, still coming soon: for now they say the way in i
     monkeys always leave room to get past and the fog misses if she moves; and a bot plays the
     whole level.
 
+- **The Canopy Walk** (`src/levels/canopyWalk.js`): old **rope bridges** strung between the
+  treetops, seen from behind Wren like the Whispering Wood. A step harder than the swamp's games
+  and about as long (230 m, 6 lanterns, 62 coins, target 80 s). Its archway is on the north side.
+  - The bridges **sag** in the middle, **sway** from side to side (more in the middle than at the
+    ends), and dip under her feet; she rides along with them.
+  - **Rotten planks** (dark and mossy) creak and shake when she steps on them, then drop away:
+    keep running, or jump the patch. They come back a few seconds later, and after a fall.
+  - **Gusts of fog** blow across some bridges: first leaves stream across (and the wind howls),
+    then it pushes her sideways. Those bridges have lost the rope rail on the downwind side, so
+    she must lean into the wind against the far rail, or wait at the end for it to pass.
+  - **Snapped bridges** stand tied up on end at the near side, with an old axe stuck in a post.
+    Walking up to the edge cuts the rope, and the bridge topples across with a thud.
+  - It builds up in three stretches: gentle bridges and a small rotten patch; the first snapped
+    bridge and first gust; then higher, with gusts and rotten planks together and a fog-thrower.
+  - The secret ember is on a tall trunk beside the path. The great lantern at the end frees the
+    monkeys, as in the Vine Swing.
+  - The rules are in `src/bridges.js` (course.js builds and runs them, as `bridge` and `snapped`
+    pieces); `src/canopyBridges.js` draws the bridges, and the rest is drawn by `vineSwing.js`.
+    The tests check she rides a swaying bridge, rotten planks drop and come back, running over
+    them is safe, gusts warn first and push her off if she stands still (but not if she leans on
+    the rail), and the snapped bridges come down; and a bot plays the whole level.
+
 Layout, ground and edges in `src/jungleWorld.js`; drawing in `src/jungle.js`. The tests walk
 Wren from the Meadow, through the gate, into the clearing and up the temple with the real physics.
 
@@ -295,6 +317,7 @@ Wren from the Meadow, through the gate, into the clearing and up the temple with
 - `src/cliffClimb.js` is the ledges and cave up the cliff behind the cottage; `src/bootsFlight.js`
   flies a power-up (the Boots, the heart) onto Wren.
 - `src/vines.js` is the vines and monkeys; `src/vineSwing.js` draws the Vine Swing.
+- `src/bridges.js` is the Canopy Walk's rope bridges; `src/canopyBridges.js` draws them.
 - `src/bellWorld.js` is the Bell Tower's layout, water and bells; `src/bellTower.js` draws it.
 - `src/ferryWorld.js` is the Ferry Race's channel and raft; `src/ferry.js` draws it.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.

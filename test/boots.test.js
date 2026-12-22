@@ -7,6 +7,7 @@ import { buildCourse } from '../src/course.js';
 import wood from '../src/levels/whisperingWood.js';
 import mill from '../src/levels/oldMill.js';
 import vines from '../src/levels/vineSwing.js';
+import canopy from '../src/levels/canopyWalk.js';
 import cave from '../src/levels/rumblingCave.js';
 import * as bell from '../src/bellWorld.js';
 import * as wisp from '../src/wispWorld.js';
@@ -32,7 +33,7 @@ test('the Boots double the jump, and do nothing until she has them', () => {
 
 test('every secret pillar, post and stone: too high to jump to, but in reach with the Boots', () => {
   const climbs = {};
-  for (const [name, lv] of [['wood', wood], ['mill', mill], ['vines', vines]]) {
+  for (const [name, lv] of [['wood', wood], ['mill', mill], ['vines', vines], ['canopy', canopy]]) {
     const c = buildCourse(lv), pillar = c.solids.find((s) => s.look === 'pillar' || s.look === 'ledge'), sp = lv.pieces.find((p) => p.secret).secret;
     // (a pillar beside the path, or a ledge hung over it: how high above the path its top is)
     climbs[name] = pillar.look === 'ledge' ? sp.ledge : pillar.top - (c.secret.y - 1 - sp.height);

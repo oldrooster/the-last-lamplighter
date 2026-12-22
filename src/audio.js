@@ -140,6 +140,10 @@ export const sfx = {
   swish: () => burst({ dur: 0.35, vol: 0.12, freq: 600, to: 2400, type: 'bandpass', q: 1.2 }),
   // A monkey's chatter: quick rising squeaks.
   chatter: () => [0, 0.09, 0.18, 0.3].forEach((at, i) => tone({ freq: 900 + i * 160, to: 1500 + i * 120, dur: 0.07, type: 'square', vol: 0.035, at })),
+  snip: () => { burst({ dur: 0.12, vol: 0.25, freq: 3000, to: 1500 }); tone({ freq: 700, to: 300, dur: 0.15, type: 'square', vol: 0.05 }); },
+  thud: () => { burst({ dur: 0.6, vol: 0.4, freq: 300, to: 60 }); tone({ freq: 80, to: 45, dur: 0.6, type: 'sine', vol: 0.3 }); },
+  creak: () => tone({ freq: 180, to: 140, dur: 0.35, type: 'sawtooth', vol: 0.04 }),
+  gust: () => burst({ dur: 2.6, vol: 0.18, freq: 900, to: 400, type: 'bandpass', q: 0.8 }),
   splat: () => { burst({ dur: 0.4, vol: 0.18, freq: 500, to: 120 }); tone({ freq: 160, to: 70, dur: 0.3, type: 'sine', vol: 0.08 }); },
   start: () => [262, 392, 523].forEach((f, i) => tone({ freq: f, dur: 1.2, type: 'sine', vol: 0.1, at: i * 0.15, out: music })),
 };
@@ -152,6 +156,7 @@ const MOODS = {
   mill: { root: 46, notes: [0, 2, 3, 7, 10, 12], wind: 0.07, bells: 3.0 },
   fen: { root: 44, notes: [0, 3, 5, 7, 10, 15], wind: 0.08, bells: 4.2 },
   jungle: { root: 50, notes: [0, 2, 4, 7, 9, 14], wind: 0.05, bells: 2.4 },
+  canopy: { root: 50, notes: [0, 2, 5, 7, 9, 12], wind: 0.12, bells: 2.6 },
   vines: { root: 52, notes: [0, 2, 4, 7, 9, 12], wind: 0.07, bells: 2.0 },
   ferry: { root: 44, notes: [0, 3, 5, 7, 10, 12], wind: 0.1, bells: 3.4 },
   wisp: { root: 47, notes: [0, 2, 5, 7, 9, 14], wind: 0.1, bells: 3.0 },

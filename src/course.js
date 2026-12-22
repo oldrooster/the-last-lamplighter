@@ -5,6 +5,7 @@
 // Each piece is built in its own frame (see physics.js): -z forwards, +x to the right.
 
 import { MOVE, toWorld, toLocal, turn } from './physics.js';
+import { BRIDGE, ROT, GUST, plankSpots, bridgeShape, gustAt, toppled } from './bridges.js';
 import { VINE, MONKEY, BALL, vinePoint, feetAt, swingStep, stillVine, reachFor, grabSpin, flingOff, prowlAt, ballAt } from './vines.js';
 
 const STONE = 2.2, MOVER = 2.8, FALLER = 2.3, FALLER_GAP = 0.5, SLICE = 1.6;
@@ -19,7 +20,7 @@ const DEG = Math.PI / 180;
 export function buildCourse(level) {
   const W = level.width ?? 5.4;
   const T = level.floor ?? 3; // how thick the path is (thin in the mill, so one floor can run above another)
-  const c = { solids: [], coins: [], logs: [], swings: [], vines: [], monkeys: [], gears: [], wheels: [], sweeps: [], checkpoints: [], trees: [], spine: [], secret: null, finish: null, lever: null, length: 0, width: W };
+  const c = { solids: [], coins: [], logs: [], swings: [], vines: [], monkeys: [], bridges: [], snaps: [], gears: [], wheels: [], sweeps: [], checkpoints: [], trees: [], spine: [], secret: null, finish: null, lever: null, length: 0, width: W };
   const cur = { x: 0, z: 0, yaw: 0 }; // where the next piece starts, and which way it faces
   let y = 0, dist = 0, lowest = 0;
 
@@ -104,6 +105,53 @@ export function buildCourse(level) {
         }
       }
       advance(gap);
+    } else if ('bridge' in p) {
+      // A rope bridge across a gorge: sagging, swaying planks (see bridges.js).
+      const len = p.bridge, y0 = y, y1 = y + (p.rise ?? 0), w = BRIDGE.width;
+      const b = { f, len, y0, y1, sag: p.sag ?? 0.5, sway: p.sway ?? 0.15, rate: 1.3 + (c.bridges.length % 3) * 0.25, phase: c.bridges.length * 1.7, planks: [], rails: [], from: dist, to: dist + len };
+      if (p.gust) b.gust = { every: p.gust.every ?? 3.5, from: p.gust.from ?? 1, phase: c.bridges.length * 1.3 };
+      const rot = new Set((p.rotten ?? []).flatMap(([s, n]) => Array.from({ length: n }, (_, i) => s + i)));
+      plankSpots(len).forEach((k, i) => {
+        const top = y0 + (y1 - y0) * k, zc = -k * len, h = BRIDGE.plank / 2;
+        const solid = { kind: 'box', min: [-w / 2, top - BRIDGE.thick, zc - h], max: [w / 2, top, zc + h], o: [f.x, f.z], yaw: f.yaw, look: 'plank', delta: [0, 0, 0] };
+        const plank = { k, zc, top, solid, rotten: rot.has(i), state: 'still', t: 0, x: 0, y: top };
+        solid.plank = plank;
+        solid.bridge = b;
+        c.solids.push(solid);
+        b.planks.push(plank);
+        // Rope rails either side (not on the side a gust blows her towards: it has snapped).
+        for (const side of [-1, 1]) {
+          if (b.gust && side === -b.gust.from) continue;
+          const r = { kind: 'box', min: [side * (w / 2) - 0.05, top, zc - h - 0.03], max: [side * (w / 2) + 0.05, top + BRIDGE.rail, zc + h + 0.03], o: [f.x, f.z], yaw: f.yaw, look: 'rail', delta: [0, 0, 0], side };
+          c.solids.push(r);
+          b.rails.push({ solid: r, plank, side });
+        }
+      });
+      // Coins hang over the planks, following the sag.
+      for (let i = 0; i < (p.coins ?? 0); i++) {
+        const k = (i + 1) / (p.coins + 1), spot = at(f, 0, -k * len, y0 + (y1 - y0) * k - b.sag * Math.sin(Math.PI * k) + 1);
+        c.coins.push(spot);
+      }
+      c.bridges.push(b);
+      y = y1;
+      advance(len);
+    } else if ('snapped' in p) {
+      // A snapped bridge, tied up on end at the near side: cut the rope and it topples across.
+      const len = p.snapped, w = BRIDGE.width, s = { f, y, len, cut: null, planks: [], from: dist, to: dist + len };
+      for (const k of plankSpots(len)) {
+        const zc = -k * len, h = BRIDGE.plank / 2;
+        const solid = { kind: 'box', min: [-w / 2, y - BRIDGE.thick, zc - h], max: [w / 2, y, zc + h], o: [f.x, f.z], yaw: f.yaw, look: 'plank', off: true };
+        c.solids.push(solid);
+        s.planks.push({ k, zc, solid });
+      }
+      s.post = at(f, w / 2 + 0.55, 0.7); // the post with the axe in it, at the edge
+      // (standing on end, the bridge itself blocks the way across, until it topples)
+      s.wall = { kind: 'box', min: [-w / 2, y - 0.2, -0.35], max: [w / 2, y + len, -0.05], o: [f.x, f.z], yaw: f.yaw, look: 'snapped' };
+      c.solids.push(s.wall);
+      c.solids.push({ kind: 'cyl', x: s.post.x, z: s.post.z, r: 0.18, bottom: y - 2, top: y + 1.4, look: 'post' });
+      if (p.coins) coinArc(f, p.coins, len, y, y);
+      c.snaps.push(s);
+      advance(len);
     } else if ('thrower' in p) {
       // A monkey up in a tree beside the path, throwing fog.
       const t = p.thrower, spot = at(f, t.side, -(t.ahead ?? 0), y + MONKEY.perch);
@@ -262,6 +310,7 @@ export class CourseSim {
     for (const s of this.course.solids) if (s.crumble) this.#restore(s);
     for (const v of this.course.vines) stillVine(v);
     for (const m of this.course.monkeys) if (m.kind === 'throw') Object.assign(m, { cool: 1.5, wind: 0 });
+    for (const b of this.course.bridges) for (const p of b.planks) if (p.rotten) Object.assign(p, { state: 'still', t: 0 });
     this.hold = null;
     this.balls = [];
   }
@@ -269,6 +318,7 @@ export class CourseSim {
   /** Back to how it was at the very start: the lever up and everything still. */
   restart() {
     this.reset();
+    for (const s of this.course.snaps) { s.cut = null; s.wall.off = false; for (const p of s.planks) p.solid.off = true; }
     this.freed = false;
     this.t = 0;
     this.powered = !this.course.lever;
@@ -298,6 +348,7 @@ export class CourseSim {
       if (this.hold?.vine !== v) swingStep(v, v.L, VINE.idle, dt);
     }
     this.#monkeys(dt, body);
+    this.#bridges(dt, body);
   }
 
   #monkeys(dt, body) {
@@ -380,6 +431,71 @@ export class CourseSim {
   monkeyOf(m) {
     if (m.kind === 'prowl') return this.freed ? { ...prowlAt(m, 0), face: 0 } : prowlAt(m, this.t);
     return { x: m.x, y: m.y, z: m.z, face: 0, wind: m.wind > 0 ? 1 - m.wind / MONKEY.wind : 0 };
+  }
+
+  /** Rope bridges sway, sag and dip under her; rotten planks give way; gusts blow; snapped bridges topple. */
+  #bridges(dt, body) {
+    const on = body?.grounded ? body.on : null;
+    for (const b of this.course.bridges) {
+      const feetK = on?.bridge === b ? on.plank.k : null;
+      for (const p of b.planks) {
+        const s = p.solid, now = bridgeShape(b, p.k, this.t, feetK);
+        let y = p.top + now.y;
+        if (p.rotten) {
+          p.t += dt;
+          if (p.state === 'still' && on === s) { Object.assign(p, { state: 'shake', t: 0 }); this.events.push({ type: 'creak' }); }
+          else if (p.state === 'shake' && p.t > ROT.shake) Object.assign(p, { state: 'fall', t: 0 });
+          else if (p.state === 'fall' && p.t > ROT.back) Object.assign(p, { state: 'still', t: 0 });
+          if (p.state === 'shake') y += Math.sin(p.t * 70) * 0.03;
+          if (p.state === 'fall') y -= 10 * p.t * p.t;
+          s.off = p.state === 'fall' && p.t > 0.1;
+        }
+        const [dx, dz] = turn(b.f.yaw, now.x - p.x, 0);
+        s.delta = [dx, y - p.y, dz];
+        p.x = now.x;
+        p.y = y;
+        const w = BRIDGE.width / 2;
+        s.min[0] = now.x - w; s.max[0] = now.x + w;
+        s.min[1] = y - BRIDGE.thick; s.max[1] = y;
+      }
+      for (const r of b.rails) {
+        const s = r.solid, p = r.plank;
+        s.delta = p.solid.delta;
+        s.min[0] = p.x + r.side * (BRIDGE.width / 2) - 0.05; s.max[0] = s.min[0] + 0.1;
+        s.min[1] = p.y; s.max[1] = p.y + BRIDGE.rail;
+        s.off = p.solid.off;
+      }
+      // A gust: leaves first, then the wind pushes her sideways while she is on the bridge.
+      if (b.gust) {
+        const g = gustAt(b.gust, this.t);
+        if (g.warn > 0 && g.warn < 0.02 && !b.gust.told) { this.events.push({ type: 'gust', bridge: b }); b.gust.told = true; }
+        if (g.warn === 0) b.gust.told = false;
+        b.gust.now = g;
+        if (g.blow > 0 && body && on?.bridge === b) {
+          const [px, pz] = turn(b.f.yaw, -b.gust.from * GUST.push * g.blow * dt, 0);
+          body.pos.x += px;
+          body.pos.z += pz;
+        }
+      }
+    }
+    for (const s of this.course.snaps) {
+      if (s.cut === null) {
+        const [lx, lz] = body ? toLocal(s.f, body.pos.x, body.pos.z) : [0, 99];
+        if (lz < 3 && lz > -1 && Math.abs(lx) < this.course.width / 2 + 1 && Math.abs(body.pos.y - s.y) < 1.5) {
+          s.cut = 0;
+          s.wall.off = true;
+          this.events.push({ type: 'snip', x: s.post.x, y: s.y + 1, z: s.post.z });
+        }
+        continue;
+      }
+      const was = toppled(s);
+      s.cut += dt;
+      if (toppled(s) >= 1 && was < 1) {
+        for (const p of s.planks) p.solid.off = false;
+        const [x, z] = toWorld(s.f, 0, -s.len / 2);
+        this.events.push({ type: 'thud', x, y: s.y, z });
+      }
+    }
   }
 
   /** Where each fog ball is, and the ring where it will land. */

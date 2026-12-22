@@ -7,6 +7,7 @@ import { Body, floorBelow, topOf, MOVE, toWorld, toLocal, turn } from '../src/ph
 import wood from '../src/levels/whisperingWood.js';
 import mill from '../src/levels/oldMill.js';
 import vines from '../src/levels/vineSwing.js';
+import canopy from '../src/levels/canopyWalk.js';
 
 const DT = 1 / 120;
 
@@ -147,6 +148,13 @@ test('a simple bot can climb the whole Old Mill', () => {
   assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
   assert.ok(r.t < mill.parTime, `bot took ${r.t.toFixed(1)} s, target is ${mill.parTime} s`);
   console.log(`  bot finished the mill in ${r.t.toFixed(1)} s (target ${mill.parTime} s)`);
+});
+
+test('a simple bot can cross every bridge of the Canopy Walk', () => {
+  const r = botRun(canopy);
+  assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
+  assert.ok(r.t < canopy.parTime, `bot took ${r.t.toFixed(1)} s, target is ${canopy.parTime} s`);
+  console.log(`  bot finished the Canopy Walk in ${r.t.toFixed(1)} s (target ${canopy.parTime} s)`);
 });
 
 test('a simple bot can swing all the way through the Vine Swing', () => {

@@ -38,7 +38,7 @@ export const JUNGLE_GAMES = [
   { id: 'canopy', name: 'The Canopy Walk', ...edge(-92) },
   { id: 'temple', name: 'The Lost Temple', ...edge(178) },
   { id: 'vines', name: 'The Vine Swing', ...edge(128) },
-].map((g) => ({ ...g, ready: g.id === 'vines' }));
+].map((g) => ({ ...g, ready: g.id === 'vines' || g.id === 'canopy' }));
 function edge(deg) {
   const a = (deg * Math.PI) / 180, r = R - 0.6;
   return { x: +(Math.cos(a) * r).toFixed(2), z: +(Math.sin(a) * r).toFixed(2) };
