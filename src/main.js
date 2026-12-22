@@ -272,33 +272,8 @@ function hud() {
   } else {
     $('coins').textContent = `${save.meadowCoins.length} / ${meadow.coins.length}`;
   }
-  $('goal').textContent = inRun ? '' : goal();
 }
 
-function goal() {
-  const n = emberCount(save);
-  if (place === 'jungle') {
-    if (!save.embers.vines?.finish && save.jungleCoins.length >= 4) return 'The Vine Swing’s archway is across the clearing, beyond the temple.';
-    if (save.jungleCoins.length < jungle.coins.length) return 'Explore the jungle. There are flame coins all through the clearing, and up on the old temple.';
-    if (!save.embers.vines?.finish) return 'The Vine Swing’s archway is across the clearing, beyond the temple.';
-    if (!save.embers.canopy?.finish) return 'The Canopy Walk’s archway is on the north side of the clearing. Old rope bridges, high in the trees…';
-    if (!save.embers.temple?.finish) return 'The Lost Temple’s archway is on the west side of the clearing. Its great lantern is still dark…';
-    return 'Every lantern in the jungle is lit. Hazel went north…';
-  }
-  if (place === 'fen') {
-    if (!save.notes.includes('fen-hut') && !boathouseOpen) return save.fenLit.length < 3 ? (save.flicker ? 'Flicker can light the dark lantern posts. Find the way through the fog.' : 'Light the dark lantern posts to find the way through the fog.') : 'Someone lived in a hut out on the water, to the east. Wait for low tide.';
-    if (!boathouseOpen) return 'Light the lanterns of the swamp\'s three games, and Hazel\'s boathouse will open.';
-    if (!save.boots) return 'Hazel\'s boathouse is open, out to the north-west. See what she left there for you.';
-    return 'With Hazel\'s Boots, go back for the secret embers. Or take the path west, to the West Gate.';
-  }
-  if (!n) return 'Find the way into the Whispering Wood, to the west.';
-  if (!save.gateOpen && n < GATE_EMBERS) return `The sealed gate in the north needs ${GATE_EMBERS} embers. You have ${n}.`;
-  if (!save.gateOpen) return 'Take your embers to the sealed gate, in the north.';
-  if (!save.westOpen && n >= WEST_EMBERS) return `Out past the gate, a path runs west to the West Gate. You have the ${WEST_EMBERS} embers it needs.`;
-  if (save.westOpen && !save.seenJungle) return 'The West Gate is open. Through it, the path leads west, into the jungle.';
-  if (save.boots && !save.heart && secretCount(save) >= HEART_DOOR) return 'Three secret embers! High up the cliff behind the cottage, a stone door is waiting for them.';
-  return 'The gate is open. Hazel went north, into the Lantern Swamp.';
-}
 
 let toastTimer = 0;
 function toast(html, seconds = 2.6, big = false) {
@@ -507,7 +482,7 @@ function playFen(dt) {
     save.fenLit.push(i);
     persist();
     if (save.flicker) { flicker.visit(fenToWorld(p), 1.1); sfx.flicker(); } else sfx.checkpoint();
-    if (save.fenLit.length === 1) toast(save.flicker ? '<b>Flicker</b>“Leave these to me!” The lantern posts show the way through the fog.' : 'The lantern post flares into light. They show the way through the fog.', 4);
+    if (save.fenLit.length === 1) toast(save.flicker ? '<b>Flicker</b>“Leave these to me!”' : 'The lantern post flares into light.', 4);
     hud();
   });
 
@@ -517,7 +492,7 @@ function playFen(dt) {
     fen.openBoathouse(false, !save.boots);
     fen.lightAll();
     sfx.gate();
-    toast('<b>The swamp is lit!</b>Every lantern in the swamp blazes into light. And out to the north-west, the chains on Hazel’s boathouse fall away.', 5, true);
+    toast('<b>The swamp is lit!</b>Every lantern in the swamp blazes into light. Somewhere out in the reeds, chains clatter to the ground.', 5, true);
     hud();
   }
   if (boathouseOpen && !save.boots && Math.hypot(lp.x - FEN_PLACES.boathouse.door.x, lp.z - FEN_PLACES.boathouse.door.z) < 2.6) {
@@ -549,7 +524,7 @@ function playFen(dt) {
   if (here !== nearFen) {
     nearFen = here;
     if (here === 'hut') return showNote();
-    if (here === 'boathouse' && !boathouseOpen) toast('<b>Hazel’s boathouse</b>Chained shut, with a heavy padlock. Light the lanterns of the swamp’s three games, and it will open.', 4);
+    if (here === 'boathouse' && !boathouseOpen) toast('<b>Hazel’s boathouse</b>Chained shut, with a heavy padlock.', 4);
     if (here === 'boathouse' && boathouseOpen && save.boots) toast('<b>Hazel’s boathouse</b>Just her old boat inside now, and the smell of lamp oil.', 3);
     if (here === 'causeway') toast('The old causeway north has fallen into the swamp. It’s far too far to jump… for now.', 4);
     const g = FEN_GAMES.find((x) => x.id === here);
@@ -699,7 +674,7 @@ function playMeadow(dt) {
   const stop = body.pos.z < LANE.z0 ? keepOnDyke(body.pos, body.vel) : meadow.keepInside(body.pos, body.vel);
   // Only the fog says anything: it rolls back as she lights lanterns.
   if (stop) {
-    if (stop === 'fog' && time - signAt > 6) { signAt = time; toast('The fog is too thick to go that way. Light more lanterns to push it back.'); }
+    if (stop === 'fog' && time - signAt > 6) { signAt = time; toast('The fog is too thick to go that way.'); }
   }
 
   for (const c of meadow.coins) {
@@ -1187,7 +1162,7 @@ function startBell() {
   $('timer').classList.remove('fast');
   $('timer').textContent = formatTime(0);
   hud();
-  toast(`<b>${bellLevel.name}</b>Find a bell rope, and ring it! And watch out for the eel…`, 3.5);
+  toast(`<b>${bellLevel.name}</b>`, 2.5);
 }
 
 /** Back at the doorway, or at the last bell she rang, with the water at its mark. */
@@ -1208,7 +1183,7 @@ function bellRespawn() {
 const BELL_LINES = [
   ['<b>Dong!</b>Water gushes in through the walls… It’s rising to the green mark!', '<b>Dong!</b>The water drains away, back down to the green mark.'],
   ['<b>Dong!</b>The water rises again, up to the gold mark.', '<b>Dong!</b>The water drains away, down to the gold mark.'],
-  ['<b>Dong!</b>The water rises to the red mark, right up under the belfry. Those barrels might help…', ''],
+  ['<b>Dong!</b>The water rises to the red mark, right up under the belfry.', ''],
 ];
 function ringBell(i) {
   const was = bellSim.target, moves = bellSim.ring(i);
@@ -1264,7 +1239,7 @@ function playBell(dt) {
     body.vel.x = (dx / d) * 9;
     body.vel.z = (dz / d) * 9;
     bell.splash(body.pos.x, body.pos.z);
-    if (!run.bitten++) toast('<b>Ow! An eel!</b>Keep away from it, or climb out of the water: it can’t reach you there.', 3.5);
+    if (!run.bitten++) toast('<b>Ow! An eel!</b>', 2.5);
   }
 
   // Bell ropes: walk (or swim) into one to ring it.
@@ -1452,7 +1427,7 @@ function startWisp() {
   $('timer').classList.remove('fast');
   $('timer').textContent = formatTime(0);
   hud();
-  toast(`<b>${wispLevel.name}</b>A wisp! Catch up with it, and follow where it leads.`, 3.5);
+  toast(`<b>${wispLevel.name}</b>`, 2.5);
 }
 
 /** Back on the island where she last caught up with the wisp, facing the way it went. */

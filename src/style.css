@@ -70,8 +70,6 @@ h1 span { display: block; color: #ffc46b; text-shadow: 0 0 30px rgba(255, 150, 6
 #rumble.close { animation: shake 0.25s infinite; }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
 .round { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 48px; height: 48px; justify-content: center; padding: 0; font-size: 0.9rem; }
-#goal { position: absolute; top: max(70px, calc(env(safe-area-inset-top) + 60px)); left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 16px; border-radius: 999px; background: rgba(12, 15, 24, 0.45); color: var(--dim); font-size: 0.95rem; font-style: italic; text-align: center; max-width: 90vw; transition: opacity 0.8s; }
-#goal:empty { display: none; }
 #toast { position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%); padding: 14px 26px; border-radius: 16px; background: var(--panel); border: 1px solid var(--edge); font-size: 1.2rem; text-align: center; max-width: min(90vw, 30em); animation: pop 0.35s ease-out; box-shadow: 0 0 40px rgba(0, 0, 0, 0.5); }
 #toast b { display: block; color: #ffc46b; font-size: 1.4rem; margin-bottom: 2px; }
 #toast.big { font-size: 2.4rem; padding: 16px 40px; }

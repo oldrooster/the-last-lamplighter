@@ -37,6 +37,10 @@ at the edge of the light. It's spooky but not frightening, so it suits the ages 
 
 ## How the world works
 
+**No spoon-feeding.** Exploring and discovering is the fun: there is no "what to do next" line
+on screen, and messages describe what Wren finds (a chained boathouse, a sealed gate and how many
+embers its bowl needs) rather than telling the player what to do about it.
+
 - **An open world** that starts small: the **Meadow**, ringed by fog.
 - Areas hold **games**, and each game can be a **different style**.
 - **Embers** are the main token. Relighting lanterns with them pushes the fog back and opens new areas.
