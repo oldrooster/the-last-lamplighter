@@ -294,7 +294,7 @@ temple.
 
 - **The Lost Temple** (`src/templeWorld.js`): **the Sliding Stones**, a puzzle game inside the
   temple, seen from high above and behind Wren so the whole room shows. Its archway is on the west
-  side of the clearing. Five rooms on a grid of 2 m tiles (the map is drawn as text in
+  side of the clearing. Seven rooms on a grid of 2 m tiles (the map is drawn as text in
   templeWorld.js), each a little harder, from the entrance up to the jungle's great lantern:
   1. **One stone, one plate.** Walk into a stone and keep pushing: after a moment it slides one
      tile. On the glowing plate, it holds the door open.
@@ -306,7 +306,16 @@ temple.
      stones in that room to climb on).
   5. **The sand pit.** Sand swallows her (a heart, back to the lantern). A stone raft in a groove
      carries her across when she steps on it, and comes back for her if she's waiting at the other
-     end. Then one last stone onto a plate, and the great lantern.
+     end. Then one last stone onto a plate.
+  6. **The Dart Hall** (bridges + plates + darts): fill a two-deep pit with two stones, cross,
+     get round a third stone by crossing a row of dart traps, and push it all the way along onto
+     the plate.
+  7. **The finale** (button + raft + darts): press the button, ride the raft across the sand,
+     and run through the darts to the door before it shuts. Then the great lantern.
+  - **Dart traps**: cracked tiles across a row. Stepping on one makes a stone mask in the wall
+    at the end of that row shoot a dart along it, a moment later. A dart costs a heart (and
+    knocks her aside); keep moving across the row and it misses. Stones and shut doors stop
+    darts, and stones won't slide onto trap tiles.
   - Stones can't go onto sand, buttons, lanterns or runes, and only one stone moves at a time.
     **Blue reset runes** in each room with stones send that room's stones home if she gets stuck.
     Falling into a pit or sinking costs a heart; the stones stay where she left them.
@@ -316,7 +325,7 @@ temple.
     pointing north and the letter **H**. Hazel was here.
 - When all three jungle games are done, the jungle's great lantern on top of the temple in the
   clearing lights up too.
-  - 14 coins, target 150 s (the test's perfect solution takes 50 s).
+  - 18 coins, target 190 s (the test's perfect solution takes 74 s, and no dart touches it).
   - `src/temple.js` draws it. The tests play the whole temple through with the real physics
     (walking and pushing), and check each rule: stones blocked by walls and sand, pits filled,
     the button's door shutting, the sand, the raft (and calling it back), the reset runes only

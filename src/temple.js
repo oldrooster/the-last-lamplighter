@@ -6,7 +6,7 @@ import { Batch, seeded, mat, glow, softDot, flameCoin, emberMesh } from './build
 import { greatLantern, sunLight } from './meadow.js';
 import { stoneLantern } from './wood.js';
 import { giantTree, palm, fern } from './jungle.js';
-import { TILE, BLOCK, WALL, PILLAR, SAND, tileAt } from './templeWorld.js';
+import { TILE, BLOCK, WALL, PILLAR, SAND, DART, tileAt } from './templeWorld.js';
 
 const H = TILE / 2;
 
@@ -40,8 +40,8 @@ export function buildTempleView(temple) {
   // --- Floors, walls, pits and sand -------------------------------------------------------
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     const ch = cell(i, j), { x, z } = tileAt(i, j);
-    const open = (di, dj) => cell(i + di, j + dj) !== '#';
-    if (ch === '#') {
+    const open = (di, dj) => !'#<>'.includes(cell(i + di, j + dj));
+    if ('#<>'.includes(ch)) {
       if (![[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([di, dj]) => open(di, dj))) continue;
       // A wall block: courses of sandstone, a carved band, mossy on top.
       b.as('blocks').add(new THREE.BoxGeometry(TILE, WALL.tall + 1.4, TILE).translate(0, (WALL.tall - 1.4) / 2, 0), sandstone[(i * 7 + j * 3) % 4], x, 0, z);
@@ -138,15 +138,45 @@ export function buildTempleView(temple) {
     scene.add(ring, arrow);
     return { r, ring, flash: 0 };
   });
-  let raft = null;
-  if (temple.raft) {
-    raft = new THREE.Group();
+  const rafts = temple.rafts.map((r) => {
+    const g = new THREE.Group();
     const slab = new THREE.Mesh(new THREE.BoxGeometry(BLOCK.half * 2, 0.45, BLOCK.half * 2).translate(0, -0.225, 0), mat('#9a8662'));
     slab.castShadow = slab.receiveShadow = true;
-    raft.add(slab);
-    raft.add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 6, 20).rotateX(Math.PI / 2).translate(0, 0.005, 0), carve));
-    scene.add(raft);
+    g.add(slab);
+    g.add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 6, 20).rotateX(Math.PI / 2).translate(0, 0.005, 0), carve));
+    scene.add(g);
+    return { r, g };
+  });
+
+  // Trap tiles: a cracked slab, a little lower than the floor, that sinks when she steps on it.
+  const trapMat = mat('#8a7252', { roughness: 0.95 }), crackMat = mat('#4a3a28');
+  const traps = temple.traps.map((tr) => {
+    const { x, z } = tileAt(tr.i, tr.j), g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 1.7).translate(0, -0.04, 0), trapMat));
+    for (const a of [0.5, -0.7, 1.9]) g.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 1.1).rotateY(a).translate(0, 0.02, 0), crackMat));
+    g.position.set(x, 0, z);
+    scene.add(g);
+    return { tr, g };
+  });
+  // Dart slots: a stone mask with a dark mouth, on the wall's face.
+  for (const sh of temple.shooters) {
+    const g = new THREE.Group(), face = sh.dir * (TILE / 2);
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 1.1).translate(face + sh.dir * 0.06, 1.05, 0), mat('#7e6a4a')));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.34).translate(face + sh.dir * 0.14, DART.y, 0), mat('#120e0a')));
+    for (const e of [-0.2, 0.2]) g.add(new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.14).translate(face + sh.dir * 0.14, 1.35, e), glow('#ff6040', 0.6)));
+    g.position.set(sh.x, 0, sh.z);
+    scene.add(g);
   }
+  // Darts: thin shafts with red flights.
+  const dartPool = Array.from({ length: 6 }, () => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.6, 5).rotateZ(Math.PI / 2), mat('#3a2e22')));
+    g.add(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 5).rotateZ(-Math.PI / 2).translate(0.36, 0, 0), mat('#9a9a9e', { metalness: 0.6 })));
+    g.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.02).translate(-0.28, 0, 0), mat('#b83a2a')));
+    g.visible = false;
+    scene.add(g);
+    return g;
+  });
 
   const coins = temple.coins.map((c) => {
     const m = flameCoin();
@@ -206,10 +236,13 @@ export function buildTempleView(temple) {
         r.flash = Math.max(0, r.flash - dt);
         r.ring.material.emissiveIntensity = 0.8 + Math.sin(t * 2 + r.r.x) * 0.3 + r.flash * 4;
       }
-      if (raft) {
-        const s = sim.t.raft.solid;
-        raft.position.set((s.min[0] + s.max[0]) / 2, 0, (s.min[2] + s.max[2]) / 2);
-      }
+      for (const { r, g } of rafts) g.position.set((r.solid.min[0] + r.solid.max[0]) / 2, 0, (r.solid.min[2] + r.solid.max[2]) / 2);
+      for (const { tr, g } of traps) g.position.y = tr.down ? -0.06 : 0;
+      dartPool.forEach((g, n) => {
+        const d = sim.darts[n];
+        g.visible = !!d;
+        if (d) { g.position.set(d.x, DART.y, d.z); g.rotation.y = d.dir > 0 ? 0 : Math.PI; }
+      });
       for (const m of coins) if (m.visible) m.rotation.y = t * 2.4 + m.position.z;
       if (secret.visible && temple.secret) { secret.userData.spin(t); secret.position.y = temple.secret.y + Math.sin(t * 1.5) * 0.15; }
       if (lit.visible) { lit.userData.flicker(t); finishLight.intensity = Math.min(90, finishLight.intensity + dt * 120); }

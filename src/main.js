@@ -60,7 +60,7 @@ const vineSim = new CourseSim(vineCourse);
 const temple = buildTemple();
 const templeSim = new TempleSim(temple);
 const templeView = buildTempleView(temple);
-const templeLevel = { id: 'temple', name: 'The Lost Temple', blurb: 'Deep in the temple, the way up is shut by great stone doors. Push the sliding stones onto the plates to open them, fill the pits to make bridges, and find the way to the great lantern on top.', parTime: 150 };
+const templeLevel = { id: 'temple', name: 'The Lost Temple', blurb: 'Deep in the temple, the way up is shut by great stone doors. Push the sliding stones onto the plates to open them, fill the pits to make bridges, and find the way to the great lantern on top.', parTime: 190 };
 const canopyCourse = buildCourse(canopyLevel);
 const canopyView = buildVines(canopyCourse);
 const canopySim = new CourseSim(canopyCourse);
@@ -1338,6 +1338,7 @@ function templeRespawn() {
   cam.target.set(cp.x, 1.3, cp.z);
   run.peak = 0;
   run.sand = 0;
+  templeSim.clearDarts();
 }
 
 function templeHurt() {
@@ -1369,6 +1370,19 @@ function playTemple(dt) {
     else if (e.type === 'tick') sfx.tick();
     else if (e.type === 'raft') sfx.slide();
     else if (e.type === 'reset') { sfx.slide(); templeView.flashRune(e.x, e.z); }
+    else if (e.type === 'trap') sfx.tick();
+    else if (e.type === 'dart') sfx.dart();
+    else if (e.type === 'thunk') sfx.thunk();
+    else if (e.type === 'hit' && run.hurt <= 0) {
+      // A dart: a heart, and a knock sideways out of its row.
+      sfx.hurt();
+      flash();
+      run.hearts--;
+      hud();
+      if (run.hearts <= 0) return outOfHearts();
+      run.hurt = 1.5;
+      body.vel.x = e.dir * 4;
+    }
   }
 
   // Sand swallows her; pits are a long way down.

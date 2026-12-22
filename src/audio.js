@@ -141,6 +141,8 @@ export const sfx = {
   // A monkey's chatter: quick rising squeaks.
   chatter: () => [0, 0.09, 0.18, 0.3].forEach((at, i) => tone({ freq: 900 + i * 160, to: 1500 + i * 120, dur: 0.07, type: 'square', vol: 0.035, at })),
   slide: () => { burst({ dur: 0.35, vol: 0.22, freq: 260, to: 120 }); tone({ freq: 70, to: 55, dur: 0.35, type: 'sine', vol: 0.12 }); },
+  dart: () => { burst({ dur: 0.18, vol: 0.2, freq: 2400, to: 900, type: 'bandpass', q: 3 }); },
+  thunk: () => { tone({ freq: 240, to: 160, dur: 0.08, type: 'triangle', vol: 0.12 }); burst({ dur: 0.06, vol: 0.12, freq: 900, to: 300 }); },
   tick: () => tone({ freq: 1200, dur: 0.05, type: 'square', vol: 0.04 }),
   snip: () => { burst({ dur: 0.12, vol: 0.25, freq: 3000, to: 1500 }); tone({ freq: 700, to: 300, dur: 0.15, type: 'square', vol: 0.05 }); },
   thud: () => { burst({ dur: 0.6, vol: 0.4, freq: 300, to: 60 }); tone({ freq: 80, to: 45, dur: 0.6, type: 'sine', vol: 0.3 }); },
