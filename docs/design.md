@@ -68,7 +68,8 @@ until it's found.
 - Wren has 4 hearts. Touching a hazard or falling costs one heart.
 - **The cliff cave's heart.** Up the cliff behind the cottage, five rock ledges stick out of the
   face, each 2.9 m above the last: too high for one jump, so it takes the Boots' double jump. At
-  the top is a little cave with a glowing heart in it. Walking in, it flies up over her head and
+  the top is a little cave with a glowing heart in it, shut by a stone door with three round
+  hollows: one glows for each secret ember found, and with three it sinks into the floor. Walking in, it flies up over her head and
   into her: from then on she has 5 hearts in every game. The tests climb every ledge with the
   real physics, and check one jump is never enough.
 - After a fall she reappears at the last lantern checkpoint she reached.
@@ -210,6 +211,8 @@ west, into the Tangled Jungle (below). (In code, the swamp keeps its own measure
   ember is on a tall standing stone by the lantern, too high without the Boots.
   Layout, the sinking and bobbing, and the wisp's flight in `src/wispWorld.js`; drawing in
   `src/wisp.js`. The tests jump every gap along the way with the real physics.
+- When all three of the swamp's games are done, every lantern post and the village's great
+  lantern blaze into light (and Hazel's boathouse opens).
 - 19 flame coins round the hub. The layout lives in `src/fenWorld.js`; `src/fen.js` draws it.
 
 Apart from the eel in the Bell Tower, no enemies here.

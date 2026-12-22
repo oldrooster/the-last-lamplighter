@@ -84,9 +84,13 @@ export function buildFen() {
     g.rotation.set(lean, -a, -lean * 0.7);
     scene.add(g);
   }
-  const great = greatLantern(false);
-  great.position.set(ISLANDS.village.x, groundAt(ISLANDS.village.x, ISLANDS.village.z), ISLANDS.village.z);
-  scene.add(great);
+  // (and its lit twin, shown once the swamp's three games are done, with its warm glow)
+  const great = greatLantern(false), greatLit = greatLantern(true);
+  for (const g of [great, greatLit]) { g.position.set(ISLANDS.village.x, groundAt(ISLANDS.village.x, ISLANDS.village.z), ISLANDS.village.z); scene.add(g); }
+  greatLit.visible = false;
+  const greatGlow = new THREE.PointLight('#ffb062', 0, 34, 1.3);
+  greatGlow.position.set(great.position.x, great.position.y + 6.4, great.position.z);
+  scene.add(greatGlow);
 
   // --- The bell tower, leaning, its bell still hanging in the top ---------------------
   const tower = new THREE.Group();
@@ -257,6 +261,13 @@ export function buildFen() {
     /** Light a lantern post. */
     lightPost(i) { const p = posts[i]; p.lit = true; p.halo.visible = true; p.fire.material.emissiveIntensity = 3.2; },
     isLit: (i) => posts[i].lit,
+    /** The swamp's three games are done: every lantern post and the great lantern blaze into light. */
+    lightAll() {
+      posts.forEach((p, i) => { if (!p.lit) this.lightPost(i); });
+      great.visible = false;
+      greatLit.visible = true;
+      greatGlow.intensity = 60;
+    },
     /** Opens Hazel's boathouse: the chains fall and the doors swing wide (at once, if `now`). `waiting`: the Boots are still inside. */
     openBoathouse(now, waiting) {
       doors.to = 1;

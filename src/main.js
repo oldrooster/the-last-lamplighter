@@ -28,7 +28,7 @@ import woodLevel from './levels/whisperingWood.js';
 import millLevel from './levels/oldMill.js';
 import vineLevel from './levels/vineSwing.js';
 import { buildVines } from './vineSwing.js';
-import { maxHearts, TASKS, GATE_EMBERS, WEST_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
+import { maxHearts, secretCount, HEART_DOOR, TASKS, GATE_EMBERS, WEST_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const smooth = (v) => v * v * (3 - 2 * v);
@@ -181,7 +181,7 @@ if (save.westOpen) meadow.west.unlock(true);
 // Hazel's Boots: her boathouse opens once the swamp's three games are done; inside, a second jump in mid-air.
 const swampDone = () => FEN_GAMES.every((g) => save.embers[g.id]?.finish);
 let boathouseOpen = swampDone();
-if (boathouseOpen) fen.openBoathouse(true, !save.boots);
+if (boathouseOpen) { fen.openBoathouse(true, !save.boots); fen.lightAll(); }
 MOVE.airJumps = save.boots ? 1 : 0;
 let bootsFx = null; // the Boots flying onto her feet, just after she picks them up
 wren.setBoots(save.boots);
@@ -260,7 +260,7 @@ function goal() {
     return 'The jungle’s great lantern is dark, up on the temple. Its other games are still overgrown… for now.';
   }
   if (place === 'fen') {
-    if (!save.notes.includes('fen-hut')) return save.fenLit.length < 3 ? (save.flicker ? 'Flicker can light the dark lantern posts. Find the way through the fog.' : 'Light the dark lantern posts to find the way through the fog.') : 'Someone lived in a hut out on the water, to the east. Wait for low tide.';
+    if (!save.notes.includes('fen-hut') && !boathouseOpen) return save.fenLit.length < 3 ? (save.flicker ? 'Flicker can light the dark lantern posts. Find the way through the fog.' : 'Light the dark lantern posts to find the way through the fog.') : 'Someone lived in a hut out on the water, to the east. Wait for low tide.';
     if (!boathouseOpen) return 'Light the lanterns of the swamp\'s three games, and Hazel\'s boathouse will open.';
     if (!save.boots) return 'Hazel\'s boathouse is open, out to the north-west. See what she left there for you.';
     return 'With Hazel\'s Boots, go back for the secret embers. Or take the path west, to the West Gate.';
@@ -270,6 +270,7 @@ function goal() {
   if (!save.gateOpen) return 'Take your embers to the sealed gate, in the north.';
   if (!save.westOpen && n >= WEST_EMBERS) return `Out past the gate, a path runs west to the West Gate. You have the ${WEST_EMBERS} embers it needs.`;
   if (save.westOpen && !save.seenJungle) return 'The West Gate is open. Through it, the path leads west, into the jungle.';
+  if (save.boots && !save.heart && secretCount(save) >= HEART_DOOR) return 'Three secret embers! High up the cliff behind the cottage, a stone door is waiting for them.';
   return 'The gate is open. Hazel went north, into the Lantern Swamp.';
 }
 
@@ -488,8 +489,9 @@ function playFen(dt) {
   if (!boathouseOpen && swampDone()) {
     boathouseOpen = true;
     fen.openBoathouse(false, !save.boots);
+    fen.lightAll();
     sfx.gate();
-    toast('<b>A clank, out to the north-west…</b>The chains on Hazel’s boathouse have fallen away. Its doors are swinging open.', 5, true);
+    toast('<b>The swamp is lit!</b>Every lantern in the swamp blazes into light. And out to the north-west, the chains on Hazel’s boathouse fall away.', 5, true);
     hud();
   }
   if (boathouseOpen && !save.boots && Math.hypot(lp.x - FEN_PLACES.boathouse.door.x, lp.z - FEN_PLACES.boathouse.door.z) < 2.6) {
@@ -684,7 +686,21 @@ function playMeadow(dt) {
     }
   }
 
-  // Up the cliff behind the cottage, in the little cave: a heart, for good.
+  // Up the cliff behind the cottage, a stone door across the little cave: it opens for three secret embers.
+  const door = meadow.climb.door;
+  if (!door.isOpen && Math.hypot(body.pos.x - door.at.x, body.pos.z - door.at.z) < 1.6 && Math.abs(body.pos.y - door.at.y) < 1) {
+    if (secretCount(save) >= HEART_DOOR) {
+      door.open();
+      save.heartDoor = true;
+      persist();
+      sfx.gate();
+      toast('<b>The door rumbles open</b>The three secret embers blaze in the stone, and it sinks into the floor.', 4);
+    } else if (time - gateHintAt > 6) {
+      gateHintAt = time;
+      toast(`<b>A stone door</b>Three round hollows, shaped for flames. It needs ${HEART_DOOR} secret embers. Wren has found ${secretCount(save)}.`, 4);
+    }
+  }
+  // Inside: a heart, for good.
   const ht = meadow.climb.plan.heart;
   if (!save.heart && !bootsFx && Math.hypot(body.pos.x - ht.x, body.pos.z - ht.z) < 1.3 && Math.abs(body.pos.y + 0.7 - ht.y) < 1.4) {
     save.heart = true;

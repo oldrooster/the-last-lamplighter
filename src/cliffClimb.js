@@ -88,6 +88,28 @@ export function buildClimb(groundAt, solids) {
   }
   const rock = b.mesh({}, 'cliff climb');
 
+  // A stone door across the cave's mouth, with three round hollows in it: one lights for each
+  // secret ember found. With all three lit, it sinks into the floor.
+  const door = new THREE.Group(), doorSolid = { kind: 'box', o: [c.x, c.z], yaw: c.yaw, min: [-c.half, y - 0.1, mouth - 0.05], max: [c.half, y + c.tall, mouth + 0.25] };
+  solids.push(doorSolid);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(c.half * 2 - 0.06, c.tall - 0.04, 0.26), new THREE.MeshStandardMaterial({ color: '#8a847a', roughness: 0.9 }));
+  slab.position.y = c.tall / 2;
+  door.add(slab);
+  const sockets = [-0.55, 0, 0.55].map((sx) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 14).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#2a2622', emissive: '#ff7a2a', emissiveIntensity: 0, roughness: 0.6 }));
+    m.position.set(sx, c.tall * 0.62, 0.14);
+    door.add(m);
+    return m;
+  });
+  // (a flame carved above them)
+  const carve = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 6).translate(0, 0.21, 0), new THREE.MeshStandardMaterial({ color: '#6e685f', roughness: 0.9 }));
+  carve.position.set(0, c.tall * 0.78, 0.15);
+  door.add(carve);
+  const [dx, dz] = [c.x + (mouth + 0.1) * Math.sin(c.yaw), c.z + (mouth + 0.1) * Math.cos(c.yaw)];
+  door.position.set(dx, y, dz);
+  door.rotation.y = c.yaw;
+  let sink = 0, sinking = false; // how far it has sunk (0 shut, 1 gone)
+
   // The heart, turning slowly in the dark at the back of the cave, and its glow.
   const heart = new THREE.Group();
   const shape = new THREE.Shape();
@@ -108,12 +130,28 @@ export function buildClimb(groundAt, solids) {
   heart.position.set(plan.heart.x, plan.heart.y, plan.heart.z);
 
   return {
-    plan, rock, heart,
+    plan, rock, heart, doorMesh: door,
     /** Shows the heart, unless she already has it. */
     show(waiting) { pair.visible = waiting; glow.visible = waiting; },
     /** She takes it: hands over its model (for the flight to her), and the glow goes out. */
     take() { glow.visible = false; return pair; },
-    update(t) { if (pair.parent === heart) { pair.rotation.y = t * 1.6; pair.position.y = Math.sin(t * 2.2) * 0.08; } },
+    update(t, dt = 0) {
+      if (pair.parent === heart) { pair.rotation.y = t * 1.6; pair.position.y = Math.sin(t * 2.2) * 0.08; }
+      if (sinking && sink < 1) {
+        sink = Math.min(1, sink + dt / 2.2);
+        door.position.y = y - sink * (c.tall + 0.1) + Math.sin(t * 40) * 0.015 * (1 - sink); // (rumbling down)
+        if (sink >= 1) door.visible = false;
+      }
+    },
+    door: {
+      /** Where to stand to try the door (world x, y, z). */
+      at: { x: dx + Math.sin(c.yaw) * 0.9, y, z: dz + Math.cos(c.yaw) * 0.9 },
+      get isOpen() { return doorSolid.off === true; },
+      /** Lights one hollow for each secret ember found (up to three). */
+      show(found) { sockets.forEach((s, i) => { s.material.emissiveIntensity = i < found ? 2.4 : 0; s.material.color.set(i < found ? '#ffb060' : '#2a2622'); }); },
+      /** Opens it: sinking into the floor, or (`now`) already gone. */
+      open(now) { doorSolid.off = true; sinking = true; if (now) { sink = 1; door.visible = false; } },
+    },
   };
 }
 

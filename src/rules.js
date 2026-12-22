@@ -28,6 +28,7 @@ export const freshSave = () => ({
   gateOpen: false,
   westOpen: false, // the West Gate, beyond the Meadow's wall
   boots: false, // Hazel's Boots, from her boathouse: a second jump in mid-air
+  heartDoor: false, // the stone door on the cliff cave has opened (3 secret embers)
   heart: false, // the heart in the little cave up the cliff behind the cottage: one more heart, for good
   fenCoins: [], // the Lantern Fen's flame coins picked up
   jungleCoins: [], // the Tangled Jungle's flame coins picked up
@@ -72,6 +73,10 @@ export function recordRun(save, level, total, run) {
   best.coins = Math.max(best.coins ?? 0, run.coins);
   return { got, fresh };
 }
+
+/** Secret embers she has found (the ones that need the Boots). */
+export const secretCount = (save) => Object.values(save.embers).filter((e) => e?.secret).length;
+export const HEART_DOOR = 3; // secret embers it takes to open the stone door on the cliff cave
 
 export function emberCount(save) {
   let n = 0;

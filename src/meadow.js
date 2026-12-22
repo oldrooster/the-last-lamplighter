@@ -3,6 +3,7 @@
 // two still to come), and the sealed gate out to the rest of the world. Forest, cliffs
 // and the gate's wall close it in, and fog that rolls back as games are finished
 // (see zone.js).
+import { secretCount } from './rules.js';
 import { buildClimb, alongClimb } from './cliffClimb.js';
 import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, canvasTexture, flameCoin, emberMesh, spookyTree, firTree, flamePath } from './build.js';
@@ -373,8 +374,8 @@ export function buildMeadow() {
   scene.add(buildRock(solids).mesh());
   // Behind the cottage, ledges up the cliff (for the Boots' double jump) to a little cave with a heart in it.
   const climb = buildClimb(groundHeight, solids);
-  scene.add(climb.rock, climb.heart);
-  updates.push((t) => climb.update(t));
+  scene.add(climb.rock, climb.heart, climb.doorMesh);
+  updates.push((t, dt) => climb.update(t, dt));
   const falls = waterfall(scene);
   updates.push((t, dt) => falls.update(t, dt));
 
@@ -466,6 +467,8 @@ export function buildMeadow() {
     setProgress(save) {
       done = gamesDone(save);
       climb.show(!save.heart);
+      climb.door.show(secretCount(save));
+      if (save.heartDoor && !climb.door.isOpen) climb.door.open(true);
       for (const e of entrances) e.set(save.embers[e.game.id] ?? {}, done.has(e.game.id));
       mill.on = done.has('mill');
       // North, the fog hangs just beyond the gate's wall, over the causeway (the Fen has its own).

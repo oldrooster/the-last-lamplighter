@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Body, MOVE } from '../src/physics.js';
-import { maxHearts, freshSave } from '../src/rules.js';
+import { maxHearts, freshSave, secretCount } from '../src/rules.js';
 
 globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) }) };
 globalThis.window ??= { innerWidth: 1000 };
@@ -51,7 +51,8 @@ test('every ledge up the cliff takes a double jump: one jump is not enough', () 
   }
 });
 
-test('from the top ledge she can walk into the cave and reach the heart', () => {
+/** From the top ledge, walks into the cave towards the heart. Returns how close she gets. */
+function toHeart() {
   const b = new Body(), [sx, sz] = stand(plan.ledges.length - 1), c = plan.cave;
   b.place(sx, plan.ledges.at(-1).top + 0.05, sz);
   const way = [on(c, 0, c.deep + 2), [plan.heart.x, plan.heart.z]];
@@ -62,8 +63,20 @@ test('from the top ledge she can walk into the cave and reach the heart', () => 
     b.step(DT, { x: dx / d, z: dz / d }, meadow.world);
     meadow.keepInside(b.pos, b.vel);
   }
-  assert.ok(Math.hypot(b.pos.x - plan.heart.x, b.pos.z - plan.heart.z) < 1.3, `she stops ${Math.hypot(b.pos.x - plan.heart.x, b.pos.z - plan.heart.z).toFixed(2)} m from the heart`);
-  assert.ok(Math.abs(b.pos.y + 0.7 - plan.heart.y) < 1.4, 'she is not at the heart\'s height');
+  return { d: Math.hypot(b.pos.x - plan.heart.x, b.pos.z - plan.heart.z), y: b.pos.y };
+}
+
+test('a stone door shuts the cave until it opens, and then she can walk in to the heart', () => {
+  assert.ok(!meadow.climb.door.isOpen);
+  assert.ok(toHeart().d > 2, 'the shut door does not stop her');
+  meadow.climb.door.open(true);
+  const { d, y } = toHeart();
+  assert.ok(d < 1.3, `she stops ${d.toFixed(2)} m from the heart`);
+  assert.ok(Math.abs(y + 0.7 - plan.heart.y) < 1.4, 'she is not at the heart\'s height');
+});
+
+test('the door counts secret embers', () => {
+  assert.equal(secretCount({ embers: { wood: { finish: true, secret: true }, mill: { secret: true }, bell: { fast: true } } }), 2);
 });
 
 test('the heart gives her one more heart in every game', () => {
