@@ -54,6 +54,7 @@ test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave
     (await import('../src/bellTower.js')).buildBellTower();
     (await import('../src/ferry.js')).buildFerry((await import('../src/ferryWorld.js')).buildRiver());
     (await import('../src/wisp.js')).buildWisp();
+    (await import('../src/temple.js')).buildTempleView((await import('../src/templeWorld.js')).buildTemple());
   } finally {
     Batch.prototype.mesh = mesh;
   }

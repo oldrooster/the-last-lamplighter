@@ -236,8 +236,8 @@ a ruined stepped temple, four tiers of mossy stone with a stair up the east face
 jungle's **great lantern**, dark, on top. 16 flame coins: 13 round the clearing, 3 up on the
 temple.
 
-**Games.** Three overgrown archways round the edge: **The Vine Swing** and **The Canopy Walk**
-(below), and **The Lost Temple**, still coming soon: for now it says the way in is choked with vines.
+**Games.** Three overgrown archways round the edge: **The Vine Swing**, **The Canopy Walk** and
+**The Lost Temple** (below).
 
 - **The Vine Swing** (`src/levels/vineSwing.js`): a platform game high in the canopy, **seen from
   the side**: left and right run Wren along a straight line of walkways (she can't drift towards or
@@ -292,6 +292,33 @@ temple.
     them is safe, gusts warn first and push her off if she stands still (but not if she leans on
     the rail), and the snapped bridges come down; and a bot plays the whole level.
 
+- **The Lost Temple** (`src/templeWorld.js`): **the Sliding Stones**, a puzzle game inside the
+  temple, seen from high above and behind Wren so the whole room shows. Its archway is on the west
+  side of the clearing. Five rooms on a grid of 2 m tiles (the map is drawn as text in
+  templeWorld.js), each a little harder, from the entrance up to the jungle's great lantern:
+  1. **One stone, one plate.** Walk into a stone and keep pushing: after a moment it slides one
+     tile. On the glowing plate, it holds the door open.
+  2. **Bridges.** A pit two rows deep across the room: push one stone in to fill the first row,
+     then bring a second stone round, over the first, into the second. Filled pits are floor.
+  3. **Two plates, two stones**, each needing pushes in two directions.
+  4. **The button.** Standing on it opens the far door for 6.5 seconds (it ticks); run for it,
+     weaving between pillars. The secret ember is up on a tall pillar here (Boots only, and no
+     stones in that room to climb on).
+  5. **The sand pit.** Sand swallows her (a heart, back to the lantern). A stone raft in a groove
+     carries her across when she steps on it, and comes back for her if she's waiting at the other
+     end. Then one last stone onto a plate, and the great lantern.
+  - Stones can't go onto sand, buttons, lanterns or runes, and only one stone moves at a time.
+    **Blue reset runes** in each room with stones send that room's stones home if she gets stuck.
+    Falling into a pit or sinking costs a heart; the stones stay where she left them.
+  - A tip appears the first time each new thing happens (a pit filled, the button, the raft…).
+  - Lighting the great lantern on top: scratched in the stone beside it, fresh, is an arrow
+    pointing north and the letter **H**. Hazel was here.
+  - 14 coins, target 150 s (the test's perfect solution takes 50 s).
+  - `src/temple.js` draws it. The tests play the whole temple through with the real physics
+    (walking and pushing), and check each rule: stones blocked by walls and sand, pits filled,
+    the button's door shutting, the sand, the raft (and calling it back), the reset runes only
+    resetting their own room, and the secret pillar's height.
+
 Layout, ground and edges in `src/jungleWorld.js`; drawing in `src/jungle.js`. The tests walk
 Wren from the Meadow, through the gate, into the clearing and up the temple with the real physics.
 
@@ -318,6 +345,7 @@ Wren from the Meadow, through the gate, into the clearing and up the temple with
   flies a power-up (the Boots, the heart) onto Wren.
 - `src/vines.js` is the vines and monkeys; `src/vineSwing.js` draws the Vine Swing.
 - `src/bridges.js` is the Canopy Walk's rope bridges; `src/canopyBridges.js` draws them.
+- `src/templeWorld.js` is the Lost Temple's map and its sliding stones; `src/temple.js` draws it.
 - `src/bellWorld.js` is the Bell Tower's layout, water and bells; `src/bellTower.js` draws it.
 - `src/ferryWorld.js` is the Ferry Race's channel and raft; `src/ferry.js` draws it.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.
