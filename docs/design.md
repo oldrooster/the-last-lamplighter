@@ -243,7 +243,8 @@ temple.
   the side**: left and right run Wren along a straight line of walkways (she can't drift towards or
   away from the camera), which makes the vines easy to judge. Monkeys patrol along the decks, to be
   jumped over; throwers, lanterns and trees stay on the far side, so nothing blocks the view; the
-  secret ember sits on a little ledge hung over the path, which takes the double jump. Plank decks on
+  secret ember is up a stair of three little ledges hung over the path, each 3.4 to 3.6 m above
+  the last (a double jump each), about 11 m up and out of sight from the walkway. Plank decks on
   giant trunks, a misty gorge far below, and gaps too wide to jump with vines hanging over them.
   Jump at a vine to grab it: Wren slides down to its end and swings, higher and higher by herself.
   Jump again to let go, and she flies off the way she was swinging. Let go on the way up at the
@@ -262,7 +263,6 @@ temple.
     where each will land, so she can step out of the way. A touch or a hit costs a heart.
   - When Wren lights the great lantern at the end, the fog streams out of the monkeys and they are
     just monkeys again: brown, and bouncing for joy.
-  - The secret ember is on a tall broken trunk beside the path, too high without the Boots.
   - The rules for vines and monkeys are in `src/vines.js` (course.js builds and runs them); the
     drawing is `src/vineSwing.js`. Flung off a vine, Wren keeps her speed through the air
     (`body.coast` in physics.js). The tests swing across every vine with the real physics, letting

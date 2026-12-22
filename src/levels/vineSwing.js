@@ -16,7 +16,8 @@
 //                                   throwing balls of fog when she comes near (every: seconds
 //                                   between throws, 2.7 is the usual). Keep them on the far side
 //                                   (side < 0), where the camera can see them.
-//   { secret: { ledge: 3.8 } }      the secret ember, on a little platform hung 3.8 m over the path
+//   { secret: { ledge: [3.6, 3.5] } } the secret ember, up a stair of little platforms hung over the
+//                                   path: the first 3.6 m up, the next 3.5 m higher, and so on
 //                                   just ahead: one jump goes under it, two reach it
 //
 // `side: true` makes it a side-on game: the course must be straight (no left or right).
@@ -56,7 +57,7 @@ export default {
     { path: 6 },
     { checkpoint: true },
     { path: 3 },
-    { secret: { ledge: 3.8 } },
+    { secret: { ledge: [3.6, 3.4, 3.4] } },
     { path: 8 },
     { path: 14, monkeys: 2, coins: 4 },
     { vines: 2, gap: 14, coins: 6 },

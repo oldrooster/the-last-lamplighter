@@ -35,8 +35,9 @@ test('every secret pillar, post and stone: too high to jump to, but in reach wit
   const climbs = {};
   for (const [name, lv] of [['wood', wood], ['mill', mill], ['vines', vines], ['canopy', canopy]]) {
     const c = buildCourse(lv), pillar = c.solids.find((s) => s.look === 'pillar' || s.look === 'ledge'), sp = lv.pieces.find((p) => p.secret).secret;
-    // (a pillar beside the path, or a ledge hung over it: how high above the path its top is)
-    climbs[name] = pillar.look === 'ledge' ? sp.ledge : pillar.top - (c.secret.y - 1 - sp.height);
+    // (a pillar beside the path, or ledges hung over it, like steps: how high each climb is)
+    if (pillar.look === 'ledge') [].concat(sp.ledge).forEach((h, i) => { climbs[`${name} ledge ${i + 1}`] = h; });
+    else climbs[name] = pillar.top - (c.secret.y - 1 - sp.height);
   }
   climbs.bell = bell.SECRET.y - 1 - bell.LANTERN.y;
   climbs.wisp = wisp.PILLAR.top - wisp.LANTERN.y;

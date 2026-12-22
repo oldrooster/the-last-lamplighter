@@ -235,9 +235,16 @@ export function buildCourse(level) {
     } else if ('checkpoint' in p) {
       c.checkpoints.push({ ...at(f, 0, -0.5), yaw: f.yaw, dist: dist + 0.5 });
     } else if ('secret' in p && p.secret.ledge) {
-      // A little platform hung high over the path ahead: one jump goes under it, two land on it.
-      const top = y + p.secret.ledge, spot = at(f, 0, -1.6);
-      c.solids.push({ kind: 'box', min: [-1.4, top - 0.35, -3.2], max: [1.4, top, 0], o: [f.x, f.z], yaw: f.yaw, look: 'ledge' });
+      // Little platforms hung high over the path ahead, each higher than the last, like steps:
+      // one jump goes under each, two land on it. The ember is on the top one.
+      const LEN = 3, GAP = 2.2;
+      let top = y, z0 = 0, spot;
+      for (const rise of [].concat(p.secret.ledge)) {
+        top += rise;
+        c.solids.push({ kind: 'box', min: [-1.4, top - 0.35, z0 - LEN], max: [1.4, top, z0], o: [f.x, f.z], yaw: f.yaw, look: 'ledge' });
+        spot = at(f, 0, z0 - LEN / 2);
+        z0 -= LEN + GAP;
+      }
       c.secret = { x: spot.x, y: top + 1, z: spot.z };
     } else if ('secret' in p) {
       const side = p.secret.side ?? 6, top = y + (p.secret.height ?? 4.4), spot = at(f, side, 2);
