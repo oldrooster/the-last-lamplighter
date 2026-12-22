@@ -28,7 +28,7 @@ import woodLevel from './levels/whisperingWood.js';
 import millLevel from './levels/oldMill.js';
 import vineLevel from './levels/vineSwing.js';
 import { buildVines } from './vineSwing.js';
-import { HEARTS, TASKS, GATE_EMBERS, WEST_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
+import { maxHearts, TASKS, GATE_EMBERS, WEST_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const smooth = (v) => v * v * (3 - 2 * v);
@@ -122,7 +122,7 @@ addEventListener('resize', () => { graphics.auto.reset(); graphics.resize(); });
 // place: where Wren is: 'meadow', 'wood' or 'cave'. game: the game being played (or last played).
 let state = 'title', paused = false, place = 'meadow', game = 'wood', time = 0;
 const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vector3(), look: new THREE.Vector3() };
-const run = { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
+const run = { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
 const PLACES = { meadow, wood, cave, mill, vines: vineView, fen, jungle, bell, ferry, wisp: wispView };
@@ -240,7 +240,7 @@ function hud() {
   $('rumble').hidden = place !== 'cave';
   if (inRun) {
     $('coins').textContent = `${run.coins} / ${PLAY[game].coins()}`;
-    $('hearts').innerHTML = Array.from({ length: HEARTS }, (_, i) => heart.replace('<svg', `<svg class="${i < run.hearts ? '' : 'lost'}"`)).join('');
+    $('hearts').innerHTML = Array.from({ length: maxHearts(save) }, (_, i) => heart.replace('<svg', `<svg class="${i < run.hearts ? '' : 'lost'}"`)).join('');
   } else if (place === 'fen') {
     $('coins').textContent = `${save.fenCoins.length} / ${fen.coins.length}`;
   } else if (place === 'jungle') {
@@ -684,6 +684,22 @@ function playMeadow(dt) {
     }
   }
 
+  // Up the cliff behind the cottage, in the little cave: a heart, for good.
+  const ht = meadow.climb.plan.heart;
+  if (!save.heart && !bootsFx && Math.hypot(body.pos.x - ht.x, body.pos.z - ht.z) < 1.3 && Math.abs(body.pos.y + 0.7 - ht.y) < 1.4) {
+    save.heart = true;
+    persist();
+    sfx.swish();
+    bootsFx = flyBoots(meadow.scene, meadow.climb.take(), {
+      up: 1.9, land: 0.95,
+      onTop: () => sfx.ember(),
+      onLand: () => {
+        sfx.checkpoint();
+        toast(`<b>An extra heart!</b>Wren now has ${maxHearts(save)} hearts in every game.`, 4, true);
+      },
+    });
+  }
+
   // The archways into the games.
   for (const g of GAMES) {
     const d = Math.hypot(body.pos.x - g.x, body.pos.z - g.z);
@@ -809,7 +825,7 @@ function startRun(id = game) {
   if (place !== id) goTo(id);
   state = 'run';
   paused = false;
-  Object.assign(run, { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, over: false, cutscene: false });
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, over: false, cutscene: false });
   run.got.clear();
   pc.view.reset(!!save.flicker);
   pc.sim.restart();
@@ -1083,7 +1099,7 @@ function startBell() {
   if (place !== 'bell') goTo('bell');
   state = 'run';
   paused = false;
-  Object.assign(run, { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: -1, hurt: 0, over: false, cutscene: false, rope: -1, peak: 0, swim: false, rung: 0 });
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: -1, hurt: 0, over: false, cutscene: false, rope: -1, peak: 0, swim: false, rung: 0 });
   run.got.clear();
   bell.reset();
   bellSim.reset(-1.5);
@@ -1221,7 +1237,7 @@ function startWisp() {
   if (place !== 'wisp') goTo('wisp');
   state = 'run';
   paused = false;
-  Object.assign(run, { time: 0, started: false, coins: 0, hearts: HEARTS, checkpoint: 0, hurt: 0, over: false, cutscene: false, caught: 0 });
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, over: false, cutscene: false, caught: 0 });
   run.got.clear();
   wispView.reset();
   wispSim.reset();
@@ -1324,7 +1340,7 @@ function startFerry() {
   if (place !== 'ferry') goTo('ferry');
   state = 'run';
   paused = false;
-  Object.assign(run, { time: 0, started: false, coins: 0, hearts: HEARTS, hurt: 0, over: false, cutscene: false, push: 0 });
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), hurt: 0, over: false, cutscene: false, push: 0 });
   ferry.reset();
   ferrySim.reset();
   syncRaft();
@@ -1402,7 +1418,7 @@ function startDash() {
   if (place !== 'cave') goTo('cave');
   state = 'run';
   paused = false;
-  Object.assign(run, { time: 0, started: true, coins: 0, hearts: HEARTS, hurt: 0, over: false, intro: 1.8 });
+  Object.assign(run, { time: 0, started: true, coins: 0, hearts: maxHearts(save), hurt: 0, over: false, intro: 1.8 });
   cave.reset();
   dashSim.reset();
   syncBody();

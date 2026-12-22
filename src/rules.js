@@ -1,6 +1,8 @@
 // Embers, saving, and what opens what. No three.js in here, so it can be unit tested.
 
 export const HEARTS = 4;
+/** Hearts at the start of every game: one more once she has found the heart in the cliff cave. */
+export const maxHearts = (save) => HEARTS + (save.heart ? 1 : 0);
 export const GATE_EMBERS = 3; // embers needed to open the Meadow gate
 export const WEST_EMBERS = 9; // and the West Gate, at the end of the path west
 
@@ -26,6 +28,7 @@ export const freshSave = () => ({
   gateOpen: false,
   westOpen: false, // the West Gate, beyond the Meadow's wall
   boots: false, // Hazel's Boots, from her boathouse: a second jump in mid-air
+  heart: false, // the heart in the little cave up the cliff behind the cottage: one more heart, for good
   fenCoins: [], // the Lantern Fen's flame coins picked up
   jungleCoins: [], // the Tangled Jungle's flame coins picked up
   fenLit: [], // the Fen's lantern posts lit (by their number)

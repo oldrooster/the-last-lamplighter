@@ -3,6 +3,7 @@
 // two still to come), and the sealed gate out to the rest of the world. Forest, cliffs
 // and the gate's wall close it in, and fog that rolls back as games are finished
 // (see zone.js).
+import { buildClimb, alongClimb } from './cliffClimb.js';
 import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, canvasTexture, flameCoin, emberMesh, spookyTree, firTree, flamePath } from './build.js';
 import { setSurface, textured } from './surfaces.js';
@@ -370,6 +371,10 @@ export function buildMeadow() {
 
   // --- Cliffs from the east round to behind the cottage, with the cave in them ---
   scene.add(buildRock(solids).mesh());
+  // Behind the cottage, ledges up the cliff (for the Boots' double jump) to a little cave with a heart in it.
+  const climb = buildClimb(groundHeight, solids);
+  scene.add(climb.rock, climb.heart);
+  updates.push((t) => climb.update(t));
   const falls = waterfall(scene);
   updates.push((t, dt) => falls.update(t, dt));
 
@@ -460,6 +465,7 @@ export function buildMeadow() {
     /** Lights the lanterns of finished games, shows the embers on each archway, and rolls back the fog. */
     setProgress(save) {
       done = gamesDone(save);
+      climb.show(!save.heart);
       for (const e of entrances) e.set(save.embers[e.game.id] ?? {}, done.has(e.game.id));
       mill.on = done.has('mill');
       // North, the fog hangs just beyond the gate's wall, over the causeway (the Fen has its own).
@@ -475,6 +481,7 @@ export function buildMeadow() {
     blocked: (x, z) => blockedAt(x, z, done),
     /** Keeps her inside the edge, sliding along it (see zone.js). */
     keepInside: (p, v) => keepInside(p, v, done),
+    climb,
   };
 }
 
@@ -1187,7 +1194,7 @@ function cliffs(b, rand, solids) {
   for (let i = 0; i < 46; i++) {
     const a = CLIFFS[0] + rand() * (CLIFFS[1] - CLIFFS[0]), ang = a * Math.PI / 180, r = naturalEdge(a) + 0.2 + rand() * 0.8, s = 0.5 + rand() * 0.9;
     const [x, z] = polar(ang, r);
-    if (Math.abs(ang - CAVE_A) * r < OPEN_W + 3) continue;
+    if (Math.abs(ang - CAVE_A) * r < OPEN_W + 3 || alongClimb(a)) continue; // (none under the ledges: she must not jump from them)
     b.add(new THREE.DodecahedronGeometry(s, 0).scale(1.2, 0.8, 1), greys[i % 4], x, groundHeight(x, z) + s * 0.3, z, rand() * 6);
     solids.push({ kind: 'cyl', x, z, r: s * 1.1, bottom: -5, top: groundHeight(x, z) + s * 1.2 }); // solid, so she runs into them, not through
   }

@@ -66,6 +66,11 @@ until it's found.
 
 - **Hearts, no lives, no game over.**
 - Wren has 4 hearts. Touching a hazard or falling costs one heart.
+- **The cliff cave's heart.** Up the cliff behind the cottage, five rock ledges stick out of the
+  face, each 2.9 m above the last: too high for one jump, so it takes the Boots' double jump. At
+  the top is a little cave with a glowing heart in it. Walking in, it flies up over her head and
+  into her: from then on she has 5 hearts in every game. The tests climb every ledge with the
+  real physics, and check one jump is never enough.
 - After a fall she reappears at the last lantern checkpoint she reached.
 - If all hearts run out, the run starts again from the beginning with full hearts and the
   clock back at zero. There is no message, just a quick fade.
@@ -277,6 +282,8 @@ Wren from the Meadow, through the gate, into the clearing and up the temple with
 - `src/rules.js` decides which embers a run earns.
 - `src/fenWorld.js` is the swamp's layout and tide; `src/fen.js` draws it.
 - `src/jungleWorld.js` is the jungle's layout and ground; `src/jungle.js` draws it.
+- `src/cliffClimb.js` is the ledges and cave up the cliff behind the cottage; `src/bootsFlight.js`
+  flies a power-up (the Boots, the heart) onto Wren.
 - `src/vines.js` is the vines and monkeys; `src/vineSwing.js` draws the Vine Swing.
 - `src/bellWorld.js` is the Bell Tower's layout, water and bells; `src/bellTower.js` draws it.
 - `src/ferryWorld.js` is the Ferry Race's channel and raft; `src/ferry.js` draws it.

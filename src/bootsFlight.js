@@ -1,5 +1,6 @@
 // Picking up the Double Jump Boots: they lift off their crate and fly out to hover high over
 // Wren's head, spinning in a burst of sparkles, then drop down onto her feet with a flash.
+// The heart from the cliff cave does the same, landing in her chest (`up` and `land`).
 import * as THREE from 'three';
 import { softDot } from './build.js';
 
@@ -13,7 +14,7 @@ const ease = (k) => 1 - (1 - k) ** 3;
  * Calls `onTop` as they reach the top, and `onLand` as they reach her feet. Returns { update(dt,
  * feet) }, which says true once it is all over.
  */
-export function flyBoots(scene, pair, { onTop, onLand } = {}) {
+export function flyBoots(scene, pair, { onTop, onLand, up = UP, land = 0.1 } = {}) {
   pair.updateWorldMatrix(true, false);
   scene.attach(pair);
   const from = pair.position.clone(), top = new THREE.Vector3();
@@ -43,7 +44,7 @@ export function flyBoots(scene, pair, { onTop, onLand } = {}) {
       const spin = t < RISE + HOVER + SWOOP ? 3 + Math.min(t, RISE + HOVER) * 9 : 0;
       pair.rotation.y += spin * dt;
       let size = 1, glow = 1;
-      top.set(feet.x, feet.y + UP, feet.z); // (over her head, wherever she is)
+      top.set(feet.x, feet.y + up, feet.z); // (over her head, wherever she is)
       if (t < RISE) {
         // (out through the door first, then up: so they don't fly into the roof)
         const k = t / RISE, out = ease(Math.min(1, k * 1.4)), up = k * k;
@@ -55,7 +56,7 @@ export function flyBoots(scene, pair, { onTop, onLand } = {}) {
         size = 1.6; glow = 4;
       } else if (t < RISE + HOVER + SWOOP) {
         const k = (t - RISE - HOVER) / SWOOP;
-        at.set(feet.x, top.y + (feet.y + 0.1 - top.y) * k * k, feet.z); // (dropping onto her feet)
+        at.set(feet.x, top.y + (feet.y + land - top.y) * k * k, feet.z); // (dropping onto her feet)
         size = 1.6 - 1.2 * k; glow = 4;
       } else {
         if (!landed) {
