@@ -33,13 +33,16 @@ export function botDash(level, { boosts = true, coins = false } = {}) {
   const value = (ch) => (ch === 'T' ? -1e9 : 0) + (coins && ch === 'o' ? 10 : 0) + (boosts && ch === 'B' ? 10 : 0) - (ch === 'P' ? 1 : 0) - (ch === 'L' ? 0.5 : 0);
   // Best total from each row and lane to the end, then follow it from the middle lane.
   const best = rows.map(() => [0, 0, 0]);
+  // (on side tracks, rows a to b, she stays on the track she took into row a)
+  const stuck = (i) => (level.splits ?? []).some(([a, b]) => i >= a && i <= b);
+  const step = (i, l) => [0, 1, 2].filter((n) => !stuck(i + 1) || n === l).map((n) => best[i + 1][n] - 0.2 * Math.abs(n - l));
   for (let i = rows.length - 1; i >= 0; i--) {
-    for (let l = 0; l < 3; l++) best[i][l] = value(rows[i][l]) + (i + 1 < rows.length ? Math.max(...[0, 1, 2].map((n) => best[i + 1][n] - 0.2 * Math.abs(n - l))) : 0);
+    for (let l = 0; l < 3; l++) best[i][l] = value(rows[i][l]) + (i + 1 < rows.length ? Math.max(...step(i, l)) : 0);
   }
   const plan = [];
   let prev = 1;
   for (let i = 0; i < rows.length; i++) {
-    prev = [0, 1, 2].reduce((b, n) => (best[i][n] - 0.2 * Math.abs(n - prev) > best[i][b] - 0.2 * Math.abs(b - prev) ? n : b), prev === undefined ? 1 : prev);
+    if (!(i > 0 && stuck(i))) prev = [0, 1, 2].reduce((b, n) => (best[i][n] - 0.2 * Math.abs(n - prev) > best[i][b] - 0.2 * Math.abs(b - prev) ? n : b), prev === undefined ? 1 : prev);
     plan.push(prev);
   }
   const laneOf = (x) => LANES.reduce((b, l, i) => (Math.abs(l - x) < Math.abs(LANES[b] - x) ? i : b), 0);

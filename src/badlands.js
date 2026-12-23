@@ -14,11 +14,11 @@ import {
 import { smooth } from './outlands.js';
 
 const tilt = (x, z, i) => ((Math.abs(Math.sin(x * 12.9898 + z * 78.233 + i * 37.719) * 43758.5453) % 1) - 0.5) * 0.1;
-const BANDS = ['#a8502e', '#c46c3c', '#d99c64', '#9a4426', '#e2b483', '#b45a32'];
-const REDS = ['#a4502e', '#b65e36', '#c27040', '#9c4a2c'];
+export const BANDS = ['#a8502e', '#c46c3c', '#d99c64', '#9a4426', '#e2b483', '#b45a32'];
+export const REDS = ['#a4502e', '#b65e36', '#c27040', '#9c4a2c'];
 
 /** A dead tree: a bleached, twisted trunk and a few bare branches. */
-function deadTree(b, rand, x, y, z, s = 1) {
+export function deadTree(b, rand, x, y, z, s = 1) {
   b.as('bark');
   const h = (2.6 + rand() * 1.6) * s, lean = (rand() - 0.5) * 0.3, col = ['#8a7a68', '#9a8a74', '#7a6a58'][Math.floor(rand() * 3)];
   b.add(new THREE.CylinderGeometry(0.1 * s, 0.24 * s, h, 6).translate(0, h / 2, 0).rotateZ(lean).rotateX(tilt(x, z, 0)), col, x, y, z, rand() * 6);
@@ -28,7 +28,7 @@ function deadTree(b, rand, x, y, z, s = 1) {
   }
 }
 /** A tall cactus: a ribbed column with an arm or two turned up. */
-function cactus(b, rand, x, y, z, s = 1) {
+export function cactus(b, rand, x, y, z, s = 1) {
   b.as('leaves');
   const h = (1.8 + rand() * 1.4) * s, col = ['#5f7442', '#56693c', '#687c48'][Math.floor(rand() * 3)];
   b.add(new THREE.CylinderGeometry(0.2 * s, 0.24 * s, h, 8).translate(0, h / 2, 0).rotateX(tilt(x, z, 0)), col, x, y, z, rand() * 6);
@@ -41,7 +41,7 @@ function cactus(b, rand, x, y, z, s = 1) {
   }
 }
 /** A spiky rosette of thick blue-green leaves, low on the ground. */
-function agave(b, rand, x, y, z, s = 1) {
+export function agave(b, rand, x, y, z, s = 1) {
   b.as('leaves');
   const n = 8 + Math.floor(rand() * 4);
   for (let i = 0; i < n; i++) {

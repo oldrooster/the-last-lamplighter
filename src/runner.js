@@ -1,4 +1,4 @@
-// The rules of a three-lane run (the Rumbling Cave, the Log Flume). No three.js in here, so it
+// The rules of a three-lane run (the Rumbling Cave, the Log Flume, the Runaway Mine). No three.js in here, so it
 // can be unit tested. The run goes from z = 0 towards -z. A level can change any of DASH's numbers
 // with `dash: { speed: 9 }`: the Log Flume is a little faster than the cave.
 import { MOVE } from './physics.js';
@@ -16,7 +16,9 @@ export const DASH = {
   safe: 1.5, // seconds she can't be hurt again after a knock
   chase: true, // false: nothing chases her (the river is challenge enough), only hearts end the run
 };
-const LOW = 0.75, PIT = 2.6, DEPTH = { L: 0.8, T: 1.2, B: 3, P: PIT };
+const LOW = 0.75, PIT = 2.6, DEPTH = { L: 0.8, T: 1.2, B: 3, P: PIT, U: 0.6 };
+/** A low beam (U) knocks her if she is this high or more going under it: stay down. */
+export const DUCK = 0.3;
 
 /** Turns a level's rows into things in the tunnel. */
 export function buildDash(level) {
@@ -29,7 +31,10 @@ export function buildDash(level) {
     });
   });
   const s = level.secret, length = level.lead + (level.rows.length - 1) * level.spacing + level.tail;
-  return { level, things, coins, length, secret: { x: LANES[s.lane], y: s.height, z: at(s.row) } };
+  // Side tracks: from just before row a to just after row b the three tracks part, and she can't
+  // change from one to another until they come back together.
+  const splits = (level.splits ?? []).map(([a, b]) => ({ a, b, from: at(a) + level.spacing * 0.55, to: at(b) - level.spacing * 0.45 }));
+  return { level, things, coins, length, splits, secret: { x: LANES[s.lane], y: s.height, z: at(s.row) } };
 }
 
 /** Wren's run: lanes, jumping, holes, the boulder. `update` takes { lane: -1|0|1 (a press), jump, held }. */
@@ -57,7 +62,9 @@ export class DashSim {
 
   pressJump() { this.held = true; this.buffer = MOVE.buffer; }
   releaseJump() { this.held = false; if (this.vy > 0) this.vy *= MOVE.cut; }
-  move(dir) { this.lane = Math.max(0, Math.min(2, this.lane + dir)); }
+  /** On side tracks, apart: no changing track. */
+  get locked() { return this.dash.splits.some((p) => this.z < p.from && this.z > p.to); }
+  move(dir) { if (this.locked) return false; this.lane = Math.max(0, Math.min(2, this.lane + dir)); return true; }
 
   /** One step of `dt` seconds. Returns what happened: { jumped, landed, coin, boost, hurt, fell, caught, finished }. */
   update(dt) {
@@ -103,7 +110,7 @@ export class DashSim {
       if (t.kind === 'P' || this.z > t.near + 0.3 || this.z < t.far - 0.3 || Math.abs(this.x - t.x) > 0.85 + MOVE.radius * 0.6) continue;
       if (t.kind === 'B') {
         if (this.grounded && this.boost < this.cfg.boostTime - 0.2) { this.boost = this.cfg.boostTime; e.boost = true; }
-      } else if (!this.hit.has(t) && (t.kind === 'T' || this.y < LOW - 0.1) && this.safe <= 0) {
+      } else if (!this.hit.has(t) && (t.kind === 'T' || (t.kind === 'U' ? this.y > DUCK : this.y < LOW - 0.1)) && this.safe <= 0) {
         this.hit.add(t);
         e.hurt = true;
         this.knock();
