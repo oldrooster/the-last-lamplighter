@@ -15,6 +15,7 @@ import { jungleGround, nearLine, PATH as JUNGLE_PATH, SEAM_X as JUNGLE_SEAM_X } 
 import { carveExits } from './outlands.js';
 import { fallsBlend } from './fallsWorld.js';
 import { badBlend } from './badlandsWorld.js';
+import { buildUpperRiver, LIP_RUN } from './upperRiver.js';
 
 export const FOG = '#232a3a';
 export const COTTAGE = { x: 7, z: 21 };
@@ -1215,6 +1216,8 @@ const FALLS = (() => {
   const a = Math.atan2(z, x), r = faceAt(a * 180 / Math.PI);
   return { a, r, half: 9, notch: 1.9, top: Math.round(groundHeight(...polar(a, r)) + 8) };
 })();
+/** The waterfall's lip (where the upper river, from the Misty Falls, pours over): its water's surface, and which way is away from the Meadow. */
+export const FALLS_LIP = (() => { const [x, z] = polar(FALLS.a, FALLS.r); return { x, z, surface: FALLS.top + 0.45, out: [Math.cos(FALLS.a), Math.sin(FALLS.a)] }; })();
 /** Where the waterfall lands (for its sound). */
 export const FALLS_AT = (() => { const [x, z] = polar(FALLS.a, FALLS.r); return { x, y: WATER_Y + 1, z }; })();
 /** Whether (x, z) is in the rock round the waterfall (or just in front of it). */
@@ -1277,9 +1280,8 @@ function waterfall(scene) {
   for (let i = 0; i < pos.count; i++) { const t = (pos.getY(i) + h / 2) / h; pos.setZ(i, Math.max(0, t - 0.75) * 2.4 * (t - 0.75 > 0 ? 1 : 0)); }
   sheet.translate(0, foot + h / 2, 0.05);
   g.add(new THREE.Mesh(sheet, sheetMat));
-  // The stream along the top of the cliff, feeding it.
-  const stream = new THREE.Mesh(new THREE.PlaneGeometry(notch * 2, 14).rotateX(-Math.PI / 2).translate(0, surface, -7), new THREE.MeshStandardMaterial({ color: '#4f6f7c', roughness: 0.2, metalness: 0.2 }));
-  g.add(stream);
+  // The river along the top of the cliff, feeding it: all the way back up to the Misty Falls.
+  const upper = buildUpperRiver(scene, { lip: FALLS_LIP, ground: groundHeight, skipBanksNear: LIP_RUN + 1 });
   // Foam where it lands, and spray drifting up.
   const foamMat = new THREE.SpriteMaterial({ map: softDot('rgba(255,255,255,0.9)', 'rgba(230,240,245,0)'), depthWrite: false });
   const puffs = [];
@@ -1291,6 +1293,7 @@ function waterfall(scene) {
   return {
     update(t, dt) {
       sheetMat.uniforms.time.value = t;
+      upper.update(t);
       for (const p of puffs) {
         const k = (p.k + t * 0.35) % 1;
         p.s.position.set(p.x * (1 + k * 0.6), foot + k * 2.2, 0.6 + k * 1.6);
@@ -1298,7 +1301,7 @@ function waterfall(scene) {
         p.s.material.opacity = Math.sin(k * Math.PI) * 0.55;
       }
     },
-    set(day) { tint.set(day ? '#ffffff' : '#7f8fa8'); stream.material.color.set(day ? '#4f6f7c' : '#22313a'); },
+    set(day) { tint.set(day ? '#ffffff' : '#7f8fa8'); upper.set(day); },
   };
 }
 

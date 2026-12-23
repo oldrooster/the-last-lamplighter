@@ -57,3 +57,17 @@ test('the flume’s secret ember takes the Boots: one jump falls short, two reac
   assert.equal(reach(0), false);
   assert.equal(reach(1), true);
 });
+
+test('nothing chases her down the river: sitting still on the log, she is never caught, only knocked', () => {
+  const sim = new DashSim(buildDash(flume));
+  let caught = 0, knocks = 0;
+  for (let k = 0; k < 120 * 200 && !sim.done; k++) {
+    const e = sim.update(1 / 120, {});
+    if (e.caught) caught++;
+    if (e.hurt || e.fell) knocks++;
+  }
+  assert.equal(caught, 0);
+  assert.ok(knocks > 0, 'she should hit something, sitting still');
+  // (the cave's boulder still chases)
+  assert.ok(new DashSim(buildDash(cave)).cfg.chase);
+});

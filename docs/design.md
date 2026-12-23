@@ -349,13 +349,16 @@ again, with the air, light and sound blending as Wren walks in. The Falls' three
 rocks, up about 10 m into a high basin of grey cliffs, behind and above the Meadow's waterfall and
 the jungle. This is where the river begins: a great waterfall pours off the west cliffs into a deep
 pool, mist and spray hang over it, and a rainbow shows by day. The river runs east out of the
-pool, under an old stone bridge, and out through a gorge, the river that drops over the cliff
-into the Meadow. Firs, birches, ferns, fireflies at night, dragonflies by day.
+pool, under an old stone bridge, and out through a gorge in the cliffs. From there it runs on down
+a rocky channel, round behind the Meadow's cliffs, to pour over as the Meadow's waterfall: one
+river, drawn in both places (`src/upperRiver.js`), so it matches from either end. Wading through the
+river or the pool's shallows is slower, as in the Meadow. Firs, birches, ferns, fireflies at night, dragonflies by day.
 - The basin's **great lantern** stands on a rock island in the middle of the pool. The water round
   it is over Wren's head: three stepping stones lead out to it, each a jump. Falling into the deep
   water puts her back on the shore.
 - 16 coins: on the stepping stones and the island, up on the bridge, round the basin.
-- Archways: The Hidden Grotto, The Misty Ascent, The Log Flume. Each lights its lantern when
+- Archways: The Hidden Grotto, The Misty Ascent, and The Log Flume, which stands in the gorge
+  over the river, so Wren wades up to it and sees the water running off through it. Each lights its lantern when
   cleared; all three light the great lantern on the island.
 
 **The Badlands** (south-west). The path winds down a dry canyon out of the jungle into a hot, dusty
@@ -379,8 +382,8 @@ mesa's stair can be climbed, and the low hoodoos jumped onto.
 A little harder than the jungle's, each in a style Wren has met before, with a new twist.
 
 **The Log Flume** (a three-lane run, like the Rumbling Cave). Wren rides a log down the white
-water out of the pool, with a wall of fog rolling down the gorge behind her instead of a boulder.
-Branches across the river to jump, rocks to dodge, whirlpools that slow her, and chutes (arrow pads
+water out of the pool. Nothing chases her: getting down the river is challenge enough, and only
+losing all her hearts starts it again (`chase: false` in the level's `dash`). Branches across the river to jump, rocks to dodge, whirlpools that slow her, and chutes (arrow pads
 on the water) that shoot her forward. About 64 s at normal speed, faster than the cave; under 54 s
 for the fast ember means taking the chutes. 84 coins. The secret ember sits in the fork of an old
 bough hanging over the river, too high for one jump. Rows in `src/levels/logFlume.js`
@@ -439,6 +442,7 @@ and the runes reset only their own chamber (`test/grotto.test.js`).
   has the drawing they share.
 - `src/cliffClimb.js` is the ledges and cave up the cliff behind the cottage; `src/bootsFlight.js`
   flies a power-up (the Boots, the heart) onto Wren.
+- `src/upperRiver.js` is the river from the Falls' gorge to the Meadow's waterfall, drawn by both.
 - `src/flume.js` draws the Log Flume; `src/ascent.js` the Misty Ascent; `src/grottoWorld.js` and
   `src/grotto.js` are the Hidden Grotto.
 - `src/vines.js` is the vines and monkeys; `src/vineSwing.js` draws the Vine Swing.

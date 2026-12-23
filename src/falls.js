@@ -4,12 +4,13 @@
 // away east under an old stone bridge, and firs dark against the cliffs.
 import * as THREE from 'three';
 import { Batch, seeded, flameCoin, firTree, spookyTree, canvasTexture } from './build.js';
-import { archway, greatLantern, groundHeight } from './meadow.js';
+import { archway, greatLantern, groundHeight, FALLS_LIP } from './meadow.js';
+import { buildUpperRiver, upperRiver, JOIN_X } from './upperRiver.js';
 import { fern, bigLeaves } from './jungle.js';
 import { nearLine } from './jungleWorld.js';
 import { landGround, cliffRing, waterSheet, motes } from './landView.js';
 import {
-  FALLS_O, R, BASE, WATER, PATH, POOL, ISLAND, GREAT_FALLS, STONES, RIVER, RIVER_HALF, BRIDGE, FALLS_GAMES, FALLS_COINS, ARRIVE,
+  FALLS_O, R, BASE, WATER, PATH, POOL, ISLAND, GREAT_FALLS, STONES, RIVER, RIVER_HALF, RIVER_DROP, BRIDGE, FALLS_GAMES, FALLS_COINS, ARRIVE,
 } from './fallsWorld.js';
 import { smooth } from './outlands.js';
 
@@ -37,7 +38,7 @@ export function buildFalls() {
   const bridgeEnds = [[BRIDGE.x, BRIDGE.z - BRIDGE.len / 2 - 1], [BRIDGE.x, BRIDGE.z + BRIDGE.len / 2 + 1]];
   const trails = [
     [[ARRIVE.x, ARRIVE.z], [8, -12], bridgeEnds[0]],
-    [bridgeEnds[1], [10, 10], [FALLS_GAMES[2].x - 2, FALLS_GAMES[2].z - 1.5]],
+    [bridgeEnds[1], [14, 5.5], [FALLS_GAMES[2].x - 3.5, FALLS_GAMES[2].z + 3.2]], // (along the river's south bank, to the Log Flume)
     [[8, -12], [-4, -14], [FALLS_GAMES[1].x + 2.5, FALLS_GAMES[1].z + 2.5]],
     [[-4, -14], [-9, -8.5]], // (to the stepping stones)
     [bridgeEnds[1], [-6, 12], [FALLS_GAMES[0].x + 2.5, FALLS_GAMES[0].z - 0.5]],
@@ -108,11 +109,14 @@ export function buildFalls() {
       const [ax, az] = RIVER[i - 1], [bx, bz] = RIVER[i], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.8);
       for (let k = i === 1 ? 0 : 1; k <= n; k++) pts.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
     }
+    // (only as far as the gorge: from there on, the upper river carries on, down to the Meadow)
+    const join = upperRiver(FALLS_LIP).pts[0];
+    pts.splice(pts.findIndex(([x]) => x >= JOIN_X), Infinity, [join.x - FALLS_O.x, join.z - FALLS_O.z]);
     const start = pts.findIndex(([x, z]) => pool(x, z) > POOL.r + 0.3), w = RIVER_HALF + 0.8, pos = [], uv = [], idx = [];
     let along = 0;
     for (let i = start; i < pts.length; i++) {
       const [x, z] = pts[i], [ax, az] = pts[Math.max(start, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az);
-      const nx = -(bz - az) / l, nz = (bx - ax) / l, y = WATER - Math.max(0, x - 26) * 0.12;
+      const nx = -(bz - az) / l, nz = (bx - ax) / l, y = WATER - Math.max(0, x - 26) * RIVER_DROP;
       if (i > start) along += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
       pos.push(x + nx * w, y, z + nz * w, x - nx * w, y, z - nz * w);
       uv.push(0, along / 6, 1, along / 6);
@@ -125,6 +129,8 @@ export function buildFalls() {
     geo.computeVertexNormals();
     scene.add(new THREE.Mesh(geo, riverMat));
   }
+  const upper = buildUpperRiver(scene, { lip: FALLS_LIP, ground: groundHeight, o: FALLS_O });
+  updates.push((t) => upper.update(t));
   const fallsGroup = new THREE.Group();
   fallsGroup.position.set(GREAT_FALLS.x, 0, GREAT_FALLS.z);
   fallsGroup.rotation.y = Math.PI / 2; // (facing east, into the basin)
@@ -194,7 +200,7 @@ export function buildFalls() {
 
   // --- The games' archways -----------------------------------------------------------------------
   const entrances = FALLS_GAMES.map((game) => {
-    const en = archway(game, solids, ground);
+    const en = archway(game, solids, game.overRiver ? () => BASE : ground); // (over the river: stood on its banks)
     scene.add(en.group);
     updates.push(en.update);
     return en;
@@ -319,6 +325,7 @@ export function buildFalls() {
       flies.visible = !day;
       for (const f of darters) f.g.visible = day;
       for (const s of [great, ...thin]) s.tint.set(day ? '#ffffff' : '#7f8fa8');
+      upper.set(day);
       return day
         ? { fog: '#b4c9cc', density: 0.021, hemi: ['#e6f2f6', '#34483e', 1.3], sun: ['#fff4dc', 1.45], exposure: 1.0 }
         : { fog: '#17232a', density: 0.034, hemi: ['#6a8296', '#0e1616', 0.7], sun: ['#a8c0e0', 0.45], exposure: 1.15 };

@@ -130,10 +130,10 @@ const dash = buildDash(caveLevel);
 const cave = buildCave(dash);
 const dashSim = new DashSim(dash);
 const flumeDash = buildDash(flumeLevel), flume = buildFlume(flumeDash), flumeSim = new DashSim(flumeDash);
-/** The three-lane runs: the cave, with a boulder behind; the Log Flume, with a bank of fog. */
+/** The three-lane runs: the cave, with a boulder behind; the Log Flume, with nothing behind (just the river). */
 const RUNS = {
   cave: { dash, sim: dashSim, view: cave, level: caveLevel, chaser: 'Boulder', go: '<b>Run!</b>', caught: () => sfx.rumble(), secret: 'Hidden high above the tunnel…' },
-  flume: { dash: flumeDash, sim: flumeSim, view: flume, level: flumeLevel, chaser: 'Fog', go: '<b>Hold on!</b>', caught: () => sfx.gust(), secret: 'Up on the old bough, high over the river…' },
+  flume: { dash: flumeDash, sim: flumeSim, view: flume, level: flumeLevel, chaser: '', go: '<b>Hold on!</b>', caught: () => {}, secret: 'Up on the old bough, high over the river…' },
 };
 let rn = RUNS.cave; // the run being played (or last played)
 const wren = new Wren();
@@ -308,7 +308,7 @@ function hud() {
   $('embers').textContent = emberCount(save);
   const inRun = !HUBS[place];
   $('hearts').hidden = $('timer').hidden = !inRun;
-  $('rumble').hidden = !RUNS[place];
+  $('rumble').hidden = !RUNS[place] || !RUNS[place].sim.cfg.chase;
   if (RUNS[place]) { $('rumble').querySelector('span').textContent = rn.chaser; $('rumble').title = `The ${rn.chaser.toLowerCase()}`; }
   if (inRun) {
     $('coins').textContent = `${run.coins} / ${PLAY[game].coins()}`;
@@ -754,7 +754,9 @@ function playLand(dt) {
   cam.yaw -= lx;
   cam.pitch = Math.min(1.1, Math.max(-0.15, cam.pitch + ly));
   const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
-  stepBody(dt, { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y }, l.view.world);
+  const wish = { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y };
+  if (place === 'falls' && body.pos.y < FALLS_WATER - 0.1) { wish.x *= 0.6; wish.z *= 0.6; } // wading is slower (the river, the pool's shallows)
+  stepBody(dt, wish, l.view.world);
   if (fromJungleMiddle(body.pos.x, body.pos.z) < LAND_BACK) return backIntoJungle();
   l.keepIn(body.pos, body.vel);
   // Out of her depth in the pool: back to where she last stood.

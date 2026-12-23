@@ -1,5 +1,5 @@
 // What the Log Flume looks like: the river out of the Misty Falls' basin, running fast down a
-// wooded gorge, three lanes wide, with Wren riding a log and a bank of fog rolling after her.
+// wooded gorge, three lanes wide, with Wren riding a log down the white water.
 // Draws a run built by runner.js; the river runs from z = 0 towards -z.
 import * as THREE from 'three';
 import { Batch, seeded, glow, softDot, canvasTexture, flameCoin, emberMesh, firTree } from './build.js';
@@ -145,19 +145,6 @@ export function buildFlume(dash) {
   scene.add(log);
   const wake = Array.from({ length: 8 }, () => { const s = new THREE.Sprite(foamMat); s.scale.setScalar(0.6); scene.add(s); return s; });
 
-  // --- The fog bank rolling after her ------------------------------------------------------
-  const fogMat = new THREE.SpriteMaterial({ map: softDot('rgba(215,222,226,0.95)', 'rgba(200,208,214,0)'), depthWrite: false, transparent: true });
-  const bank = new THREE.Group();
-  const puffs = Array.from({ length: 26 }, (_, i) => {
-    const s = new THREE.Sprite(fogMat);
-    bank.add(s);
-    return { s, x: (((i * 0.618) % 1) - 0.5) * (HALF * 2 + 6), y: 0.5 + ((i * 0.37) % 1) * 5, z: ((i * 0.29) % 1) * 4, p: i * 1.7 };
-  });
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 12, 12), new THREE.MeshBasicMaterial({ color: '#c9d1d5', transparent: true, opacity: 0.85, depthWrite: false }));
-  wall.position.set(0, 4, 2.6);
-  bank.add(wall);
-  scene.add(bank);
-
   // --- Coins, the secret ember on its bough, and the landing ----------------------------------
   const coins = dash.coins.map((c) => {
     const m = flameCoin();
@@ -206,7 +193,7 @@ export function buildFlume(dash) {
     scene,
     coins,
     sun,
-    /** Draw the log, the fog bank and the moving water. `sim` is the DashSim. */
+    /** Draw the log and the moving water. `sim` is the DashSim. */
     update(t, dt, sim) {
       for (const u of updates) u(t, dt);
       const bob = Math.sin(t * 5) * 0.03;
@@ -219,12 +206,6 @@ export function buildFlume(dash) {
         w.material.opacity = 0.7;
         w.scale.setScalar(0.5 + k);
       });
-      const bz = sim.z + sim.gap;
-      bank.position.z = bz;
-      for (const p of puffs) {
-        p.s.position.set(p.x + Math.sin(t * 0.7 + p.p) * 0.6, p.y + Math.sin(t * 0.9 + p.p) * 0.4, p.z);
-        p.s.scale.setScalar(4 + Math.sin(t * 0.5 + p.p) * 0.8);
-      }
       for (const m of coins) if (m.visible) m.rotation.y = t * 2.4 + m.position.z;
       if (secret.visible) secret.userData.spin(t);
       if (lit.visible) lit.userData.flicker(t);

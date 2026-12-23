@@ -14,6 +14,7 @@ export const DASH = {
   gap: 9, // how far behind the boulder starts
   caught: 2, // the boulder catches her this close, and the run starts again
   safe: 1.5, // seconds she can't be hurt again after a knock
+  chase: true, // false: nothing chases her (the river is challenge enough), only hearts end the run
 };
 const LOW = 0.75, PIT = 2.6, DEPTH = { L: 0.8, T: 1.2, B: 3, P: PIT };
 
@@ -116,6 +117,7 @@ export class DashSim {
     });
 
     // The boulder rolls at her running speed, and catches up faster when far behind.
+    if (!this.cfg.chase) { if (-this.z >= this.dash.length) { this.done = true; e.finished = true; } return e; }
     const ran = before - this.z, roll = this.cfg.speed * dt + Math.max(0, this.boulder - this.cfg.gap) * 0.8 * dt;
     this.boulder += ran - roll;
     if (this.boulder < this.cfg.caught) {

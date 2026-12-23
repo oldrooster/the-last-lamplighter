@@ -31,6 +31,8 @@ export const STONES = [
 /** The river: out of the pool, east across the basin and away through the gorge (local). */
 export const RIVER = [[-8, 0.5], [0, 2], [8, 1], [15, -1], [22, 0], [28, -1.5], [35, -5], [42, -9], [50, -12]];
 export const RIVER_HALF = 1.8;
+/** How fast the river drops (metres a metre) once it is past local x = 26, on its way out down the gorge. */
+export const RIVER_DROP = 0.12;
 /** The old stone bridge over the river: its middle, and which way it runs (across the river, along z). */
 export const BRIDGE = { x: 6, z: 1.3, half: 1.1, len: 8.4, rise: [0.3, 0.55, 0.75, 0.85, 0.75, 0.55, 0.3] };
 
@@ -38,7 +40,7 @@ export const BRIDGE = { x: 6, z: 1.3, half: 1.1, len: 8.4, rise: [0.3, 0.55, 0.7
 export const FALLS_GAMES = [
   { id: 'grotto', name: 'The Hidden Grotto', ...landEdge(R, 160) },
   { id: 'ascent', name: 'The Misty Ascent', ...landEdge(R, -128) },
-  { id: 'flume', name: 'The Log Flume', ...landEdge(R, 38) },
+  { id: 'flume', name: 'The Log Flume', ...landEdge(R, -3), overRiver: true }, // (in the gap where the river leaves, over the water)
 ].map((g) => ({ ...g, ready: true }));
 
 /** Where she arrives (local): where the path comes over the rim, facing the pool. */
@@ -58,7 +60,7 @@ export function fallsLocal(x, z) {
   const d = Math.hypot(x, z), out = Math.max(0, d - R);
   h += Math.min(20, out * 1.5);
   // The river: a shallow channel she can wade, level banks, a gorge where it leaves.
-  const rv = nearLine(RIVER, x, z), drop = Math.max(0, rv.x - 26) * 0.12;
+  const rv = nearLine(RIVER, x, z), drop = Math.max(0, rv.x - 26) * RIVER_DROP;
   const bed = BASE - 0.95 - drop + 0.95 * smooth(RIVER_HALF * 0.5, RIVER_HALF + 0.8, rv.d);
   if (out > 0) h = Math.min(h, bed + Math.max(0, rv.d - RIVER_HALF - 0.8) * 1.6);
   else h = Math.min(BASE - drop + (h - BASE + drop) * smooth(2.6, 5, rv.d), bed + Math.max(0, rv.d - RIVER_HALF - 0.8) * 9);
