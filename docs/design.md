@@ -486,6 +486,14 @@ hanging in the trees that wake when its three games are won. Somewhere off in th
 knitted glove, mustard yellow with a red stripe at the cuff: Wren knitted it herself, for Grandma
 Hazel (`glove` in the save). Layout in `src/forestWorld.js`; drawn by `src/forest.js`.
 
+**Hazel's swift brooch (gliding).** Once the canyon's three games are won and the great lantern on
+the spire is lit, a little silver swift with a red stone glints beside it. It flies onto Wren's
+cloak: from then on, holding Jump on the way down, her cloak spreads and she sinks slowly
+(`MOVE.glide`, `glide` in the save). Out from the spire stands a needle of rock with four coins on
+top, too far from the spire for any jump, even the Boots': gliding off the spire, she gets there.
+`BROOCH` and `NEEDLE` in `src/canyonWorld.js`; `test/glide.test.js` checks the glide, and that the
+needle needs it.
+
 ### The canyon's games
 
 A little harder than the Badlands.

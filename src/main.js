@@ -28,7 +28,7 @@ import { FALLS_O, R as FALLS_R, ARRIVE as FALLS_ARRIVE, FALLS_GAMES, WATER as FA
 import { BAD_O, R as BAD_R, ARRIVE as BAD_ARRIVE, BAD_GAMES, keepInBadlands } from './badlandsWorld.js';
 import { EXITS, LINKS, OUT as LAND_OUT, BACK as LAND_BACK, onPath, fromJungleMiddle } from './outlands.js';
 import { buildCanyon } from './canyon.js';
-import { CANYON_O, R as CANYON_R, ARRIVE as CANYON_ARRIVE, CANYON_GAMES, WATER as CANYON_WATER, keepInCanyon, inStream } from './canyonWorld.js';
+import { CANYON_O, R as CANYON_R, ARRIVE as CANYON_ARRIVE, BROOCH, CANYON_GAMES, WATER as CANYON_WATER, keepInCanyon, inStream } from './canyonWorld.js';
 import { buildForest } from './forest.js';
 import { FOREST_O, R as FOREST_R, ARRIVE as FOREST_ARRIVE, FOREST_GAMES, GLOVE, keepInForest } from './forestWorld.js';
 import { buildBellTower } from './bellTower.js';
@@ -336,6 +336,7 @@ const swampDone = () => FEN_GAMES.every((g) => save.embers[g.id]?.finish);
 let boathouseOpen = swampDone();
 if (boathouseOpen) { fen.openBoathouse(true, !save.boots); fen.lightAll(); }
 MOVE.airJumps = save.boots ? 1 : 0;
+MOVE.glide = save.glide ? 1 : 0;
 let bootsFx = null; // the Boots flying onto her feet, just after she picks them up
 wren.setBoots(save.boots);
 if (save.embers.wood?.secret) wood.hideSecret();
@@ -933,6 +934,23 @@ function playLand(dt) {
         },
       });
     }
+  }
+  // Hazel's swift brooch, on top of the canyon's spire once its great lantern is lit.
+  if (place === 'canyon' && !save.glide && !bootsFx && canyon.brooch.visible && Math.hypot(lp.x - BROOCH.x, lp.z - BROOCH.z) < 1.3 && Math.abs(body.pos.y + 0.7 - BROOCH.y) < 1.4) {
+    save.glide = true;
+    persist();
+    sfx.swish();
+    // (up off the rock, then down onto her cloak)
+    bootsFx = flyBoots(meadow.scene, canyon.takeBrooch(), {
+      up: 2.2, land: 1.25,
+      onTop: () => sfx.ember(),
+      onLand: () => {
+        MOVE.glide = 1;
+        sfx.checkpoint();
+        if (save.flicker) flicker.visit(body.pos, 1.0);
+        toast(`<b>Hazel’s swift brooch!</b>Hold Jump in the air to glide.`, 4, true);
+      },
+    });
   }
   // Hazel's glove, in the roots at the back of the Gloomwood.
   if (place === 'forest' && !save.glove && Math.hypot(lp.x - GLOVE.x, lp.z - GLOVE.z) < 1.4) {
@@ -2600,6 +2618,7 @@ function frame(now) {
   const floor = RUNS[place] ? (rn.sim.floorAt(rn.sim.x, rn.sim.z) ? 0 : -20) : floorBelow(world(), body.pos.x, body.pos.z, body.pos.y + 0.1).y;
   const held = state === 'run' && PATHS[place]?.sim.hold;
   wren.hang = held ? { angle: held.vine.a, heading: held.vine.f.yaw + Math.PI } : null;
+  wren.gliding = !!body.gliding;
   wren.update(paused ? 0 : dt, body.pos, body.vel, body.grounded, floor, run.hurt > 0 && !HUBS[place] && Math.floor(time * 12) % 2 === 0);
   if (!HUBS[place] && state === 'run' && !paused) {
     const t = run.time;

@@ -191,8 +191,13 @@ export class Wren {
     const stretch = grounded ? 1 - this.squash : 1 + Math.min(0.12, Math.abs(vel.y) * 0.008);
     this.body.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
 
-    this.cloak.scale.set(1 + run * 0.12, 1, 1 + run * 0.3);
-    this.cloak.rotation.x = -run * 0.3 - (grounded ? 0 : Math.max(-0.4, Math.min(0.4, vel.y * 0.04)));
+    // (gliding: the cloak spreads wide behind her like wings, her arms out)
+    this.spread = (this.spread ?? 0) + ((this.gliding && !grounded ? 1 : 0) - (this.spread ?? 0)) * Math.min(1, dt * 10);
+    const sp = this.spread;
+    this.cloak.scale.set(1 + run * 0.12 + sp * 1.1, 1 - sp * 0.25, 1 + run * 0.3 + sp * 0.9);
+    this.cloak.rotation.x = -run * 0.3 - (grounded ? 0 : Math.max(-0.4, Math.min(0.4, vel.y * 0.04))) - sp * 0.7;
+    if (sp > 0.01) for (const [i, arm] of this.arms.entries()) { arm.rotation.x += (-0.4 - arm.rotation.x) * sp; arm.rotation.z = (i ? -1 : 1) * 1.2 * sp; }
+    else for (const arm of this.arms) arm.rotation.z = 0;
     this.lantern.rotation.x = Math.sin(this.phase * 2) * 0.12 * run - this.body.rotation.x;
 
     // The flame flickers.

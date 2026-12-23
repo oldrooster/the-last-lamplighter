@@ -35,6 +35,7 @@ export const freshSave = () => ({
   heartDoor: false, // the stone door on the cliff cave has opened (3 secret embers)
   heart: false, // the heart in the little cave up the cliff behind the cottage: one more heart, for good
   badHeart: false, // the heart hidden in a hollow up the Badlands' cliffs: another, for good
+  glide: false, // Hazel's swift brooch, from the top of the canyon's spire: she can glide
   fenCoins: [], // the Lantern Fen's flame coins picked up
   jungleCoins: [], // the Tangled Jungle's flame coins picked up
   fallsOpen: false, // the jungle's gate to the Misty Falls

@@ -26,6 +26,17 @@ export const WALL = 24;
 export const SPIRE = { x: 3, z: 2, r: 3.6, h: 13.2, steps: 44, a0: -0.9, turn: 0.26 };
 export const SPIRE_TOP = BASE + SPIRE.h;
 
+/**
+ * Hazel's swift brooch: a little silver swift, on top of the spire beside the great lantern, once
+ * the canyon's three games are won. Pinned to Wren's cloak, the cloak catches the air: she glides.
+ */
+export const BROOCH = { x: SPIRE.x - 1.9, z: SPIRE.z + 1.2, y: BASE + SPIRE.h + 0.7 };
+/**
+ * A needle of rock standing on its own, out from the spire, its top far above the floor: too far
+ * from the spire's top for any jump, even the Boots'. Gliding, she gets there. Coins on top.
+ */
+export const NEEDLE = { x: 21.5, z: -2.5, r: 1.6, top: BASE + 8 };
+
 /** The stream: in from under the north wall, across the floor, and away under the south wall (local). */
 export const STREAM = [[-14, -34], [-12, -24], [-17, -14], [-14, -4], [-9, 5], [-12, 15], [-6, 24], [-3, 34]];
 export const STREAM_HALF = 1.5, WATER = BASE - 0.12;
@@ -59,6 +70,7 @@ export function canyonLocal(x, z) {
   let h = BASE + 0.3 * Math.sin(x * 0.13 + 2) * Math.cos(z * 0.11) + 0.2 * Math.sin(x * 0.29) * Math.sin(z * 0.23 + 1);
   const flat = (cx, cz, r0, r1) => { const k = smooth(r1, r0, Math.hypot(x - cx, z - cz)); h += (BASE - h) * k; };
   flat(SPIRE.x, SPIRE.z, SPIRE.r + 2.5, SPIRE.r + 6);
+  flat(NEEDLE.x, NEEDLE.z, NEEDLE.r + 1, NEEDLE.r + 3);
   for (const g of CANYON_GAMES) flat(g.x, g.z, 3, 6);
   flat(ARRIVE.x, ARRIVE.z, 3, 7);
   flat(ONWARD_START.x, ONWARD_START.z, 3, 6);
@@ -98,6 +110,8 @@ export const CANYON_COINS = (() => {
     ...BOULDERS.filter((b) => b.s < 1.4).map((b) => ({ x: b.x, z: b.z, y: canyonLocal(b.x, b.z) + b.s * 0.8 + 0.9 })),
     ...[[-13, -9], [-11, 10], [-5, 28], [20, -22], [-2, -12], [12, 8], [-20, 20], [26, -8], [8, -26], [-26, -4]]
       .map(([x, z]) => ({ x, z, y: Math.max(canyonLocal(x, z), WATER) + 0.9 })),
+    // (on top of the needle: only gliding gets there)
+    ...[0, 1, 2, 3].map((k) => ({ x: NEEDLE.x + Math.cos(k * 1.57 + 0.4) * 0.8, z: NEEDLE.z + Math.sin(k * 1.57 + 0.4) * 0.8, y: NEEDLE.top + 0.9 })),
   ].map((c, id) => ({ id, ...c }));
 })();
 

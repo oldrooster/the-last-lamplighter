@@ -4,12 +4,12 @@
 // great lantern on top, old cliff dwellings in a hollow high in the wall, a rope bridge far overhead,
 // and old paintings on the rock.
 import * as THREE from 'three';
-import { Batch, seeded, flameCoin, canvasTexture } from './build.js';
+import { Batch, seeded, flameCoin, canvasTexture, softDot } from './build.js';
 import { archway, greatLantern, groundHeight, buildGate } from './meadow.js';
 import { nearLine } from './jungleWorld.js';
 import { landGround, cliffRing, motes } from './landView.js';
 import {
-  CANYON_O, R, BASE, PATH, ONWARD, WALL, SPIRE, SPIRE_TOP, STREAM, STREAM_HALF, WATER, DWELLINGS, CANYON_GAMES, ARRIVE, BOULDERS, CANYON_COINS, spireSolids, fromStream,
+  CANYON_O, R, BASE, PATH, ONWARD, WALL, SPIRE, SPIRE_TOP, BROOCH, NEEDLE, STREAM, STREAM_HALF, WATER, DWELLINGS, CANYON_GAMES, ARRIVE, BOULDERS, CANYON_COINS, spireSolids, fromStream,
 } from './canyonWorld.js';
 import { smooth } from './outlands.js';
 
@@ -169,6 +169,48 @@ export function buildCanyon() {
   scene.add(glow);
   updates.push((t) => { if (lit.visible) lit.userData.flicker(t); });
   solids.push({ kind: 'cyl', x: SPIRE.x, z: SPIRE.z, r: 0.6, bottom: SPIRE_TOP - 1, top: SPIRE_TOP + 8 });
+
+  // --- The needle: a slender column of banded rock, out on its own, a flat top ----------------------
+  {
+    const layers = 6;
+    for (let i = 0; i < layers; i++) {
+      const y0 = BASE - 0.8 + (i * (NEEDLE.top + 0.8 - BASE)) / layers - (i ? 0.04 : 0), y1 = BASE - 0.8 + ((i + 1) * (NEEDLE.top + 0.8 - BASE)) / layers, top = i === layers - 1;
+      const r = NEEDLE.r * (1.18 - i * 0.03) * (1 + (i % 2) * 0.03);
+      rocks.as('stone').add(new THREE.CylinderGeometry(top ? NEEDLE.r * 1.02 : r * 0.97, r, y1 - y0, 9, 1, !top).translate(0, (y0 + y1) / 2, 0).rotateY(i * 0.9 + 0.3), CANYON_BANDS[(i + 3) % CANYON_BANDS.length], NEEDLE.x, 0, NEEDLE.z);
+    }
+    solids.push({ kind: 'cyl', x: NEEDLE.x, z: NEEDLE.z, r: NEEDLE.r, bottom: -50, top: NEEDLE.top, look: 'mesa' });
+  }
+
+  // --- Hazel's swift brooch, beside the great lantern: a little silver bird, glinting ----------------
+  const brooch = new THREE.Group();
+  {
+    const silver = new THREE.MeshStandardMaterial({ color: '#dfe4ea', metalness: 0.9, roughness: 0.25, emissive: '#c8d8ff', emissiveIntensity: 0.35 });
+    const bodyM = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8).scale(1, 0.7, 2.1), silver);
+    brooch.add(bodyM);
+    for (const side of [-1, 1]) {
+      // (long swept-back wings, a swift's)
+      const wing = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.62, 4).scale(1, 1, 0.25).rotateZ(side * (Math.PI / 2 - 0.25)).translate(side * 0.3, 0, 0.12), silver);
+      wing.rotation.y = side * 0.5;
+      brooch.add(wing);
+    }
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.25, 4).scale(1, 1, 0.3).rotateX(-Math.PI / 2).translate(0, 0, 0.32), silver);
+    brooch.add(tail);
+    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshStandardMaterial({ color: '#c8323a', emissive: '#ff4050', emissiveIntensity: 0.9 }));
+    gem.position.set(0, 0.06, -0.12);
+    brooch.add(gem);
+    const shine = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(230,240,255,0.9)', 'rgba(200,220,255,0)'), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
+    shine.scale.setScalar(0.9);
+    brooch.add(shine);
+    brooch.position.set(BROOCH.x, BROOCH.y, BROOCH.z);
+    brooch.visible = false;
+    scene.add(brooch);
+    updates.push((t) => {
+      if (brooch.parent !== scene) return; // (taken: flying onto her)
+      brooch.rotation.y = t * 1.2;
+      brooch.position.y = BROOCH.y + Math.sin(t * 2) * 0.08;
+      shine.material.opacity = 0.5 + Math.sin(t * 5) * 0.3;
+    });
+  }
 
   // --- The rope bridge, far overhead, from rim to rim ------------------------------------------------
   {
@@ -354,6 +396,11 @@ export function buildCanyon() {
       lit.visible = all;
       dark.visible = !all;
       glow.intensity = all ? 60 : 0;
+      // (the brooch: there once the great lantern is lit, until she takes it)
+      if (brooch.parent === scene) brooch.visible = all && !save.glide;
     },
+    brooch,
+    /** Hands the brooch over, to fly onto her. */
+    takeBrooch() { return brooch; },
   };
 }

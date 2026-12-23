@@ -25,6 +25,8 @@ export const MOVE = {
   height: 1.45,
   step: 0.35, // walks up anything lower than this without jumping
   airJumps: 0, // jumps she can make in mid-air: 1 once she has Hazel's Boots (main.js sets it)
+  glide: 0, // 1 once she has Hazel's swift brooch: holding jump on the way down, her cloak catches the air (main.js sets it)
+  glideFall: 2.5, // how fast she sinks, gliding
   jump2: 11.5, // the mid-air jump's take-off speed: together, about 4.4 m
   slick: 0.22, // on wet rock (a solid with `slick: true`) she gets going and stops this much more slowly
 };
@@ -200,6 +202,9 @@ export class Body {
 
     if (this.grounded) v.y = 0;
     else v.y = Math.max(-m.maxFall, v.y - m.gravity * (v.y > 0 ? 1 : m.fall) * dt);
+    // Gliding: on the way down, jump held, she sinks slowly.
+    this.gliding = !!m.glide && !this.grounded && this.held && v.y < -m.glideFall * 0.6;
+    if (this.gliding) v.y = Math.max(v.y, -m.glideFall);
 
     // Sideways, in small steps so nothing thin can be run through.
     const steps = Math.max(1, Math.ceil((Math.hypot(v.x, v.z) * dt) / (m.radius * 0.5)));
