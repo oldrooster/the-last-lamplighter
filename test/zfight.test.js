@@ -65,6 +65,7 @@ test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave
     (await import('../src/hoodoos.js')).buildHoodoos(buildCourse((await import('../src/levels/hoodooHop.js')).default));
     (await import('../src/storm.js')).buildStorm();
     (await import('../src/echo.js')).buildEcho();
+    (await import('../src/fogRun.js')).buildFogRun((await import('../src/runner.js')).buildDash((await import('../src/levels/fogChase.js')).default));
     (await import('../src/oak.js')).buildOak(buildCourse((await import('../src/levels/hollowOak.js')).default));
     (await import('../src/rapids.js')).buildRapids((await import('../src/runner.js')).buildDash((await import('../src/levels/canyonRapids.js')).default));
     {
