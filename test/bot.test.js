@@ -206,3 +206,13 @@ test('a simple bot can climb the whole of the Cliff Dwellings, without the Boots
   assert.ok(r.t < lvl.parTime * 0.8, `bot took ${r.t.toFixed(1)} s, target is ${lvl.parTime} s`);
   console.log(`  bot finished the Cliff Dwellings in ${r.t.toFixed(1)} s (target ${lvl.parTime} s)`);
 });
+
+test('a simple bot can climb the whole Hollow Oak, with the Boots, and not without', async () => {
+  const oak = (await import('../src/levels/hollowOak.js')).default;
+  const r = botRun(oak, 300, { boots: true });
+  assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
+  assert.ok(r.t < oak.parTime * 0.75, `bot took ${r.t.toFixed(1)} s, target is ${oak.parTime} s`);
+  console.log(`  bot finished the Hollow Oak in ${r.t.toFixed(1)} s (target ${oak.parTime} s)`);
+  const no = botRun(oak, 60);
+  assert.ok(!no.finished && no.dist < 30, JSON.stringify(no));
+});
