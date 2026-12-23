@@ -824,7 +824,10 @@ function playLand(dt) {
     if (body.pos.y < FALLS_DEEP && fallsOverPool(body.pos.x - FALLS_O.x, body.pos.z - FALLS_O.z)) { // (only in the pool: the path up from the jungle starts lower than that)
       sfx.fall();
       flash();
-      body.place(landSafe.x, landSafe.y + 0.05, landSafe.z);
+      // (and if that was in the water too, back to where she came into the basin)
+      const safe = landSafe.y > FALLS_WATER - 0.3 ? landSafe : { x: FALLS_ARRIVE.x + FALLS_O.x, z: FALLS_ARRIVE.z + FALLS_O.z, y: groundHeight(FALLS_ARRIVE.x + FALLS_O.x, FALLS_ARRIVE.z + FALLS_O.z) };
+      body.place(safe.x, safe.y + 0.05, safe.z);
+      Object.assign(body.vel, { x: 0, y: 0, z: 0 });
       cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
       if (time - fenHintAt > 8) { fenHintAt = time; toast('Too deep! Wren scrambles back out of the water.', 2.5); }
     }
@@ -1394,7 +1397,17 @@ const backToBadlands = () => backToLand('badlands', BAD_GAMES, BAD_O, 'The badla
 /** Back out of a game into the land around it (the falls, the badlands), just in front of its way in. */
 function backToLand(where, games, O, allTitle, allText) {
   const g = games.find((x) => x.id === game), d = Math.hypot(g.x, g.z);
-  const x = O.x + g.x - (g.x / d) * 4.5, z = O.z + g.z - (g.z / d) * 4.5, heading = Math.atan2(-g.x, -g.z);
+  // Just inside its archway, on dry ground: never in the water (the grotto's archway is right by the
+  // pool), so look a little further in, or round the edge either side, until it's dry.
+  const dry = (lx, lz) => where !== 'falls' || (!fallsOverPool(lx, lz) && groundHeight(lx + O.x, lz + O.z) > FALLS_WATER - 0.2);
+  let lx = g.x - (g.x / d) * 4.5, lz = g.z - (g.z / d) * 4.5;
+  search: for (const back of [4.5, 6, 8]) {
+    for (const turn of [0, 8, -8, 16, -16, 24, -24, 32, -32]) {
+      const a = Math.atan2(g.z, g.x) + (turn * Math.PI) / 180, cx = Math.cos(a) * (d - back), cz = Math.sin(a) * (d - back);
+      if (dry(cx, cz)) { lx = cx; lz = cz; break search; }
+    }
+  }
+  const x = O.x + lx, z = O.z + lz, heading = Math.atan2(-g.x, -g.z);
   goTo(where);
   body.place(x, groundHeight(x, z) + 0.05, z);
   Object.assign(landSafe, body.pos);
