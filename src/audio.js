@@ -135,6 +135,16 @@ export const sfx = {
     if (moves) burst({ dur: 3, vol: 0.18, freq: 500, to: 220 }); // the water rushing
   },
   splash: () => burst({ dur: 0.35, vol: 0.16, freq: 1400, to: 300 }),
+  /** One of the Echo Stones (0 the lowest), ringing, and the canyon answering it, softer, twice. */
+  chime: (i) => {
+    const f = [262, 294, 330, 392, 440, 523][i] ?? 330;
+    for (const [at, k] of [[0, 1], [0.32, 0.4], [0.64, 0.16]]) {
+      tone({ freq: f, dur: 1.4, type: 'sine', vol: 0.18 * k, at });
+      tone({ freq: f * 3, dur: 0.6, type: 'sine', vol: 0.04 * k, at });
+    }
+  },
+  /** A wrong stone: a dull crack. */
+  crack: () => { burst({ dur: 0.3, vol: 0.35, freq: 700, to: 120 }); tone({ freq: 110, to: 70, dur: 0.4, type: 'square', vol: 0.06 }); },
   click: () => tone({ freq: 880, dur: 0.06, type: 'triangle', vol: 0.06 }),
   grab: () => { burst({ dur: 0.12, vol: 0.12, freq: 700, to: 300 }); tone({ freq: 330, to: 440, dur: 0.12, type: 'triangle', vol: 0.06 }); },
   swish: () => burst({ dur: 0.35, vol: 0.12, freq: 600, to: 2400, type: 'bandpass', q: 1.2 }),
