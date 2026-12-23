@@ -60,6 +60,20 @@ export function buildCourse(level) {
     if ('start' in p) {
       box(f, -W / 2, W / 2, y, 0, -p.start, { look: 'path' });
       c.checkpoints.push({ ...at(f, 0, -3), yaw: f.yaw, dist: dist + 3, start: true });
+      if (p.below) {
+        // The secret, down behind where she starts: off the back edge, a stair of little ledges
+        // going down into the dark, each `below[i]` lower (too far up for one jump, so the Boots
+        // bring her back up). The ember is on the bottom one, well out of sight from the start.
+        const LEN = 2.6, GAP = 1.3;
+        let top = y, z0 = GAP, spot;
+        for (const drop of p.below) {
+          top -= drop;
+          box(f, -1.3, 1.3, top, z0, z0 + LEN, { look: 'ledge' });
+          spot = at(f, 0, z0 + LEN / 2, top);
+          z0 += LEN + GAP;
+        }
+        c.secret = { x: spot.x, y: top + 1, z: spot.z };
+      }
       advance(p.start);
     } else if ('path' in p) {
       y += p.rise ?? 0;
@@ -298,12 +312,13 @@ export function buildCourse(level) {
     } else if ('secret' in p && p.secret.ledge) {
       // Little platforms hung high over the path ahead, each higher than the last, like steps:
       // one jump goes under each, two land on it. The ember is on the top one.
-      const LEN = 3, GAP = 2.2;
+      // With `side` (-1 left, 1 right), they climb up off to that side of the way instead, clear of it.
+      const LEN = 3, GAP = 2.2, lx = (p.secret.side ?? 0) * (W / 2 + 2.6);
       let top = y, z0 = 0, spot;
       for (const rise of [].concat(p.secret.ledge)) {
         top += rise;
-        c.solids.push({ kind: 'box', min: [-1.4, top - 0.35, z0 - LEN], max: [1.4, top, z0], o: [f.x, f.z], yaw: f.yaw, look: 'ledge' });
-        spot = at(f, 0, z0 - LEN / 2);
+        c.solids.push({ kind: 'box', min: [lx - 1.4, top - 0.35, z0 - LEN], max: [lx + 1.4, top, z0], o: [f.x, f.z], yaw: f.yaw, look: 'ledge' });
+        spot = at(f, lx, z0 - LEN / 2);
         z0 -= LEN + GAP;
       }
       c.secret = { x: spot.x, y: top + 1, z: spot.z };

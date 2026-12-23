@@ -110,3 +110,20 @@ test('the secret is up on a column of rock: one jump from the step beside it fal
   assert.ok(SECRET.y > STACK.top && SECRET.y < STACK.top + 1.2);
   assert.ok(PASSAGES.length === ROOMS.length + 1);
 });
+
+test('the last stone of a tune lights up too, as the slab sinks', async () => {
+  const { EchoSim, ROOMS, DAIS } = await import('../src/echoWorld.js');
+  const sim = new EchoSim(), r = ROOMS[0];
+  const on = (x, z, y) => ({ grounded: true, pos: { x, y, z } });
+  sim.update(0.1, on(r.dais.x, r.dais.z, DAIS.top));
+  for (let t = 0; t < 20 && sim.phase !== 'listen'; t += 0.05) sim.update(0.05, null);
+  for (const j of r.tune) {
+    const st = r.stones.find((s) => s.j === j);
+    sim.update(0.05, on(st.x, st.z, st.top));
+    sim.update(0.05, null);
+  }
+  const last = r.tune[r.tune.length - 1];
+  assert.equal(sim.room, 1);
+  assert.equal(sim.litRoom, 0);
+  assert.ok(sim.lit.has(last));
+});

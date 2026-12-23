@@ -192,7 +192,7 @@ export function buildEcho() {
       for (const l of glows) l.intensity = 0;
       stoneMats.forEach((ms, k) => {
         for (const m of ms) {
-          const on = k === sim.room && sim.lit.has(m.j), crack = k === sim.room && sim.cracked === m.j && sim.wait > 0;
+          const on = k === sim.litRoom && sim.lit.has(m.j), crack = k === sim.room && sim.cracked === m.j && sim.wait > 0;
           m.top.emissiveIntensity += ((on ? 2.2 : crack ? 0 : 0.15) - m.top.emissiveIntensity) * Math.min(1, dt * 14);
           m.top.color.set(crack ? '#3a1a14' : STONE_COLORS[m.j]);
           if (on && g < glows.length) { const l = glows[g++]; l.color.set(STONE_COLORS[m.j]); l.position.set(m.s.x, m.s.top + 1.2, m.s.z); l.intensity = 14; }

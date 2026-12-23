@@ -52,7 +52,7 @@ export function buildOak(course) {
 
   // --- The inside of the trunk behind: ridged dark wood, glow-worms, knotholes -------------------------
   for (let i = 0; i < sp.length; i += 6) {
-    const p = sp[i], h = 9 + ((i / 6) % 13) * 0.46 + rand() * 0.03, [x, z] = beside(p, -course.width / 2 - 2.6 - rand() * 0.5), deep = 10 + (i % 7) * 0.13;
+    const p = sp[i], h = 9 + ((i / 6) % 13) * 0.46 + rand() * 0.03, [x, z] = beside(p, -course.width / 2 - 2.6 - ((i / 6) % 2) * 0.2 - rand() * 0.3), deep = 10 + (i % 7) * 0.13;
     b.as('bark').add(new THREE.BoxGeometry(4.2 + rand() * 0.8, h + deep, 3.4 + rand() * 0.6).translate(0, (h + deep) / 2 - deep, 0), WOOD[Math.floor(rand() * 4)], x, p.y, z, ((i / 6) % 2 ? 0.07 : -0.07) + (rand() - 0.5) * 0.06); // (neighbours turned opposite ways, so their faces never line up)
     // (ridges of grain running up it)
     for (let k = 0; k < 2; k++) b.add(new THREE.BoxGeometry(0.4, h + 6 + k * 0.3, 0.35).translate(0, (h + 6) / 2 - 5, 0).rotateX(0.025 * (k ? 1 : -1)).rotateZ(0.02), WOOD[3], x + 2.15 + k * 0.03, p.y, z - 1 + k * 2 + rand() * 0.3, 0.02 * (k ? 1 : -1));

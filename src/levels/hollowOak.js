@@ -12,10 +12,10 @@ export default {
   width: 4,
   side: true,
   floor: 0.8,
-  parTime: 80,
+  parTime: 40,
   pieces: [
     // 1. The roots: good shelves, the first columns.
-    { start: 8 },
+    { start: 8, below: [3.2, 3.2, 3.2, 3.2] }, // (the secret: off the back edge, down into the roots)
     { path: 4, coins: 2 },
     { ledges: 3, rise: 1, gap: 1, coins: 3 },
     { path: 2 },
@@ -42,7 +42,6 @@ export default {
     { path: 5, spray: { every: 3.4 }, coins: 3 },
     { ledges: 3, rise: 1, gap: 1.1, len: 2.8, spray: { every: 3.3 }, coins: 3 },
     { turnback: { up: 3.8, checkpoint: true } },
-    { secret: { past: 2.2, rise: 3.5 } }, // (round the far side of the column, up in the dark)
     { gap: 2.8 },
     { path: 6, spray: { every: 3.2 }, logs: { every: 3.6, speed: 3.4 }, coins: 3 },
     { ledges: 1, rise: 3.3, gap: 1, len: 3, high: true, coins: 1 },

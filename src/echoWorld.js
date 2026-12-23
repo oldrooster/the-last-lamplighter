@@ -146,7 +146,8 @@ export class EchoSim {
     this.got = 0; // how many notes of the tune she has stepped so far
     this.on = null; // the stone she's standing on
     this.wait = 0; // (before the tune plays again, after a wrong step)
-    this.lit = new Map(); // stone index -> seconds left glowing, in the chamber she's in
+    this.lit = new Map(); // stone index -> seconds left glowing, in chamber `litRoom`
+    this.litRoom = 0; // (the chamber those stones are in: the one just solved, for a moment after)
     this.cracked = -1; // (a stone that just cracked, for the view)
     for (const d of this.doors) d.off = false;
   }
@@ -164,7 +165,10 @@ export class EchoSim {
     return s ? s.j : null;
   }
 
-  playTune() { this.phase = 'playing'; this.t = -0.5; this.next = 0; this.got = 0; }
+  playTune() {
+    this.phase = 'playing'; this.t = -0.5; this.next = 0; this.got = 0;
+    if (this.litRoom !== this.room) { this.lit.clear(); this.litRoom = this.room; }
+  }
 
   /**
    * Moves the chamber on. Returns what happened, if anything: { ring: j } as a stone rings,
@@ -192,14 +196,16 @@ export class EchoSim {
     if (this.phase !== 'listen' || typeof stepped !== 'number') return events;
     if (stepped === r.tune[this.got]) {
       this.got++;
+      this.litRoom = this.room;
       this.lit.set(stepped, 0.6);
       events.push({ ring: stepped }, { right: stepped });
       if (this.got === r.tune.length) {
         this.doors[this.room].off = true;
         events.push({ open: this.room });
         this.solved++;
+        // (every stone of the tune glows together for a moment, the last one stepped too)
+        for (const j of r.tune) this.lit.set(j, 1.4);
         this.room++;
-        this.lit.clear();
         this.phase = this.room < ROOMS.length ? 'idle' : 'done';
       }
     } else {

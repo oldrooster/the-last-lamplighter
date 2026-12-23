@@ -211,8 +211,48 @@ test('a simple bot can climb the whole Hollow Oak, with the Boots, and not witho
   const oak = (await import('../src/levels/hollowOak.js')).default;
   const r = botRun(oak, 300, { boots: true });
   assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
-  assert.ok(r.t < oak.parTime * 0.75, `bot took ${r.t.toFixed(1)} s, target is ${oak.parTime} s`);
+  // (the fast ember here is a real speed run: about what a careful bot manages, not a lot more)
+  assert.ok(r.t < oak.parTime * 1.1, `bot took ${r.t.toFixed(1)} s, target is ${oak.parTime} s`);
   console.log(`  bot finished the Hollow Oak in ${r.t.toFixed(1)} s (target ${oak.parTime} s)`);
   const no = botRun(oak, 60);
   assert.ok(!no.finished && no.dist < 30, JSON.stringify(no));
+});
+
+test('the Hollow Oak’s secret: off the back of the start, down a stair of ledges, out of sight; the Boots climb back', async () => {
+  const oak = (await import('../src/levels/hollowOak.js')).default;
+  const { buildCourse } = await import('../src/course.js');
+  const { jumpHeight, doubleJumpHeight, MOVE } = await import('../src/physics.js');
+  const c = buildCourse(oak), st = c.checkpoints[0], sec = c.secret;
+  const ledges = c.solids.filter((s) => s.look === 'ledge' && s.max[1] < 0).sort((a, b) => b.max[1] - a.max[1]);
+  assert.equal(ledges.length, 4);
+  const keep = MOVE.airJumps;
+  MOVE.airJumps = 1;
+  const one = jumpHeight(1), two = doubleJumpHeight();
+  MOVE.airJumps = keep;
+  let prev = 0;
+  for (const l of ledges) { const up = prev - l.max[1]; assert.ok(up > one + 0.5 && up < two - 0.6, `${up}`); prev = l.max[1]; }
+  // Well out of the start's view: far behind her and far below.
+  assert.ok(Math.hypot(sec.x - st.x, sec.z - st.z) > 12 && st.y - sec.y > 8, JSON.stringify({ st, sec }));
+  assert.ok(sec.y - 1 > c.killY + 3, 'falling to it is safe');
+});
+
+test('the Cliff Dwellings’ secret: four ledges up off the wall side, each two jumps, clear of the way and the pots', async () => {
+  const lvl = (await import('../src/levels/cliffDwellings.js')).default;
+  const { buildCourse, nearestOnPath } = await import('../src/course.js');
+  const { jumpHeight, doubleJumpHeight, MOVE, toWorld } = await import('../src/physics.js');
+  const c = buildCourse(lvl);
+  const ledges = c.solids.filter((s) => s.look === 'ledge').sort((a, b) => a.max[1] - b.max[1]);
+  assert.equal(ledges.length, 4);
+  const keep = MOVE.airJumps;
+  MOVE.airJumps = 1;
+  const one = jumpHeight(1), two = doubleJumpHeight();
+  MOVE.airJumps = keep;
+  for (const [i, l] of ledges.entries()) {
+    const up = l.max[1] - (i ? ledges[i - 1].max[1] : l.max[1] - 2.8);
+    assert.ok(up > one + 0.4 && up < two - 0.8, `${up}`);
+    const [x, z] = toWorld({ x: l.o[0], z: l.o[1], yaw: l.yaw }, (l.min[0] + l.max[0]) / 2, (l.min[2] + l.max[2]) / 2);
+    const sp = c.spine[nearestOnPath(c, x, z)];
+    assert.ok(Math.hypot(x - sp.x, z - sp.z) > c.width / 2 + 1.5, 'off to the side of the way');
+    for (const sw of c.swings) { const [sx, sz] = toWorld(sw.f, 0, sw.lz); assert.ok(Math.hypot(x - sx, z - sz) > 5, 'clear of the pots'); }
+  }
 });
