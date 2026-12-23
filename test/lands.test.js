@@ -163,3 +163,40 @@ test('the paths out leave the jungle on its edge, through their gates', () => {
     assert.ok(Math.hypot(ex - land.O.x, ez - land.O.z) < land.r - 2, 'the path ends inside its land');
   }
 });
+
+test('from the Falls she can walk down the river, wading or along its banks, right to the lip of the Meadow’s waterfall', async () => {
+  const { riverWalk, upperRiver } = await import('../src/upperRiver.js');
+  const { FALLS_LIP } = await import('../src/meadow.js');
+  const { Body: B } = await import('../src/physics.js');
+  const walk = riverWalk(FALLS_LIP), { pts } = upperRiver(FALLS_LIP), world = falls.world;
+  // Wading down the middle, start to end: always standing in the water, never through the bed.
+  const b = new B();
+  b.place(pts[0].x, pts[0].y + 0.5, pts[0].z);
+  let i = 0, lowest = 0;
+  for (let t = 0; t < 60 && i < pts.length - 1; t += 1 / 120) {
+    while (i < pts.length - 1 && Math.hypot(pts[i].x - b.pos.x, pts[i].z - b.pos.z) < 1) i++;
+    const dx = pts[i].x - b.pos.x, dz = pts[i].z - b.pos.z, l = Math.hypot(dx, dz) || 1;
+    b.step(1 / 120, { x: dx / l * 0.6, z: dz / l * 0.6 }, world);
+    if (b.grounded) lowest = Math.min(lowest, b.pos.y - walk.near(b.pos.x, b.pos.z).y);
+  }
+  assert.ok(i >= pts.length - 2, `she got stuck ${pts.length - i} points from the lip`);
+  assert.ok(lowest > -0.8, `she sank ${lowest.toFixed(2)} m below the water`);
+  assert.ok(walk.near(b.pos.x, b.pos.z).toLip < 2);
+  // Up on a bank, half way down: dry, above the water.
+  const p = pts[Math.floor(pts.length / 2)], q = pts[Math.floor(pts.length / 2) + 1], yaw = Math.atan2(q.x - p.x, q.z - p.z);
+  const c = new B();
+  c.place(p.x + Math.cos(yaw) * (p.half + 1), p.y + 3, p.z - Math.sin(yaw) * (p.half + 1));
+  for (let t = 0; t < 2; t += 1 / 120) c.step(1 / 120, { x: 0, z: 0 }, world);
+  assert.ok(c.grounded && c.pos.y > p.y + 0.5, `on the bank she is at ${c.pos.y.toFixed(2)}, the water at ${p.y.toFixed(2)}`);
+  // And there's room to walk there; out past the banks, there isn't.
+  assert.ok(walk.near(c.pos.x, c.pos.z).d <= walk.near(c.pos.x, c.pos.z).room);
+  assert.ok(walk.near(p.x + Math.cos(yaw) * (p.half + 6), p.z - Math.sin(yaw) * (p.half + 6)).d > walk.near(p.x, p.z).room);
+});
+
+test('the river forks: the Log Flume’s archway stands over its branch, and the main river runs on out of the basin', async () => {
+  const { FORK, FALLS_GAMES: G, RIVER } = await import('../src/fallsWorld.js');
+  const { nearLine } = await import('../src/jungleWorld.js');
+  const flume = G.find((g) => g.id === 'flume');
+  assert.ok(nearLine(FORK, flume.x, flume.z).d < 1, 'the flume is not over the branch');
+  assert.ok(nearLine(RIVER, flume.x, flume.z).d > 8, 'the flume is still over the main river');
+});

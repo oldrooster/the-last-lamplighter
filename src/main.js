@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { flyBoots } from './bootsFlight.js';
 import { Body, floorBelow, turn, toLocal, toWorld, MOVE } from './physics.js';
-import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT, LANE, keepOnDyke } from './meadow.js';
+import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT, FALLS_LIP, LANE, keepOnDyke } from './meadow.js';
+import { riverWalk } from './upperRiver.js';
 import { GAMES } from './zone.js';
 import { buildDash, DashSim, DASH } from './runner.js';
 import { buildCave } from './cave.js';
@@ -733,6 +734,14 @@ function arriveInLand(id) {
   hud();
   toast(first ? `<b>${l.name}</b>${l.first}` : `<b>${l.name}</b>`, first ? 5 : 2.5);
 }
+/** Down the river and over the lip of the Meadow's waterfall: she drops with the water into the pool below. */
+function overTheFalls() {
+  place = 'meadow';
+  setMood('meadow');
+  nearLand = null;
+  hud();
+  toast('<b>The Meadow</b>', 2.5);
+}
 /** Back along the path into the jungle. */
 function backIntoJungle() {
   place = 'jungle';
@@ -765,10 +774,34 @@ function playLand(dt) {
   cam.pitch = Math.min(1.1, Math.max(-0.15, cam.pitch + ly));
   const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   const wish = { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y };
-  if (place === 'falls' && body.pos.y < FALLS_WATER - 0.1) { wish.x *= 0.6; wish.z *= 0.6; } // wading is slower (the river, the pool's shallows)
+  // Wading is slower (the river, the pool's shallows, and down the river towards the Meadow).
+  const walk = place === 'falls' ? riverWalk(FALLS_LIP) : null, onRiver = walk?.near(body.pos.x, body.pos.z);
+  const inBasin = Math.hypot(body.pos.x - FALLS_O.x, body.pos.z - FALLS_O.z) < FALLS_R;
+  const waterHere = !walk ? -Infinity : inBasin || onRiver.d > onRiver.room ? FALLS_WATER : onRiver.y;
+  if (body.pos.y < waterHere - 0.1) { wish.x *= 0.6; wish.z *= 0.6; }
   stepBody(dt, wish, l.view.world);
   if (fromJungleMiddle(body.pos.x, body.pos.z) < LAND_BACK) return backIntoJungle();
-  l.keepIn(body.pos, body.vel);
+  if (walk) {
+    // Out of the basin, down the river: she keeps to the water and its banks. Over the lip, she's
+    // falling into the Meadow.
+    const w = walk.near(body.pos.x, body.pos.z);
+    if (Math.hypot(body.pos.x, body.pos.z) < walk.radius - 0.4 && w.toLip < 0.5) return overTheFalls();
+    if (w.d > w.room && keepInFalls({ ...body.pos }, { ...body.vel })) {
+      // (outside both: back to whichever edge is nearer)
+      const p = { ...body.pos }, v = { ...body.vel };
+      keepInFalls(p, v);
+      const toBasin = Math.hypot(p.x - body.pos.x, p.z - body.pos.z), toRiver = w.d - w.room;
+      if (toBasin <= toRiver) { Object.assign(body.pos, p); Object.assign(body.vel, v); }
+      else {
+        // (back towards the river's middle, to the edge of the room there)
+        const ux = (body.pos.x - w.x) / w.d, uz = (body.pos.z - w.z) / w.d;
+        body.pos.x -= ux * toRiver;
+        body.pos.z -= uz * toRiver;
+        const out = body.vel.x * ux + body.vel.z * uz;
+        if (out > 0) { body.vel.x -= out * ux; body.vel.z -= out * uz; }
+      }
+    }
+  } else l.keepIn(body.pos, body.vel);
   // Out of her depth in the pool: back to where she last stood.
   if (place === 'falls') {
     if (body.grounded && body.pos.y > FALLS_WATER - 0.3) Object.assign(landSafe, body.pos);

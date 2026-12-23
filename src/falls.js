@@ -10,7 +10,7 @@ import { fern, bigLeaves } from './jungle.js';
 import { nearLine } from './jungleWorld.js';
 import { landGround, cliffRing, waterSheet, motes } from './landView.js';
 import {
-  FALLS_O, R, BASE, WATER, PATH, POOL, ISLAND, GREAT_FALLS, STONES, RIVER, RIVER_HALF, RIVER_DROP, BRIDGE, FALLS_GAMES, FALLS_COINS, ARRIVE,
+  FALLS_O, R, BASE, WATER, PATH, POOL, ISLAND, GREAT_FALLS, STONES, RIVER, RIVER_HALF, RIVER_DROP, FORK, FORK_HALF, FORK_DEG, BRIDGE, FALLS_GAMES, FALLS_COINS, ARRIVE,
 } from './fallsWorld.js';
 import { smooth } from './outlands.js';
 
@@ -38,13 +38,13 @@ export function buildFalls() {
   const bridgeEnds = [[BRIDGE.x, BRIDGE.z - BRIDGE.len / 2 - 1], [BRIDGE.x, BRIDGE.z + BRIDGE.len / 2 + 1]];
   const trails = [
     [[ARRIVE.x, ARRIVE.z], [8, -12], bridgeEnds[0]],
-    [bridgeEnds[1], [14, 5.5], [FALLS_GAMES[2].x - 3.5, FALLS_GAMES[2].z + 3.2]], // (along the river's south bank, to the Log Flume)
+    [bridgeEnds[1], [11.5, 9.5], [FALLS_GAMES[2].x - 3.4, FALLS_GAMES[2].z + 1.6]], // (up the branch's bank, to the Log Flume)
     [[8, -12], [-4, -14], [FALLS_GAMES[1].x + 2.5, FALLS_GAMES[1].z + 2.5]],
     [[-4, -14], [-9, -8.5]], // (to the stepping stones)
     [bridgeEnds[1], [-6, 12], [FALLS_GAMES[0].x + 2.5, FALLS_GAMES[0].z - 0.5]],
   ];
   const nearPath = (x, z) => Math.min(nearLine(path, x, z).d, ...trails.map((t) => nearLine(t, x, z).d));
-  const nearRiver = (x, z) => nearLine(RIVER, x, z).d;
+  const nearRiver = (x, z) => Math.min(nearLine(RIVER, x, z).d, nearLine(FORK, x, z).d);
   const pool = (x, z) => Math.hypot(x - POOL.x, z - POOL.z);
 
   // --- Ground: moss and wet grass, grey rock on the steep, dark silt under the water, paths -------
@@ -68,12 +68,12 @@ export function buildFalls() {
   const pathDeg = (Math.atan2(ARRIVE.z, ARRIVE.x) * 180) / Math.PI;
   cliffRing(rocks, rand, {
     r: R + 1, ground, colors: GREYS, cap: '#4f6c42', deep: 6,
-    gaps: [[pathDeg, 7], [-3, 7.5]],
+    gaps: [[pathDeg, 7], [-3, 7.5], [FORK_DEG, 6.5]],
     height: (deg) => { const west = smooth(120, 175, Math.abs(deg)); return [9 + west * 10, 13 + west * 11]; },
   });
   cliffRing(rocks, rand, {
     r: R + 6.5, ground, colors: GREYS, cap: '#48633d', deep: 9, seg: 3, lift: 0.13,
-    gaps: [[pathDeg, 9], [-6, 9]],
+    gaps: [[pathDeg, 9], [-6, 9], [FORK_DEG + 1, 8]],
     height: (deg) => { const west = smooth(120, 175, Math.abs(deg)); return [13 + west * 12, 17 + west * 12]; },
   });
   // The lip the great waterfall pours over: a notch in the west cliff, with the stream along its top.
@@ -129,7 +129,32 @@ export function buildFalls() {
     geo.computeVertexNormals();
     scene.add(new THREE.Mesh(geo, riverMat));
   }
-  const upper = buildUpperRiver(scene, { lip: FALLS_LIP, ground: groundHeight, o: FALLS_O });
+  // The branch: a narrower ribbon, level, bearing off to the Log Flume's gap (a touch lower where
+  // it leaves the river, so the two don't fight).
+  {
+    const pts = [];
+    for (let i = 1; i < FORK.length; i++) {
+      const [ax, az] = FORK[i - 1], [bx, bz] = FORK[i], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.8);
+      for (let k = i === 1 ? 0 : 1; k <= n; k++) pts.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
+    }
+    const w = FORK_HALF + 0.7, pos = [], uv = [], idx = [];
+    let along = 0;
+    pts.forEach(([x, z], i) => {
+      const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az);
+      const nx = -(bz - az) / l, nz = (bx - ax) / l, y = WATER - 0.012;
+      if (i) along += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+      pos.push(x + nx * w, y, z + nz * w, x - nx * w, y, z - nz * w);
+      uv.push(0, along / 6, 1, along / 6);
+      if (i) { const j = i * 2; idx.push(j - 2, j, j - 1, j - 1, j, j + 1); }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    scene.add(new THREE.Mesh(geo, riverMat));
+  }
+  const upper = buildUpperRiver(scene, { lip: FALLS_LIP, ground: groundHeight, o: FALLS_O, solids }); // (its bed and banks can be walked, down to the lip)
   updates.push((t) => upper.update(t));
   const fallsGroup = new THREE.Group();
   fallsGroup.position.set(GREAT_FALLS.x, 0, GREAT_FALLS.z);

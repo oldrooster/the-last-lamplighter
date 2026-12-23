@@ -31,6 +31,10 @@ export const STONES = [
 /** The river: out of the pool, east across the basin and away through the gorge (local). */
 export const RIVER = [[-8, 0.5], [0, 2], [8, 1], [15, -1], [22, 0], [28, -1.5], [35, -5], [42, -9], [50, -12]];
 export const RIVER_HALF = 1.8;
+/** Where the river forks: a branch bears off north-east to its own gap in the cliffs, and the Log Flume (local). */
+export const FORK = [[12.5, -0.6], [16.5, 2.4], [20.5, 6.2], [24.4, 10.1], [29, 14.6], [34, 19.6]];
+export const FORK_HALF = 1.5;
+export const FORK_DEG = 22.5; // (where it goes through the ring of cliffs)
 /** How fast the river drops (metres a metre) once it is past local x = 26, on its way out down the gorge. */
 export const RIVER_DROP = 0.12;
 /** The old stone bridge over the river: its middle, and which way it runs (across the river, along z). */
@@ -40,7 +44,7 @@ export const BRIDGE = { x: 6, z: 1.3, half: 1.1, len: 8.4, rise: [0.3, 0.55, 0.7
 export const FALLS_GAMES = [
   { id: 'grotto', name: 'The Hidden Grotto', ...landEdge(R, 160) },
   { id: 'ascent', name: 'The Misty Ascent', ...landEdge(R, -128) },
-  { id: 'flume', name: 'The Log Flume', ...landEdge(R, -3), overRiver: true }, // (in the gap where the river leaves, over the water)
+  { id: 'flume', name: 'The Log Flume', ...landEdge(R, FORK_DEG), overRiver: true }, // (over the river's branch, in its own gap in the cliffs)
 ].map((g) => ({ ...g, ready: true }));
 
 /** Where she arrives (local): where the path comes over the rim, facing the pool. */
@@ -60,10 +64,13 @@ export function fallsLocal(x, z) {
   const d = Math.hypot(x, z), out = Math.max(0, d - R);
   h += Math.min(20, out * 1.5);
   // The river: a shallow channel she can wade, level banks, a gorge where it leaves.
-  const rv = nearLine(RIVER, x, z), drop = Math.max(0, rv.x - 26) * RIVER_DROP;
-  const bed = BASE - 0.95 - drop + 0.95 * smooth(RIVER_HALF * 0.5, RIVER_HALF + 0.8, rv.d);
-  if (out > 0) h = Math.min(h, bed + Math.max(0, rv.d - RIVER_HALF - 0.8) * 1.6);
-  else h = Math.min(BASE - drop + (h - BASE + drop) * smooth(2.6, 5, rv.d), bed + Math.max(0, rv.d - RIVER_HALF - 0.8) * 9);
+  // (and its branch to the Log Flume, which stays level)
+  for (const [line, half, drops] of [[RIVER, RIVER_HALF, true], [FORK, FORK_HALF, false]]) {
+    const rv = nearLine(line, x, z), drop = drops ? Math.max(0, rv.x - 26) * RIVER_DROP : 0;
+    const bed = BASE - 0.95 - drop + 0.95 * smooth(half * 0.5, half + 0.8, rv.d);
+    if (out > 0) h = Math.min(h, bed + Math.max(0, rv.d - half - 0.8) * 1.6);
+    else h = Math.min(BASE - drop + (h - BASE + drop) * smooth(2.6, 5, rv.d), bed + Math.max(0, rv.d - half - 0.8) * 9);
+  }
   // The pool: deep, right up to the foot of the waterfall's cliff.
   const dp = Math.hypot(x - POOL.x, z - POOL.z);
   h = Math.min(h, BASE - 3.6 + 3.6 * smooth(POOL.r - 3.5, POOL.r + 0.6, dp) + Math.max(0, dp - POOL.r - 0.6) * 1.5);
@@ -87,7 +94,7 @@ export const FALLS_COINS = [
   ...STONES.map((s, i) => ({ id: i, x: s.x, z: s.z, y: s.top + 0.9 })),
   { id: 3, x: ISLAND.x + 1.2, z: ISLAND.z + 1.1, y: ISLAND.top + 0.9 },
   { id: 4, x: BRIDGE.x, z: BRIDGE.z, y: BASE + 0.85 + 0.9 },
-  ...[[2, -16], [-6, -14], [16, -10], [22, 8], [13, 15], [3, 20], [-8, 22], [-14, 15], [-4, -22], [18, -18], [-22, -12]]
+  ...[[2, -16], [-6, -14], [16, -10], [19, 11], [13, 15], [3, 20], [-8, 22], [-14, 15], [-4, -22], [18, -18], [-22, -12]]
     .map(([x, z], i) => ({ id: 5 + i, x, z, y: fallsLocal(x, z) + 0.9 })),
 ];
 

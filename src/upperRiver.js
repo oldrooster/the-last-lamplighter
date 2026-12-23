@@ -3,10 +3,13 @@
 // waterfall. Both the Meadow and the Falls draw it (each place is its own scene), so from either
 // end it is the same river.
 //
-// It isn't walked on (it's out past both places' edges): it's there to be seen.
+// Wren can walk it, from the Falls: wading down the rocky bed or along the banks, and at the end,
+// over the lip with the water and down into the Meadow. `riverWalk` says where she can be and
+// how deep it is there; buildUpperRiver can add the bed and banks to a place's solids.
 import * as THREE from 'three';
 import { Batch, seeded, canvasTexture } from './build.js';
-import { FALLS_O, RIVER, WATER as FALLS_WATER, RIVER_DROP } from './fallsWorld.js';
+import { FALLS_O, RIVER, RIVER_HALF, WATER as FALLS_WATER, RIVER_DROP } from './fallsWorld.js';
+import { nearLine } from './jungleWorld.js';
 
 /** Where it leaves the Falls' own river (local x in the basin), and how much of it runs flat at the end. */
 export const JOIN_X = 30, LIP_RUN = 14;
@@ -49,6 +52,35 @@ export function upperRiver(lip) {
   return cached;
 }
 
+/**
+ * The walk down the river (world): from inside the Falls' basin, out through its gorge, down the
+ * upper river and 3 m on past the lip, over the drop. `near(x, z)` says how far (x, z) is from the
+ * river's middle, how much room there is either side to walk (the water and its banks; by the last
+ * stretch to the lip, only the water's channel), the water's height there, and how far on the lip is.
+ */
+let walk = null;
+export function riverWalk(lip) {
+  if (walk) return walk;
+  const { pts, total } = upperRiver(lip), [ux, uz] = lip.out;
+  const basin = RIVER.filter(([x]) => x >= 20 && x < JOIN_X).map(([x, z]) => [x + FALLS_O.x, z + FALLS_O.z]);
+  const line = [...basin, ...pts.map((p) => [p.x, p.z]), [lip.x - ux * 3, lip.z - uz * 3]];
+  let length = 0, basinLen = 0;
+  for (let i = 1; i < line.length; i++) { length += Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]); if (i === basin.length) basinLen = length; }
+  const near = (x, z) => {
+    const n = nearLine(line, x, z), along = n.t * length - basinLen;
+    if (along < 0) { // (still in the Falls' own gorge)
+      const lx = n.x - FALLS_O.x;
+      return { d: n.d, x: n.x, z: n.z, room: RIVER_HALF + 1.6, y: FALLS_WATER - Math.max(0, lx - 26) * RIVER_DROP, toLip: total - along };
+    }
+    let i = 0;
+    while (i < pts.length - 1 && pts[i + 1].along < along) i++;
+    const p = pts[i], toLip = total - along;
+    return { d: n.d, x: n.x, z: n.z, room: toLip > LIP_RUN ? p.half + 1.9 : p.half + 0.2, y: p.y, toLip };
+  };
+  walk = { line, near, radius: Math.hypot(lip.x, lip.z) };
+  return walk;
+}
+
 /** Light streaks on water, to slide along it. */
 function streaks(seed) {
   const rand = seeded(seed);
@@ -66,8 +98,16 @@ function streaks(seed) {
  * a rocky channel under and beside it. `ground(x, z)` is the world's ground (world x, z).
  * `skipBanksNear`: no banks this close to the lip (where the Meadow's own cliff already makes them).
  */
-export function buildUpperRiver(parent, { lip, ground, o = { x: 0, z: 0 }, skipBanksNear = 0, seed = 5 }) {
+export function buildUpperRiver(parent, { lip, ground, o = { x: 0, z: 0 }, skipBanksNear = 0, seed = 5, solids = null }) {
   const { pts } = upperRiver(lip), rand = seeded(seed), b = new Batch();
+  // To walk on (local to `o`): the river's bed under the water, right to the lip, in short lengths.
+  if (solids) {
+    for (let s = 0; s < pts.length - 1; s += 2) {
+      const p = pts[s], c = pts[Math.min(pts.length - 1, s + 2)], len = Math.hypot(c.x - p.x, c.z - p.z);
+      const yaw = Math.atan2(c.x - p.x, c.z - p.z), mx = (p.x + c.x) / 2 - o.x, mz = (p.z + c.z) / 2 - o.z, w = p.half + 0.2;
+      solids.push({ kind: 'box', min: [-w, p.y - 6, -len / 2 - 0.1], max: [w, Math.max(p.y, c.y) - 0.45, len / 2 + (c.toLip < 0.5 ? 0 : 0.1)], o: [mx, mz], yaw, look: 'riverbed' });
+    }
+  }
   // --- The water: a ribbon along the middle line ---
   const tex = streaks(seed);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -103,6 +143,8 @@ export function buildUpperRiver(parent, { lip, ground, o = { x: 0, z: 0 }, skipB
       const bx = x + Math.cos(yaw) * off, bz = z - Math.sin(yaw) * off; // (across the river: local x)
       const low = lowest - (side > 0 ? 0.1 : 0.2);
       b.as('stone').add(new THREE.BoxGeometry(1.9, top - low, 3.1).translate(0, (top - low) / 2, 0), greys[(n + side + 4) % 4], bx, low, bz, yaw + side * 0.03);
+      // (the banks can be walked along, until the last stretch to the lip, where the cliff closes in)
+      if (solids && p.toLip > LIP_RUN) solids.push({ kind: 'box', min: [-0.95, low, -1.55], max: [0.95, top, 1.55], o: [bx, bz], yaw: yaw + side * 0.03, look: 'bank' });
       // A wider foot under it, so it reads as a ridge of rock, not a wall.
       const foot = p.y - 1.4 - k * 0.07, fx = x + Math.cos(yaw) * side * (p.half + 2.4), fz = z - Math.sin(yaw) * side * (p.half + 2.4);
       const flow = lowest - (side > 0 ? 0.3 : 0.4);
