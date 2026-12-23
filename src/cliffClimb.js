@@ -23,31 +23,35 @@ const faceAt = (a) => naturalEdge(a) + 1; // (as meadow.js: she stops 1 m short 
  * Where everything goes. Each piece has a frame on the cliff face ({ x, z, yaw }: local x runs
  * along the face, local +z points out of the rock towards the Meadow), and a top height.
  */
-export function climbLayout(groundAt) {
-  const r = faceAt(CLIMB.middle), span = (CLIMB.ledges - 1) * CLIMB.along + 3 + CAVE.half * 2 + CAVE.wall * 2;
+export function climbLayout(groundAt, opts = {}) {
+  const C = { ...CLIMB, ...opts }, face = opts.faceAt ?? faceAt;
+  const r = face(C.middle), span = (C.ledges - 1) * C.along + 3 + CAVE.half * 2 + CAVE.wall * 2;
   const frame = (along) => {
-    const a = (CLIMB.middle * Math.PI) / 180 + (along - span / 2) / r, rr = faceAt((a * 180) / Math.PI);
+    const a = (C.middle * Math.PI) / 180 + (along - span / 2) / r, rr = face((a * 180) / Math.PI);
     return { x: Math.cos(a) * rr, z: Math.sin(a) * rr, yaw: -a - Math.PI / 2, a };
   };
   // The ground at the foot, under the first ledge.
   const f0 = frame(0), inward = (f, d) => [f.x - Math.cos(f.a) * d, f.z - Math.sin(f.a) * d];
   const base = groundAt(...inward(f0, 2));
   const ledges = [];
-  for (let i = 0; i < CLIMB.ledges; i++) {
-    const last = i === CLIMB.ledges - 1;
+  for (let i = 0; i < C.ledges; i++) {
+    const last = i === C.ledges - 1;
     // (the last is wider and sticks out further, a landing in front of the cave)
-    ledges.push({ ...frame(i * CLIMB.along + (last ? 0.25 : 0)), top: base + CLIMB.rise * (i + 1), half: last ? 1.5 : 1.25, out: last ? 5.6 : OUT });
+    ledges.push({ ...frame(i * C.along + (last ? 0.25 : 0)), top: base + C.rise * (i + 1), half: last ? 1.5 : 1.25, out: last ? 5.6 : OUT });
   }
   const top = ledges[ledges.length - 1];
-  const cave = { ...frame((CLIMB.ledges - 1) * CLIMB.along + 0.25 + 1.5 + 0.15 + CAVE.half + CAVE.wall), floor: top.top, ...CAVE };
+  const cave = { ...frame((C.ledges - 1) * C.along + 0.25 + 1.5 + 0.15 + CAVE.half + CAVE.wall), floor: top.top, ...CAVE };
   const [hx, hz] = inward(cave, 1 + 1.1); // the heart: towards the back of the cave
   return { base, ledges, cave, heart: { x: hx, y: cave.floor + 1.1, z: hz } };
 }
 
-/** Draws the ledges and the cave, and adds their solids. Returns the heart, to show and hide. */
-export function buildClimb(groundAt, solids) {
-  const plan = climbLayout(groundAt), rand = seeded(91), b = new Batch();
-  const greys = ['#7b7670', '#6e6a64', '#857f76'];
+/**
+ * Draws the ledges and the cave, and adds their solids. Returns the heart, to show and hide.
+ * `opts` can move it (climbLayout's), recolour it (`greys`, `moss`, `dark`), and leave out the door.
+ */
+export function buildClimb(groundAt, solids, opts = {}) {
+  const plan = climbLayout(groundAt, opts), rand = seeded(opts.seed ?? 91), b = new Batch();
+  const greys = opts.greys ?? ['#7b7670', '#6e6a64', '#857f76'], mossCol = opts.moss ?? ['#56743f', '#4d6a40'], dark = opts.dark ?? ['#1c1a18', '#2a2724', '#24211f'];
   /** A box in a piece's frame: x0..x1 along the face, y0..y1, z0..z1 out from it. */
   const box = (f, [x0, x1], [y0, y1], [z0, z1], color, solid = true) => {
     const c = Math.cos(f.yaw), s = Math.sin(f.yaw), mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
@@ -61,25 +65,25 @@ export function buildClimb(groundAt, solids) {
     // (under it, a wedge of rock bracing it against the cliff)
     box(l, [-l.half + 0.2, l.half - 0.2], [l.top - 1.9, l.top - 0.76], [-0.8, l.out * 0.45], greys[(i + 1) % 3], false);
     b.as('moss');
-    box(l, [-l.half - 0.05, l.half + 0.05], [l.top - 0.15, l.top], [-0.75, l.out + 0.05], '#56743f');
+    box(l, [-l.half - 0.05, l.half + 0.05], [l.top - 0.15, l.top], [-0.75, l.out + 0.05], mossCol[0]);
     solids.push({ kind: 'box', o: [l.x, l.z], yaw: l.yaw, min: [-l.half, l.top - 1.9, -0.8], max: [l.half, l.top - 0.15, l.out] });
   });
 
   // The cave: a hump of rock bulging out of the cliff, with a dark hollow in it.
   const c = plan.cave, y = c.floor, inner = 1, mouth = inner + c.deep, W = c.half + c.wall;
   b.as('stone');
-  box(c, [-W + 0.05, W - 0.05], [y - 1.6, y - 0.08], [-0.86, mouth + c.porch], '#6e6a64'); // floor and front step
-  box(c, [-W, -c.half], [y - 0.1, y + c.tall + 0.05], [-0.8, mouth + 0.3], '#7b7670'); // walls
-  box(c, [c.half, W], [y - 0.1, y + c.tall + 0.05], [-0.8, mouth + 0.3], '#736d66');
-  box(c, [-W - 0.1, W + 0.1], [y + c.tall, y + c.tall + 1.3], [-0.74, mouth + 0.45], '#857f76'); // roof
-  box(c, [-c.half - 0.05, c.half + 0.05], [y - 0.12, y + c.tall + 0.02], [-0.68, inner], '#1c1a18'); // back wall, in shadow
+  box(c, [-W + 0.05, W - 0.05], [y - 1.6, y - 0.1], [-0.86, mouth + c.porch], greys[1]); // floor and front step (a touch below the top ledge's rock, so they never meet level)
+  box(c, [-W, -c.half], [y - 0.1, y + c.tall + 0.05], [-0.8, mouth + 0.3], greys[0]); // walls
+  box(c, [c.half, W], [y - 0.1, y + c.tall + 0.05], [-0.8, mouth + 0.3], greys[3] ?? '#736d66');
+  box(c, [-W - 0.1, W + 0.1], [y + c.tall, y + c.tall + 1.3], [-0.74, mouth + 0.45], greys[2]); // roof
+  box(c, [-c.half - 0.05, c.half + 0.05], [y - 0.12, y + c.tall + 0.02], [-0.68, inner], dark[0]); // back wall, in shadow
   // Inside, darker rock lining the walls and roof (set in a little, so no faces line up).
   b.as('plain');
-  for (const sx of [-1, 1]) box(c, sx < 0 ? [-c.half, -c.half + 0.04] : [c.half - 0.04, c.half], [y - 0.06, y + c.tall - 0.03], [inner + 0.03, mouth + 0.27], '#2a2724', false);
-  box(c, [-c.half + 0.03, c.half - 0.03], [y + c.tall - 0.05, y + c.tall - 0.01], [inner + 0.03, mouth + 0.42], '#24211f', false);
+  for (const sx of [-1, 1]) box(c, sx < 0 ? [-c.half, -c.half + 0.04] : [c.half - 0.04, c.half], [y - 0.06, y + c.tall - 0.03], [inner + 0.03, mouth + 0.27], dark[1], false);
+  box(c, [-c.half + 0.03, c.half - 0.03], [y + c.tall - 0.05, y + c.tall - 0.01], [inner + 0.03, mouth + 0.42], dark[2], false);
   b.as('moss');
-  box(c, [-W - 0.18, W + 0.18], [y + c.tall + 1.28, y + c.tall + 1.5], [-0.7, mouth + 0.55], '#4d6a40', false);
-  box(c, [-W - 0.05, W + 0.05], [y - 0.14, y], [mouth + 0.32, mouth + c.porch + 0.05], '#56743f');
+  box(c, [-W - 0.18, W + 0.18], [y + c.tall + 1.28, y + c.tall + 1.5], [-0.7, mouth + 0.55], mossCol[1], false);
+  box(c, [-W - 0.05, W + 0.05], [y - 0.14, y], [mouth + 0.32, mouth + c.porch + 0.05], mossCol[0]);
   // A few rocks on the hump, for a rough outline.
   b.as('stone');
   for (let i = 0; i < 5; i++) {
@@ -91,7 +95,8 @@ export function buildClimb(groundAt, solids) {
   // A stone door across the cave's mouth, with three round hollows in it: one lights for each
   // secret ember found. With all three lit, it sinks into the floor.
   const door = new THREE.Group(), doorSolid = { kind: 'box', o: [c.x, c.z], yaw: c.yaw, min: [-c.half, y - 0.1, mouth - 0.05], max: [c.half, y + c.tall, mouth + 0.25] };
-  solids.push(doorSolid);
+  if (opts.door === false) { doorSolid.off = true; door.visible = false; } // (no door: the cave stands open)
+  else solids.push(doorSolid);
   const slab = new THREE.Mesh(new THREE.BoxGeometry(c.half * 2 - 0.06, c.tall - 0.04, 0.26), new THREE.MeshStandardMaterial({ color: '#8a847a', roughness: 0.9 }));
   slab.position.y = c.tall / 2;
   door.add(slab);

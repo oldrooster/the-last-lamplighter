@@ -9,9 +9,10 @@ import { archway, greatLantern, groundHeight } from './meadow.js';
 import { nearLine } from './jungleWorld.js';
 import { landGround, cliffRing, motes } from './landView.js';
 import {
-  BAD_O, R, BASE, PATH, MESA, MESA_TOP, HOODOOS, ARCH, BONES, WASH, MINE, BAD_GAMES, BAD_COINS, ARRIVE, mesaSolids,
+  BAD_O, R, BASE, PATH, MESA, MESA_TOP, HOODOOS, ARCH, BONES, WASH, MINE, BAD_GAMES, BAD_COINS, ARRIVE, HEART_CLIMB, mesaSolids,
 } from './badlandsWorld.js';
 import { smooth } from './outlands.js';
+import { buildClimb } from './cliffClimb.js';
 
 const tilt = (x, z, i) => ((Math.abs(Math.sin(x * 12.9898 + z * 78.233 + i * 37.719) * 43758.5453) % 1) - 0.5) * 0.1;
 export const BANDS = ['#a8502e', '#c46c3c', '#d99c64', '#9a4426', '#e2b483', '#b45a32'];
@@ -86,7 +87,7 @@ export function buildBadlands() {
   // Boulders along the foot of the cliffs.
   for (let i = 0; i < 36; i++) {
     const a = rand() * Math.PI * 2, d = R - 0.5 + rand() * 1.4, x = Math.cos(a) * d, z = Math.sin(a) * d, deg = (a * 180) / Math.PI;
-    if (Math.abs(((deg - pathDeg + 540) % 360) - 180) < 9 || BAD_GAMES.some((g) => Math.hypot(x - g.x, z - g.z) < 4)) continue;
+    if (Math.abs(((deg - pathDeg + 540) % 360) - 180) < 9 || Math.abs(((deg - HEART_CLIMB.middle + 540) % 360) - 180) < 16 || BAD_GAMES.some((g) => Math.hypot(x - g.x, z - g.z) < 4)) continue;
     const s = 0.6 + rand() * 1.1;
     rocks.as('stone').add(new THREE.DodecahedronGeometry(s, 0).scale(1.3, 0.75, 1.1).rotateY(rand() * 6).rotateX(tilt(x, z, i)), REDS[i % REDS.length], x, ground(x, z) + s * 0.2, z);
     solids.push({ kind: 'cyl', x, z, r: s * 1.15, bottom: -50, top: ground(x, z) + s * 0.8 });
@@ -100,6 +101,14 @@ export function buildBadlands() {
     rocks.as('stone').add(new THREE.DodecahedronGeometry(s, 0).scale(1.2, 0.8, 1).rotateY(rand() * 6).rotateX(tilt(x, z, i + 50)), REDS[(i + 1) % REDS.length], x, ground(x, z) + s * 0.25, z);
   }
   scene.add(rocks.mesh({}, 'badlands cliffs'));
+
+  // --- The second heart: up three ledges of banded rock behind the tallest hoodoo, in a hollow -----
+  const climb = buildClimb(ground, solids, {
+    ...HEART_CLIMB, door: false, seed: 23,
+    greys: ['#a4502e', '#9a4426', '#b65e36', '#9c4a2c'], moss: ['#c99a62', '#b9824a'], dark: ['#2a1610', '#3a2018', '#321c14'],
+  });
+  scene.add(climb.rock, climb.heart);
+  updates.push((t, dt) => climb.update(t, dt));
 
   // --- The great mesa: banded rock, its stair winding up, the great lantern on top -----------------
   const mb = new Batch(), ms = mesaSolids();
@@ -285,6 +294,7 @@ export function buildBadlands() {
     world: { solids, groundAt: groundHeight },
     coins,
     entrances,
+    climb, // (the second heart's climb: its plan is in the basin's own measurements)
     update(t, dt) {
       for (const u of updates) u(t, dt);
       for (const cn of coins) if (cn.mesh.visible) { cn.mesh.rotation.y = t * 2.4 + cn.x; cn.mesh.position.y = cn.y + Math.sin(t * 2 + cn.z) * 0.08; }

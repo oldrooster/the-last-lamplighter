@@ -266,6 +266,7 @@ for (const c of falls.coins) if (save.fallsCoins.includes(c.id)) c.mesh.visible 
 for (const c of badlands.coins) if (save.badCoins.includes(c.id)) c.mesh.visible = false;
 if (save.fallsOpen) jungle.gates.falls.unlock(true);
 if (save.badOpen) jungle.gates.badlands.unlock(true);
+badlands.climb.show(!save.badHeart);
 for (const i of save.fenLit) fen.lightPost(i);
 if (save.gateOpen) meadow.gate.unlock(true);
 if (save.westOpen) meadow.west.unlock(true);
@@ -833,6 +834,23 @@ function playLand(dt) {
     }
   }
   const lp = { x: body.pos.x - l.O.x, z: body.pos.z - l.O.z };
+  // The Badlands' hidden heart, in its hollow up the cliff.
+  if (place === 'badlands' && !save.badHeart && !bootsFx) {
+    const ht = badlands.climb.plan.heart;
+    if (Math.hypot(lp.x - ht.x, lp.z - ht.z) < 1.3 && Math.abs(body.pos.y + 0.7 - ht.y) < 1.4) {
+      save.badHeart = true;
+      persist();
+      sfx.swish();
+      bootsFx = flyBoots(meadow.scene, badlands.climb.take(), {
+        up: 1.9, land: 0.95,
+        onTop: () => sfx.ember(),
+        onLand: () => {
+          sfx.checkpoint();
+          toast(`<b>An extra heart!</b>Wren now has ${maxHearts(save)} hearts in every game.`, 4, true);
+        },
+      });
+    }
+  }
   for (const c of l.view.coins) {
     if (c.mesh.visible && Math.hypot(lp.x - c.x, lp.z - c.z) < 0.95 && Math.abs(body.pos.y + 0.7 - c.y) < 1.2) {
       c.mesh.visible = false;

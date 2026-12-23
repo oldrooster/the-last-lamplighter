@@ -1,8 +1,8 @@
 // Embers, saving, and what opens what. No three.js in here, so it can be unit tested.
 
 export const HEARTS = 4;
-/** Hearts at the start of every game: one more once she has found the heart in the cliff cave. */
-export const maxHearts = (save) => HEARTS + (save.heart ? 1 : 0);
+/** Hearts at the start of every game: one more for each hidden heart she has found (the Meadow's cliff cave, the Badlands' hollow). */
+export const maxHearts = (save) => HEARTS + (save.heart ? 1 : 0) + (save.badHeart ? 1 : 0);
 export const GATE_EMBERS = 3; // embers needed to open the Meadow gate
 export const WEST_EMBERS = 9; // and the West Gate, at the end of the path west
 export const FALLS_EMBERS = 15; // and the jungle's gate south, up to the Misty Falls
@@ -32,6 +32,7 @@ export const freshSave = () => ({
   boots: false, // Hazel's Boots, from her boathouse: a second jump in mid-air
   heartDoor: false, // the stone door on the cliff cave has opened (3 secret embers)
   heart: false, // the heart in the little cave up the cliff behind the cottage: one more heart, for good
+  badHeart: false, // the heart hidden in a hollow up the Badlands' cliffs: another, for good
   fenCoins: [], // the Lantern Fen's flame coins picked up
   jungleCoins: [], // the Tangled Jungle's flame coins picked up
   fallsOpen: false, // the jungle's gate to the Misty Falls

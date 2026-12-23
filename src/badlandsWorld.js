@@ -30,6 +30,12 @@ export const ARCH = { x: 12, z: -18, yaw: 0.5, span: 3.4, leg: 1.1, top: BASE + 
 export const BONES = { x: -14, z: 4, yaw: -0.4, ribs: 6, len: 7 };
 /** The dry wash: a shallow bed of pale stones where a stream ran, long ago (local). */
 export const WASH = [[-44, -22], [-28, -14], [-18, -1], [-6, 11], [8, 9], [20, 15], [34, 26], [46, 30]];
+/**
+ * The second heart: hidden up the cliff in the far south-west of the basin, behind the tallest
+ * hoodoo, on the side of the mesa away from where she comes in. Three ledges up the banded rock, each
+ * a double jump, and a hollow in the cliff at the top with the heart in it. Nothing points to it.
+ */
+export const HEART_CLIMB = { middle: 206, ledges: 3, faceAt: () => R + 1 };
 /** The old mine: rails out of the cliff by its archway, and a cart. */
 export const MINE = { x: -23.5, z: 4.6 };
 
@@ -95,7 +101,7 @@ export const BAD_COINS = (() => {
     ...low.map(top),
     { x: ARCH.x, z: ARCH.z, y: badLocal(ARCH.x, ARCH.z) + 0.9 },
     { x: BONES.x, z: BONES.z, y: badLocal(BONES.x, BONES.z) + 0.9 },
-    ...[[3, 25], [-8, 25], [-25, -14], [20, -10], [-26, 12], [26, 2], [12, -26], [-14, -23], [0, 9]]
+    ...[[3, 25], [-8, 25], [-22, -16], [20, -10], [-26, 12], [26, 2], [12, -26], [-14, -23], [0, 9]]
       .map(([x, z]) => ({ x, z, y: badLocal(x, z) + 0.9 })),
   ].map((c, id) => ({ id, ...c }));
 })();
