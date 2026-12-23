@@ -33,7 +33,7 @@ export const STREAM_HALF = 1.5, WATER = BASE - 0.12;
 /** The cliff dwellings: a hollow in the south-east wall, with little houses of mud brick in it. */
 export const DWELLINGS = { deg: 62, rooms: 5 };
 
-const READY = new Set(['dwellings']); // (the games built so far)
+const READY = new Set(['dwellings', 'rapids']); // (the games built so far)
 /** The games' archways, round the edge (local). */
 export const CANYON_GAMES = [
   { id: 'dwellings', name: 'The Cliff Dwellings', ...landEdge(R, 22) },
