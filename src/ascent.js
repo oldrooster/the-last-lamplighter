@@ -22,12 +22,17 @@ function boxAt(s) {
 
 export function buildAscent(course) {
   const scene = new THREE.Scene(), rand = seeded(41), b = new Batch(), updates = [];
-  scene.fog = new THREE.FogExp2('#b2c5c7', 0.022);
+  scene.fog = new THREE.FogExp2('#b2c5c7', 0.016);
   scene.background = new THREE.Color('#b2c5c7');
   const hemi = new THREE.HemisphereLight('#e6f2f2', '#3c4c48', 1.35);
   scene.add(hemi);
   const sun = sunLight(scene);
   const len = course.length, top = course.finish.y, endZ = course.finish.z;
+  // Seen from the side: the cliff is always on the far side, whichever way a stretch of the zig-zag
+  // runs. `beside(p, lx)` is lx across from p towards the camera (negative: towards the cliff).
+  const across = { yaw: course.sideYaw ?? 0 };
+  const beside = (p, lx, lz = 0) => { const [x, z] = toWorld({ x: p.x, z: p.z, yaw: p.yaw ?? 0 }, 0, lz); return toWorld({ x, z, ...across }, lx, 0); };
+  const sp0 = course.spine, zs = sp0.map((p) => p.z), midZ = (Math.min(...zs) + Math.max(...zs)) / 2;
 
   // --- Ledges and paths: blocks of rock, capped with moss, grass or wet stone -----------------
   let nth = 0;
@@ -36,9 +41,12 @@ export function buildAscent(course) {
     const { x, z, w, d, top: y } = boxAt(s), lift = (nth++ % 3) * 0.012;
     if (s.look === 'path' || s.look === 'ledgeRock') {
       const wet = !!s.slick;
-      b.as('stone').add(new THREE.BoxGeometry(w, 3, d).translate(0, -1.5, 0), (wet ? WET : ROCK)[nth % (wet ? 3 : 4)], x, y - 0.02 + lift, z, s.yaw);
+      // (as thick as the rock really is: on the zig-zag, one stretch runs close above another; a column goes right down)
+      const deep = Math.min(3, y - s.min[1]), cone = Math.min(3, deep * 1.2);
+      b.as('stone').add(new THREE.BoxGeometry(w, deep, d).translate(0, -deep / 2, 0), (wet ? WET : ROCK)[nth % (wet ? 3 : 4)], x, y - 0.02 + lift, z, s.yaw);
       // Under it, the rock juts out of the cliff, narrowing as it goes down.
-      b.add(new THREE.ConeGeometry(Math.min(w, d) * 0.55, 3, 6).rotateX(Math.PI).translate(0, -4.4, 0), ROCK[(nth + 1) % 4], x - 0.3, y + lift, z, rand() * 6);
+      if (deep < 2.5) b.add(new THREE.ConeGeometry(Math.min(w, d) * 0.35, cone, 6).rotateX(Math.PI).translate(0, -deep - cone / 2 + 0.05, 0), ROCK[(nth + 1) % 4], x - 0.8, y + lift, z, rand() * 6);
+      else b.add(new THREE.ConeGeometry(Math.min(w, d) * 0.55, 3, 6).rotateX(Math.PI).translate(0, -deep - 1.4, 0), ROCK[(nth + 1) % 4], x - 0.3, y + lift, z, rand() * 6);
       if (wet) {
         // Puddles and a sheen of water over it.
         b.as('plain').add(new THREE.BoxGeometry(w - 0.4, 0.04, d - 0.4), '#9fb8c0', x, y + 0.0 + lift, z, s.yaw + 0.004);
@@ -58,7 +66,7 @@ export function buildAscent(course) {
   const sp = course.spine;
   for (let i = 0; i < sp.length; i += 6) {
     const p = sp[i], h = 9 + ((i / 6) % 13) * 0.46 + rand() * 0.03; // (neighbours' tops all differ)
-    const [x, z] = toWorld(p, -course.width / 2 - 2.6 - rand() * 0.8, 0);
+    const [x, z] = beside(p, -course.width / 2 - 2.6 - rand() * 0.8);
     const deep = 10 + (i % 7) * 0.13; // (bottoms at different depths, so none share a face)
     b.as('stone').add(new THREE.BoxGeometry(4.2 + rand() * 1.2, h + deep, 3.2 + rand()).translate(0, (h + deep) / 2 - deep, 0), ROCK[Math.floor(rand() * 4)], x, p.y, z, (rand() - 0.5) * 0.3);
     if (rand() < 0.6) b.as('moss').add(new THREE.DodecahedronGeometry(0.6 + rand() * 0.5, 0).scale(1.2, 0.5, 1.3), '#577a45', x + 2, p.y + 2 + rand() * 6, z, rand() * 6);
@@ -66,8 +74,8 @@ export function buildAscent(course) {
   }
   // Firs on top of the cliff, against the sky, and on the rim above the finish.
   for (let i = 0; i < sp.length; i += 9) {
-    const p = sp[i], [x, z] = toWorld(p, -course.width / 2 - 5 - rand() * 4, (rand() - 0.5) * 3);
-    if (rand() < 0.6) firTree(b, rand, x, p.y + 15 + rand() * 4, z, 1.2 + rand() * 0.5);
+    const p = sp[i], [x, z] = beside(p, -course.width / 2 - 5 - rand() * 4, (rand() - 0.5) * 3);
+    if (p.y > top - 9 && rand() < 0.6) firTree(b, rand, x, p.y + 15 + rand() * 4, z, 1.2 + rand() * 0.5); // (on the rim, above the last stretches)
   }
   for (let k = 0; k < 6; k++) firTree(b, rand, -4 - rand() * 6, top, endZ - 6 - rand() * 8, 1.1 + rand() * 0.6);
 
@@ -75,13 +83,13 @@ export function buildAscent(course) {
   const flows = [];
   const great = waterSheet(28, top + 14, -8, 3);
   great.mesh.rotation.y = Math.PI / 2;
-  great.mesh.position.set(-22, 0, -len * 0.45);
+  great.mesh.position.set(-22, 0, midZ);
   scene.add(great.mesh);
   flows.push(great);
   b.as('stone');
-  for (const side of [-1, 1]) b.add(new THREE.BoxGeometry(6, top + 30, 10).translate(0, (top + 30) / 2 - 10, 0), ROCK[1], -24, 0, -len * 0.45 + side * 18, side * 0.1);
+  for (const side of [-1, 1]) b.add(new THREE.BoxGeometry(6, top + 30, 10).translate(0, (top + 30) / 2 - 10, 0), ROCK[1], -24, 0, midZ + side * 18, side * 0.1);
   const sprayFx = course.sprays.map((g) => {
-    const [x, z] = toWorld(g.f, -course.width / 2 - 0.6, -g.len / 2), y = course.spine[Math.min(sp.length - 1, Math.round(g.from * 2))].y;
+    const [x, z] = beside(g.f, -course.width / 2 - 0.6, -g.len / 2), y = (course.spine.find((q) => q.dist >= g.from) ?? course.spine[course.spine.length - 1]).y;
     const sheet = waterSheet(Math.min(6, g.len * 0.6), y + 16, y - 8, 0.8);
     sheet.mesh.rotation.y = Math.PI / 2;
     sheet.mesh.position.set(x - 0.2, 0, z);
@@ -150,14 +158,14 @@ export function buildAscent(course) {
   });
   const checkpoints = course.checkpoints.map((cp) => {
     if (cp.start) return null;
-    const g = stoneLantern(), [x, z] = toWorld(cp, -(course.width / 2 - 0.5), 0);
+    const g = stoneLantern(), [x, z] = beside(cp, -(course.width / 2 - 0.5));
     g.position.set(x, cp.y, z);
     scene.add(g);
     return g;
   });
   const cpLight = new THREE.PointLight('#ffad5c', 0, 12, 1.6);
   scene.add(cpLight);
-  const fin = course.finish, [lx, lz] = toWorld(fin.f, -(course.width / 2 + 0.4), -8);
+  const fin = course.finish, [lx, lz] = beside(fin.f, -(course.width / 2 + 0.4), -8);
   const dead = greatLantern(false), lit = greatLantern(true);
   for (const g of [dead, lit]) { g.position.set(lx, fin.y, lz); scene.add(g); }
   lit.visible = false;
@@ -175,6 +183,14 @@ export function buildAscent(course) {
   const secret = emberMesh('#ff5a3a');
   secret.position.set(course.secret.x, course.secret.y, course.secret.z);
   scene.add(secret);
+  // A thread of water falls down the cliff in front of the secret ledge, hiding it.
+  if (course.secret.behindWater) {
+    const veil = waterSheet(3.6, course.secret.y + 14, course.secret.y - 6, 0.5), [vx, vz] = beside(course.secret, course.width / 2 - 0.6);
+    veil.mesh.rotation.y = Math.PI / 2;
+    veil.mesh.position.set(vx, 0, vz);
+    scene.add(veil.mesh);
+    flows.push(veil);
+  }
 
   const view = {
     scene,
@@ -218,7 +234,7 @@ export function buildAscent(course) {
     setTime(day) {
       this.day = day;
       const p = day
-        ? { fog: '#b2c5c7', density: 0.022, hemi: ['#e6f2f2', '#3c4c48', 1.35], sun: ['#fff1d6', 1.5], exposure: 1.0 }
+        ? { fog: '#b2c5c7', density: 0.016, hemi: ['#e6f2f2', '#3c4c48', 1.35], sun: ['#fff1d6', 1.5], exposure: 1.0 }
         : { fog: '#22303a', density: 0.03, hemi: ['#6f86a6', '#141c20', 0.8], sun: ['#a9bde0', 0.5], exposure: 1.15 };
       scene.fog.color.set(p.fog);
       scene.fog.density = p.density * (this.cleared ? 0.65 : 1);

@@ -20,8 +20,15 @@ function centre(s) {
 /** A point `d` metres further along the path than spine point `i`. */
 const along = (course, i, d) => course.spine[Math.min(course.spine.length - 1, Math.max(0, i + Math.round(d * 2)))];
 
-export function botRun(level, limit = 300) {
+export function botRun(level, limit = 300, { boots = false } = {}) {
+  const keepJumps = MOVE.airJumps;
+  MOVE.airJumps = boots ? 1 : 0;
+  try { return botRunning(level, limit, boots); } finally { MOVE.airJumps = keepJumps; }
+}
+function botRunning(level, limit, boots) {
   const course = buildCourse(level), sim = new CourseSim(course), body = new Body();
+  const reach = boots ? 4.2 : 2.2; // (how high it will try to land: with the Boots, two jumps)
+  let twice = false; // (this jump needs the second, in mid-air)
   const start = course.checkpoints[0];
   body.place(start.x, start.y, start.z);
   let t = 0, waiting = 0, hold = 0, target = null, at = 0, ground = start.y;
@@ -30,14 +37,18 @@ export function botRun(level, limit = 300) {
   /** What to stand on near the path, d metres ahead: the solid nearest the middle there. */
   const footAt = (d, y) => {
     const sp = along(course, at, d);
-    let best = null, bd = 2.6;
+    let best = null, bd = 2.6, under = null;
     for (const s of steps) {
-      if (s.off || topOf(s) > y + 2.2 || topOf(s) < y - 2.5) continue; // (not a floor far below, in the mill)
-      if (s.kind === 'box' && toLocal({ x: s.o[0], z: s.o[1], yaw: s.yaw }, sp.x, sp.z).every((v, k) => v >= [s.min[0], s.min[2]][k] - 0.3 && v <= [s.max[0], s.max[2]][k] + 0.3)) return s;
+      if (s.off || topOf(s) > y + reach || topOf(s) < y - 2.5 || s.hidden) continue; // (not a floor far below, in the mill)
+      // (on a zig-zag one stretch runs over another: the one nearest the path's own height there)
+      if (s.kind === 'box' && toLocal({ x: s.o[0], z: s.o[1], yaw: s.yaw }, sp.x, sp.z).every((v, k) => v >= [s.min[0], s.min[2]][k] - 0.3 && v <= [s.max[0], s.max[2]][k] + 0.3)) {
+        if (!under || Math.abs(topOf(s) - sp.y) < Math.abs(topOf(under) - sp.y)) under = s;
+        continue;
+      }
       const [cx, cz] = centre(s), dd = Math.hypot(cx - sp.x, cz - sp.z);
       if (dd < bd) { bd = dd; best = s; }
     }
-    return best;
+    return under ?? best;
   };
 
   while (t < limit) {
@@ -51,7 +62,7 @@ export function botRun(level, limit = 300) {
     }
     const p = body.pos;
     if (p.y < course.killY) return { finished: false, fell: true, dist: course.spine[at].dist, t };
-    at = nearestOnPath(course, p.x, p.z, at);
+    at = nearestOnPath(course, p.x, p.z, at, p.y);
     const here = course.spine[at];
     if (here.dist >= course.finish.dist) return { finished: true, t };
     if (course.lever && here.dist > course.lever.dist) sim.power();
@@ -60,7 +71,7 @@ export function botRun(level, limit = 300) {
     else if (p.y < ground - 4) return { finished: false, fell: true, dist: here.dist, t };
 
     // Head for the next thing to stand on, in the path's frame.
-    const yaw = along(course, at, 2).yaw, frame = { x: p.x, z: p.z, yaw };
+    const ahead2 = along(course, at, 2).yaw, yaw = Math.cos(ahead2 - here.yaw) < 0 ? here.yaw : ahead2, frame = { x: p.x, z: p.z, yaw }; // (not round a switchback until it is up on it)
     const next = footAt(2.2, p.y) ?? footAt(0.8, p.y);
     const aim = target ? centre(target) : next ? centre(next) : [here.x, here.z];
     const [ax] = toLocal(frame, aim[0], aim[1]);
@@ -79,7 +90,7 @@ export function botRun(level, limit = 300) {
         const s = footAt(d, p.y);
         // (A waterwheel's bucket only on its way up, and not too high yet.)
         const rising = !s?.motion?.wheel || (Math.sin(s.motion.phase + (sim.t / s.motion.wheel.period) * Math.PI * 2) > 0.15 && topOf(s) < p.y + 0.8);
-        if (s && rising && topOf(s) > p.y - 1.2 && topOf(s) <= p.y + 1.9 && !s.crumble?.state?.startsWith('f')) {
+        if (s && rising && topOf(s) > p.y - 1.2 && topOf(s) <= p.y + reach - 0.3 && !s.crumble?.state?.startsWith('f')) {
           const [cx, cz] = centre(s), [, ahead] = toLocal({ x: p.x, z: p.z, yaw }, cx, cz);
           if (Math.hypot(cx - p.x, cz - p.z) > 1 && ahead < 0) { land = s; break; } // (only things in front)
         }
@@ -98,6 +109,7 @@ export function botRun(level, limit = 300) {
       } else if (land) {
         target = land; // (followed as it moves)
         hold = 0.5;
+        twice = topOf(land) > p.y + 1.6;
         body.pressJump();
         waiting = 0;
       } else if (wall) {
@@ -120,7 +132,8 @@ export function botRun(level, limit = 300) {
       }
     } else {
       hold -= DT;
-      if (hold <= 0) body.releaseJump();
+      if (twice && body.vel.y < 1.5) { body.releaseJump(); body.pressJump(); twice = false; hold = 0.5; }
+      else if (hold <= 0) body.releaseJump();
       // Steer in the air towards the middle of where it means to land.
       if (target) {
         const [tx, tz] = toLocal(frame, ...centre(target));
@@ -166,8 +179,14 @@ test('a simple bot can swing all the way through the Vine Swing', () => {
 
 test('a simple bot can climb the whole Misty Ascent', async () => {
   const ascent = (await import('../src/levels/mistyAscent.js')).default;
-  const r = botRun(ascent);
+  const r = botRun(ascent, 300, { boots: true });
   assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
   assert.ok(r.t < ascent.parTime * 0.75, `bot took ${r.t.toFixed(1)} s, target is ${ascent.parTime} s`);
   console.log(`  bot finished the Misty Ascent in ${r.t.toFixed(1)} s (target ${ascent.parTime} s)`);
+});
+
+test('without the Boots, the Misty Ascent stops at the first column of rock', async () => {
+  const ascent = (await import('../src/levels/mistyAscent.js')).default;
+  const r = botRun(ascent, 60);
+  assert.ok(!r.finished && r.dist < 30, JSON.stringify(r));
 });

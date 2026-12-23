@@ -25,7 +25,7 @@ export function buildCourse(level) {
   const T = level.floor ?? 3; // how thick the path is (thin in the mill, so one floor can run above another)
   const c = { solids: [], coins: [], logs: [], swings: [], vines: [], monkeys: [], bridges: [], snaps: [], gears: [], wheels: [], sweeps: [], checkpoints: [], trees: [], sprays: [], spine: [], secret: null, finish: null, lever: null, length: 0, width: W };
   const cur = { x: 0, z: 0, yaw: 0 }; // where the next piece starts, and which way it faces
-  let y = 0, dist = 0, lowest = 0;
+  let y = 0, dist = 0, lowest = 0, lastTurnLen = 0;
 
   const frame = () => ({ ...cur });
   const at = (f, lx, lz, ly = y) => { const [x, z] = toWorld(f, lx, lz); return { x, y: ly, z }; };
@@ -36,9 +36,9 @@ export function buildCourse(level) {
     return s;
   };
   /** Move the start of the next piece forwards, leaving a trail of points along the middle. */
-  const advance = (len, yaw = cur.yaw) => {
+  const advance = (len, yaw = cur.yaw, yAt = null) => {
     const f = { ...cur, yaw };
-    for (let d = 0; d < len; d += 0.5) c.spine.push({ ...at(f, 0, -d), yaw, dist: dist + d });
+    for (let d = 0; d < len; d += 0.5) c.spine.push({ ...at(f, 0, -d, yAt ? yAt(d) : y), yaw, dist: dist + d });
     [cur.x, cur.z] = toWorld(f, 0, -len);
     dist += len;
   };
@@ -53,7 +53,7 @@ export function buildCourse(level) {
   };
 
   /** Bursts of spray off a waterfall across `len` metres of path from frame f: warned of, then they push her back. */
-  const spray = (f, len, o) => c.sprays.push({ f, len, every: o.every ?? 3.5, phase: o.phase ?? c.sprays.length * 1.3, from: dist, to: dist + len });
+  const spray = (f, len, o, low = y) => c.sprays.push({ f, len, every: o.every ?? 3.5, phase: o.phase ?? c.sprays.length * 1.3, from: dist, to: dist + len, low, high: y });
 
   for (const p of level.pieces) {
     const f = frame();
@@ -174,9 +174,11 @@ export function buildCourse(level) {
       const len = p.len ?? LEDGE.len, gap = p.gap ?? 1, w = p.width ?? LEDGE.width;
       const moss = new Set(p.moss === true ? [...Array(p.ledges).keys()] : p.moss ?? []);
       let z = 0;
+      const steps = []; // (where each ledge starts, and its top: the spine follows them up)
       for (let i = 0; i < p.ledges; i++) {
         z -= gap;
         y += p.rise ?? 1;
+        steps.push([-z - gap * 0.5, y]);
         const extra = { look: moss.has(i) ? 'moss' : 'ledgeRock' };
         if (moss.has(i)) extra.crumble = { state: 'still', t: 0, home: y };
         if (p.slick) extra.slick = true;
@@ -185,8 +187,9 @@ export function buildCourse(level) {
         if (p.coins && i < p.coins) c.coins.push(at(f, 0, z - len / 2, y + 1));
         z -= len;
       }
-      if (p.spray) spray(f, -z + gap, p.spray);
-      advance(-z + gap);
+      if (p.spray) spray(f, -z + gap, p.spray, y - (p.rise ?? 1) * p.ledges);
+      const y0 = y - (p.rise ?? 1) * p.ledges;
+      advance(-z + gap, cur.yaw, (d) => steps.reduce((h, [from, top]) => (d >= from ? top : h), y0));
     } else if ('stones' in p) {
       const gap = p.gap ?? 1.2;
       let z = 0;
@@ -258,8 +261,37 @@ export function buildCourse(level) {
     } else if ('lever' in p) {
       // The lever that opens the sluice: the wheel turns, and everything in the mill starts moving.
       c.lever = { ...at(f, W / 2 - 0.4, -0.5), yaw: f.yaw, dist: dist + 0.5 };
+    } else if ('turnback' in p) {
+      // A switchback, seen from the side: a column of rock just past the end of this stretch, its top
+      // `up` higher (two jumps up its face). On top the climb turns round and comes back the other
+      // way, above the stretch below (keep `floor` thin, so the one above leaves room under it).
+      // The next piece should start with a gap of more than `out` + 1, to leave her room to jump up.
+      const tb = p.turnback, up = tb.up ?? 3.8, out = tb.out ?? 1.4, len = tb.len ?? 3.4;
+      const before = c.solids[c.solids.length - 1];
+      const col = box(f, -W / 2, W / 2, y + up, -out, -out - len, tb.slick ? { look: 'path', slick: true } : { look: 'path' });
+      col.min[1] = y - 4; // (a column, down past the stretch below)
+      (c.turns ??= []).push({ col, before });
+      if (tb.coins) c.coins.push(at(f, 0, -out + 0.4, y + up * 0.6 + 1));
+      advance(out);
+      y += up;
+      [cur.x, cur.z] = toWorld(f, 0, -out - len);
+      cur.yaw += Math.PI;
+      const back = frame();
+      if (tb.checkpoint) c.checkpoints.push({ ...at(back, 0, -1.2), yaw: back.yaw, dist: dist + 1.2 });
+      advance(len);
+      lastTurnLen = len;
+      c.zig = true;
     } else if ('checkpoint' in p) {
       c.checkpoints.push({ ...at(f, 0, -0.5), yaw: f.yaw, dist: dist + 0.5 });
+    } else if ('secret' in p && p.secret.past) {
+      // Just after a switchback: round the far side of its column, out past it the way she was
+      // going before she turned, a little ledge higher up (two jumps reach it). The ember is on it.
+      const LEN = 3, back = { ...cur, yaw: cur.yaw + Math.PI }, top = y + p.secret.rise;
+      const [fx, fz] = toWorld(back, 0, -lastTurnLen); // (the column's far end)
+      const g = { x: fx, z: fz, yaw: back.yaw };
+      c.solids.push({ kind: 'box', min: [-1.4, top - 0.35, -p.secret.past - LEN], max: [1.4, top, -p.secret.past], o: [g.x, g.z], yaw: g.yaw, look: 'ledge', hidden: true });
+      const spot = at(g, 0, -p.secret.past - LEN / 2);
+      c.secret = { x: spot.x, y: top + 1, z: spot.z, behindWater: true };
     } else if ('secret' in p && p.secret.ledge) {
       // Little platforms hung high over the path ahead, each higher than the last, like steps:
       // one jump goes under each, two land on it. The ember is on the top one.
@@ -286,6 +318,8 @@ export function buildCourse(level) {
   c.killY = level.killY ?? lowest - 7; // below this she has fallen (into the mist, or the water)
   plantTrees(c, W, level.side);
   c.side = !!level.side;
+  c.floor = T;
+  c.sideYaw = 0; // (seen from the side, the camera stays on this side of the course, whichever way a stretch runs)
   return c;
 }
 
@@ -315,11 +349,15 @@ export function clearOfPath(c, x, z, gap) {
 }
 
 /** The point along the middle of the path nearest to (x, z). Pass the last answer's index to search near it. */
-export function nearestOnPath(c, x, z, hint = -1) {
+export function nearestOnPath(c, x, z, hint = -1, y = null) {
+  // (On a zig-zag, one stretch runs above another: search the whole climb, and mind the height.
+  // Her feet are on or above the path she is on, so a stretch above her counts for more.)
+  if (c.zig && y !== null) hint = -1;
   const sp = c.spine, from = hint < 0 ? 0 : Math.max(0, hint - 30), to = hint < 0 ? sp.length : Math.min(sp.length, hint + 30);
   let best = from, bd = Infinity;
   for (let i = from; i < to; i++) {
-    const d = (sp[i].x - x) ** 2 + (sp[i].z - z) ** 2;
+    const dy = y === null ? 0 : y - sp[i].y;
+    const d = (sp[i].x - x) ** 2 + (sp[i].z - z) ** 2 + (c.zig && y !== null ? (dy < -0.5 ? 9 : 1) * dy * dy : 0);
     if (d < bd) { bd = d; best = i; }
   }
   return best;
@@ -396,6 +434,7 @@ export class CourseSim {
       if (now.blow <= 0 || !body) continue;
       const [lx, lz] = toLocal(g.f, body.pos.x, body.pos.z);
       if (lz > 1 || lz < -g.len - 1 || Math.abs(lx) > this.course.width) continue;
+      if (g.low !== undefined && (body.pos.y < g.low - 1 || body.pos.y > g.high + 3)) continue; // (not on a stretch above or below)
       const [px, pz] = turn(g.f.yaw, 0, SPRAY.push * now.blow * dt);
       body.pos.x += px;
       body.pos.z += pz;

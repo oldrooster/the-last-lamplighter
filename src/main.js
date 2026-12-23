@@ -93,7 +93,7 @@ const PATHS = {
   mill: { level: millLevel, course: millCourse, view: mill, sim: millSim, cam: { up: 3.6, back: 7.0 }, start: 'Pull the lever, then climb!' },
   vines: { level: vineLevel, course: vineCourse, view: vineView, sim: vineSim, cam: { up: 2.6, back: 13 }, start: 'Jump to grab a vine. Jump again to let go!' },
   canopy: { level: canopyLevel, course: canopyCourse, view: canopyView, sim: canopySim, cam: { up: 4.0, back: 7.6 }, start: 'Across the bridges, to the great lantern!' },
-  ascent: { level: ascentLevel, course: ascentCourse, view: ascentView, sim: ascentSim, cam: { up: 2.8, back: 13 }, start: 'Up the cliff, to the top of the falls!' },
+  ascent: { level: ascentLevel, course: ascentCourse, view: ascentView, sim: ascentSim, cam: { up: 3.6, back: 15 }, start: 'Up the cliff, to the top of the falls!' },
 };
 let pc = PATHS.wood; // the path game being played (or last played)
 // The Fen lies north of the Meadow, in the same world: one scene, one sky, one sun.
@@ -994,6 +994,8 @@ function emberList(el, got, fresh = []) {
 }
 
 function openCard(id) {
+  // The Misty Ascent's columns of rock take a second jump in mid-air: no climbing it without the Boots.
+  if (id === 'ascent' && !save.boots) { toast('<b>The Misty Ascent</b>The cliff rises sheer beside the falls, in great steps of rock taller than Wren. Not yet…', 4); return; }
   game = id;
   const { level, coins, none } = PLAY[id];
   state = 'panel';
@@ -1052,7 +1054,7 @@ function respawn() {
   wren.tailReady = false;
   pc.sim.reset();
   run.ground = cp.y;
-  run.at = nearestOnPath(course, cp.x, cp.z);
+  run.at = nearestOnPath(course, cp.x, cp.z, -1, cp.y);
   run.yaw = cp.yaw;
   cam.target.set(cp.x, cp.y, cp.z);
 }
@@ -1065,7 +1067,7 @@ function playRun(dt) {
   // Forwards is along the path, however it bends. Seen from the side, left and right run her
   // back and forth along it, and that is all.
   const sideOn = !!pc.level.side;
-  const [wx, wz] = sideOn ? turn(course.spine[run.at].yaw, 0, -m.x) : turn(run.yaw, m.x, -m.y);
+  const [wx, wz] = sideOn ? turn(course.zig ? course.sideYaw : course.spine[run.at].yaw, 0, -m.x) : turn(run.yaw, m.x, -m.y); // (right on the screen is right, whichever way the path runs)
   if (course.vines.length) stepSwing(dt, { x: wx, z: wz }, course, sim);
   else stepBody(dt, { x: wx, z: wz }, course, (s) => sim.update(s, body));
   if (sideOn) keepOnLine(course.spine[run.at]);
@@ -1077,7 +1079,7 @@ function playRun(dt) {
     else if (e.type === 'creak') sfx.creak();
     else { sfx.splat(); view.puff(e.x, e.y, e.z); }
   }
-  run.at = nearestOnPath(course, body.pos.x, body.pos.z, run.at);
+  run.at = nearestOnPath(course, body.pos.x, body.pos.z, run.at, body.pos.y);
   const here = course.spine[run.at];
 
   // Coins
@@ -1113,7 +1115,7 @@ function playRun(dt) {
     persist();
     view.hideSecret();
     sfx.ember();
-    toast(`<b>A secret ember!</b>${game === 'mill' ? 'Up on the weathervane, above the whole mill…' : game === 'ascent' ? 'Tucked away on a ledge, high on the cliff face…' : 'Hidden high above the path…'}`, 4);
+    toast(`<b>A secret ember!</b>${game === 'mill' ? 'Up on the weathervane, above the whole mill…' : game === 'ascent' ? 'Hidden behind a thread of falling water…' : 'Hidden high above the path…'}`, 4);
     hud();
   }
 
@@ -1167,7 +1169,7 @@ function keepOnLine(s) {
 
 /** Seen from the side: the camera off to the right of the path, looking across at her, a little ahead of where she runs. */
 function sideCamera(dt, here) {
-  const [rx, rz] = turn(here.yaw, 1, 0), [fx, fz] = turn(here.yaw, 0, -1);
+  const yaw = pc.course?.zig ? pc.course.sideYaw : here.yaw, [rx, rz] = turn(yaw, 1, 0), [fx, fz] = turn(yaw, 0, -1);
   const run2 = body.vel.x * fx + body.vel.z * fz;
   cam.lead = (cam.lead ?? 0) + (Math.max(-1.5, Math.min(2.5, run2 * 0.35)) - (cam.lead ?? 0)) * (1 - Math.exp(-dt * 2));
   const k = 1 - Math.exp(-dt * 6);
