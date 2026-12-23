@@ -17,7 +17,7 @@ import { buildMill } from './mill.js';
 import { Follower } from './flicker.js';
 import { buildFen } from './fen.js';
 import { buildJungle } from './jungle.js';
-import { JUNGLE_O, SEAM_X as JUNGLE_SEAM_X, ARRIVE as JUNGLE_ARRIVE, JUNGLE_GAMES, keepInJungle } from './jungleWorld.js';
+import { JUNGLE_O, R as JUNGLE_R, SEAM_X as JUNGLE_SEAM_X, ARRIVE as JUNGLE_ARRIVE, JUNGLE_GAMES, keepInJungle } from './jungleWorld.js';
 import { buildFalls } from './falls.js';
 import { buildBadlands } from './badlands.js';
 import { FALLS_O, R as FALLS_R, ARRIVE as FALLS_ARRIVE, FALLS_GAMES, WATER as FALLS_WATER, DEEP as FALLS_DEEP, overPool as fallsOverPool, keepInFalls } from './fallsWorld.js';
@@ -2218,7 +2218,9 @@ function updateHub(dt) {
   if (wl > 0) { const land = blendLook(fallsLook, badLook, wB / (wF + wB)); look = w > 0 ? blendLook(look, land, wl) : land; w = Math.max(w, wl); }
   renderer.toneMappingExposure = meadow.mix(look, w);
   fen.root.visible = open && z < 20 && wl < 0.9;
-  jungle.root.visible = !!save.westOpen && x < -14 && z < -8;
+  // (the jungle is drawn from well out in the swamp, so it looms out of the fog as she nears it,
+  // rather than popping up all at once)
+  jungle.root.visible = !!save.westOpen && ((x < -14 && z < -8) || Math.hypot(x - JUNGLE_O.x, z - JUNGLE_O.z) < JUNGLE_R + 70);
   falls.root.visible = !!save.fallsOpen && x < -60 && z > -75;
   badlands.root.visible = !!save.badOpen && x < -75 && z < -80;
   const showMeadow = z > SEAM - 43 && x > -95 && wl < 0.9;
