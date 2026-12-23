@@ -191,16 +191,19 @@ export function buildCourse(level) {
       const y0 = y - (p.rise ?? 1) * p.ledges;
       advance(-z + gap, cur.yaw, (d) => steps.reduce((h, [from, top]) => (d >= from ? top : h), y0));
     } else if ('stones' in p) {
-      const gap = p.gap ?? 1.2;
+      // (each `rise` higher than the last, if it says: steps up hoodoo tops)
+      const gap = p.gap ?? 1.2, size = p.size ?? STONE, y0 = y, steps = [];
       let z = 0;
       for (let i = 0; i < p.stones; i++) {
         z -= gap;
+        y += p.rise ?? 0;
+        steps.push([-z - gap * 0.5, y]);
         const sx = (i % 2 ? 1 : -1) * (p.zig ?? 0);
-        box(f, sx - STONE / 2, sx + STONE / 2, y, z, z - STONE, { look: 'stone' });
-        if (p.coins && i < p.coins) c.coins.push(at(f, sx, z - STONE / 2, y + 1));
-        z -= STONE;
+        box(f, sx - size / 2, sx + size / 2, y, z, z - size, { look: 'stone' });
+        if (p.coins && i < p.coins) c.coins.push(at(f, sx, z - size / 2, y + 1));
+        z -= size;
       }
-      advance(-z + gap);
+      advance(-z + gap, cur.yaw, p.rise ? (d) => steps.reduce((h, [from, top]) => (d >= from ? top : h), y0) : null);
     } else if ('mover' in p) {
       const near = -MOVER / 2 - 0.3, far = -p.mover + MOVER / 2 + 0.3;
       c.solids.push(platform(f, y, near, { from: [0, y, near], to: [0, y, far], period: p.period ?? 5.5 }));

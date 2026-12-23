@@ -38,7 +38,7 @@ export const BAD_GAMES = [
   { id: 'mine', name: 'The Runaway Mine', ...landEdge(R, 170) },
   { id: 'hoodoos', name: 'The Hoodoo Hop', ...landEdge(R, -100) },
   { id: 'storm', name: 'The Dust Storm', ...landEdge(R, -30) },
-].map((g) => ({ ...g, ready: false }));
+].map((g) => ({ ...g, ready: g.id !== 'storm' }));
 
 /** Where she arrives (local): where the canyon opens into the basin, facing the mesa. */
 export const ARRIVE = (() => {

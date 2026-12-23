@@ -190,3 +190,11 @@ test('without the Boots, the Misty Ascent stops at the first column of rock', as
   const r = botRun(ascent, 60);
   assert.ok(!r.finished && r.dist < 30, JSON.stringify(r));
 });
+
+test('a simple bot can hop the whole Hoodoo Hop, without the Boots', async () => {
+  const hoodoos = (await import('../src/levels/hoodooHop.js')).default;
+  const r = botRun(hoodoos);
+  assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
+  assert.ok(r.t < hoodoos.parTime * 0.8, `bot took ${r.t.toFixed(1)} s, target is ${hoodoos.parTime} s`);
+  console.log(`  bot finished the Hoodoo Hop in ${r.t.toFixed(1)} s (target ${hoodoos.parTime} s)`);
+});
