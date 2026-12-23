@@ -49,6 +49,8 @@ import ascentLevel from './levels/mistyAscent.js';
 import { buildAscent } from './ascent.js';
 import hoodooLevel from './levels/hoodooHop.js';
 import { buildHoodoos } from './hoodoos.js';
+import dwellingsLevel from './levels/cliffDwellings.js';
+import { buildDwellings } from './dwellings.js';
 import { buildTemple, TempleSim, SAND } from './templeWorld.js';
 import { buildTempleView } from './temple.js';
 import { buildGrotto, GrottoSim } from './grottoWorld.js';
@@ -92,10 +94,16 @@ const canopyView = buildVines(canopyCourse);
 const canopySim = new CourseSim(canopyCourse);
 const ascentCourse = buildCourse(ascentLevel), ascentView = buildAscent(ascentCourse), ascentSim = new CourseSim(ascentCourse);
 const hoodooCourse = buildCourse(hoodooLevel), hoodooView = buildHoodoos(hoodooCourse), hoodooSim = new CourseSim(hoodooCourse);
+const dwellingsCourse = buildCourse(dwellingsLevel), dwellingsView = buildDwellings(dwellingsCourse), dwellingsSim = new CourseSim(dwellingsCourse);
 {
   // The Canopy Walk is drawn like the Vine Swing (treetops, decks, monkeys), plus its rope bridges.
   const bridges = bridgesView(canopyView.scene, canopyCourse), up = canopyView.update;
   canopyView.update = function (t, dt, s, b) { up.call(this, t, dt, s, b); bridges.update(t, s); };
+}
+{
+  // (and the Cliff Dwellings' rope bridges, between the houses)
+  const bridges = bridgesView(dwellingsView.scene, dwellingsCourse), up = dwellingsView.update;
+  dwellingsView.update = function (t, dt, s, b) { up.call(this, t, dt, s, b); bridges.update(t, s); };
 }
 /** The games that are a path to follow: their course, how they look, and what moves on them. */
 const PATHS = {
@@ -105,6 +113,7 @@ const PATHS = {
   canopy: { level: canopyLevel, course: canopyCourse, view: canopyView, sim: canopySim, cam: { up: 4.0, back: 7.6 }, start: 'Across the bridges, to the great lantern!' },
   ascent: { level: ascentLevel, course: ascentCourse, view: ascentView, sim: ascentSim, cam: { up: 3.6, back: 15 }, start: 'Up the cliff, to the top of the falls!' },
   hoodoos: { level: hoodooLevel, course: hoodooCourse, view: hoodooView, sim: hoodooSim, cam: { up: 4.6, back: 8.4 }, start: 'Across the hoodoos!' },
+  dwellings: { level: dwellingsLevel, course: dwellingsCourse, view: dwellingsView, sim: dwellingsSim, cam: { up: 4.4, back: 8.2 }, start: 'Up to the top of the cliff!' },
 };
 let pc = PATHS.wood; // the path game being played (or last played)
 // The Fen lies north of the Meadow, in the same world: one scene, one sky, one sun.
@@ -159,7 +168,7 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, wispView.scene, flume.scene, ascentView.scene, grottoView.scene, mine.scene, hoodooView.scene, stormView.scene];
+graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, wispView.scene, flume.scene, ascentView.scene, dwellingsView.scene, grottoView.scene, mine.scene, hoodooView.scene, stormView.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -171,6 +180,7 @@ function setTime(time) {
   canopyView.setTime(day);
   ascentView.setTime(day);
   hoodooView.setTime(day);
+  dwellingsView.setTime(day);
   templeView.setTime(day);
   fenLook = fen.setTime(day);
   jungleLook = jungle.setTime(day);
@@ -200,7 +210,7 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, canyon, forest, wood, cave, flume, mine, mill, vines: vineView, canopy: canopyView, ascent: ascentView, hoodoos: hoodooView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView };
+const PLACES = { meadow, canyon, forest, wood, cave, flume, mine, mill, vines: vineView, canopy: canopyView, ascent: ascentView, hoodoos: hoodooView, dwellings: dwellingsView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView };
 const HUBS = { meadow, fen, jungle, falls, badlands, canyon, forest }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
 const world = () => (place === 'bell' ? bellSim.world : place === 'temple' ? templeSim.world : place === 'grotto' ? grottoSim.world : place === 'wisp' ? wispSim.world : place === 'storm' ? stormSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
@@ -219,6 +229,7 @@ const PLAY = {
   canopy: { go: 'Climb up to the bridges', level: canopyLevel, coins: () => canopyCourse.coins.length, start: () => startRun('canopy'), finish: ['Cross the bridges to the great lantern', 'And light it'], none: 'Three embers wait out on the bridges.' },
   grotto: { go: 'Step behind the falls', level: grottoLevel, coins: () => grotto.coins.length, start: () => startGrotto(), finish: ['Find the way to the lantern deep in the grotto', 'And light it'], none: 'Three embers wait behind the falls.' },
   hoodoos: { go: 'Start hopping', level: hoodooLevel, coins: () => hoodooCourse.coins.length, start: () => startRun('hoodoos'), finish: ['Hop to the lantern on the tallest hoodoo', 'And light it'], none: 'Three embers wait across the hoodoos.' },
+  dwellings: { go: 'Start climbing', level: dwellingsLevel, coins: () => dwellingsCourse.coins.length, start: () => startRun('dwellings'), finish: ['Climb to the lantern on top of the cliff', 'And light it'], none: 'Three embers wait up in the dwellings.' },
   ascent: { go: 'Start the climb', level: ascentLevel, coins: () => ascentCourse.coins.length, start: () => startRun('ascent'), finish: ['Climb to the lantern at the top of the falls', 'And light it'], none: 'Three embers wait up the cliff.' },
   vines: { go: 'Climb to the canopy', level: vineLevel, coins: () => vineCourse.coins.length, start: () => startRun('vines'), finish: ['Swing to the great lantern', 'And light it'], none: 'Three embers wait up in the canopy.' },
   bell: { go: 'Enter the tower', level: bellLevel, coins: () => BELL_COINS.length, start: () => startBell(), finish: ['Climb to the belfry', 'And light the lantern there'], none: 'Three embers wait in the tower.' },
@@ -236,6 +247,7 @@ function showProgress() {
   canopyView.setCleared(!!save.embers.canopy?.finish);
   ascentView.setCleared(!!save.embers.ascent?.finish);
   hoodooView.setCleared(!!save.embers.hoodoos?.finish);
+  dwellingsView.setCleared(!!save.embers.dwellings?.finish);
   grottoView.setCleared(!!save.embers.grotto?.finish);
   templeView.setCleared(!!save.embers.temple?.finish);
   bell.setCleared(!!save.embers.bell?.finish);
@@ -303,6 +315,7 @@ if (save.embers.storm?.secret) stormView.hideSecret();
 if (save.embers.temple?.secret) templeView.hideSecret();
 if (save.embers.ascent?.secret) ascentView.hideSecret();
 if (save.embers.hoodoos?.secret) hoodooView.hideSecret();
+if (save.embers.dwellings?.secret) dwellingsView.hideSecret();
 if (save.embers.grotto?.secret) grottoView.hideSecret();
 showProgress();
 
@@ -1091,7 +1104,7 @@ function stepBody(dt, wish, w, before) {
 // --- Level card ------------------------------------------------------------
 const TASK_TEXT = {
   finish: () => PLAY[game].finish,
-  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!', vines: 'Swing, Wren, swing!', canopy: 'Don’t stop on the rotten planks!', temple: 'Think ahead, then push!', bell: 'Think quickly!', wisp: 'Keep up with the wisp!', ferry: 'Pole hard, and ride the rapids!', flume: 'Ride the white water!', mine: 'Take the steep drops!', ascent: 'Keep climbing!', hoodoos: 'Hop, Wren, hop!', storm: 'Beat the wind!', grotto: 'Think it through, then go!' }[game] ?? 'Run, Wren, run!'],
+  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!', vines: 'Swing, Wren, swing!', canopy: 'Don’t stop on the rotten planks!', temple: 'Think ahead, then push!', bell: 'Think quickly!', wisp: 'Keep up with the wisp!', ferry: 'Pole hard, and ride the rapids!', flume: 'Ride the white water!', mine: 'Take the steep drops!', ascent: 'Keep climbing!', hoodoos: 'Hop, Wren, hop!', dwellings: 'Climb, Wren, climb!', storm: 'Beat the wind!', grotto: 'Think it through, then go!' }[game] ?? 'Run, Wren, run!'],
   coins: () => [`Collect all ${PLAY[game].coins()} flame coins`, 'In a single run'],
 };
 function emberList(el, got, fresh = []) {
@@ -1223,7 +1236,7 @@ function playRun(dt) {
     persist();
     view.hideSecret();
     sfx.ember();
-    toast(`<b>A secret ember!</b>${game === 'mill' ? 'Up on the weathervane, above the whole mill…' : game === 'ascent' ? 'Hidden behind a thread of falling water…' : game === 'hoodoos' ? 'Up on the leaning hoodoos, high over the way…' : 'Hidden high above the path…'}`, 4);
+    toast(`<b>A secret ember!</b>${game === 'mill' ? 'Up on the weathervane, above the whole mill…' : game === 'ascent' ? 'Hidden behind a thread of falling water…' : game === 'hoodoos' ? 'Up on the leaning hoodoos, high over the way…' : game === 'dwellings' ? 'Up on the ledges, high above the rooftops…' : 'Hidden high above the path…'}`, 4);
     hud();
   }
 

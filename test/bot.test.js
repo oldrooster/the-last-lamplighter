@@ -198,3 +198,11 @@ test('a simple bot can hop the whole Hoodoo Hop, without the Boots', async () =>
   assert.ok(r.t < hoodoos.parTime * 0.8, `bot took ${r.t.toFixed(1)} s, target is ${hoodoos.parTime} s`);
   console.log(`  bot finished the Hoodoo Hop in ${r.t.toFixed(1)} s (target ${hoodoos.parTime} s)`);
 });
+
+test('a simple bot can climb the whole of the Cliff Dwellings, without the Boots', async () => {
+  const lvl = (await import('../src/levels/cliffDwellings.js')).default;
+  const r = botRun(lvl);
+  assert.ok(r.finished, `bot stopped: ${JSON.stringify(r)}`);
+  assert.ok(r.t < lvl.parTime * 0.8, `bot took ${r.t.toFixed(1)} s, target is ${lvl.parTime} s`);
+  console.log(`  bot finished the Cliff Dwellings in ${r.t.toFixed(1)} s (target ${lvl.parTime} s)`);
+});

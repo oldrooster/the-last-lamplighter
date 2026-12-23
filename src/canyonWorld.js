@@ -33,12 +33,13 @@ export const STREAM_HALF = 1.5, WATER = BASE - 0.12;
 /** The cliff dwellings: a hollow in the south-east wall, with little houses of mud brick in it. */
 export const DWELLINGS = { deg: 62, rooms: 5 };
 
+const READY = new Set(['dwellings']); // (the games built so far)
 /** The games' archways, round the edge (local). */
 export const CANYON_GAMES = [
   { id: 'dwellings', name: 'The Cliff Dwellings', ...landEdge(R, 22) },
   { id: 'rapids', name: 'The Canyon Rapids', ...landEdge(R, 112) },
   { id: 'echo', name: 'The Echo Stones', ...landEdge(R, -100) },
-].map((g) => ({ ...g, ready: false }));
+].map((g) => ({ ...g, ready: READY.has(g.id) }));
 
 /** Where she arrives (local): at the foot of the cut down from the Badlands, facing the spire. */
 export const ARRIVE = (() => {
