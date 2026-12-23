@@ -64,12 +64,15 @@ export function fallsLocal(x, z) {
   const d = Math.hypot(x, z), out = Math.max(0, d - R);
   h += Math.min(20, out * 1.5);
   // The river: a shallow channel she can wade, level banks, a gorge where it leaves.
-  // (and its branch to the Log Flume, which stays level)
+  // (and its branch to the Log Flume, which stays level). Each is cut into the ground as it was
+  // before either, and the lower wins: where they meet, one mustn't fill the other back in.
+  const h0 = h;
   for (const [line, half, drops] of [[RIVER, RIVER_HALF, true], [FORK, FORK_HALF, false]]) {
     const rv = nearLine(line, x, z), drop = drops ? Math.max(0, rv.x - 26) * RIVER_DROP : 0;
     const bed = BASE - 0.95 - drop + 0.95 * smooth(half * 0.5, half + 0.8, rv.d);
-    if (out > 0) h = Math.min(h, bed + Math.max(0, rv.d - half - 0.8) * 1.6);
-    else h = Math.min(BASE - drop + (h - BASE + drop) * smooth(2.6, 5, rv.d), bed + Math.max(0, rv.d - half - 0.8) * 9);
+    h = Math.min(h, out > 0
+      ? Math.min(h0, bed + Math.max(0, rv.d - half - 0.8) * 1.6)
+      : Math.min(BASE - drop + (h0 - BASE + drop) * smooth(2.6, 5, rv.d), bed + Math.max(0, rv.d - half - 0.8) * 9));
   }
   // The pool: deep, right up to the foot of the waterfall's cliff.
   const dp = Math.hypot(x - POOL.x, z - POOL.z);
