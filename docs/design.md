@@ -461,6 +461,81 @@ can hop it all (`test/hoodoos.test.js`, `test/bot.test.js`); and that each gust 
 rock's lee is out of the wind, a gust blows her off the way, there's always shelter near, the
 secret needs two jumps, and a bot can cross the whole storm without a prick (`test/storm.test.js`).
 
+### The Badlands' second heart
+
+High on the mesa's cliff, well round from the way in, a stair of three rock ledges (each a double
+jump) leads to a little cave with a heart in it: one more heart for good (`badHeart` in the save,
+so up to 6 in all). No door this time; it is just hard to find, and needs the Boots. The ledges are
+`HEART_CLIMB` in `src/badlandsWorld.js`, built by `src/cliffClimb.js` in red rock;
+`test/badHeart.test.js` checks each ledge takes a double jump and the heart is far round the mesa.
+
+## Further on: the Echoing Canyon and the Gloomwood (the sixth and seventh areas)
+
+The world goes on as one: a path out of the Badlands (its gate needs 24 embers) winds down into
+**the Echoing Canyon**, and a path out of the canyon (30 embers) climbs into **the Gloomwood**.
+The paths are `LINKS` in `src/outlands.js`, carved into the ground like the others.
+
+**The Echoing Canyon.** A deep canyon of banded red rock, a stream winding along its floor (she
+can wade it, slowly), cottonwoods, a spire of rock in the middle with a stair round it to a great
+lantern at the top, old cliff dwellings on a shelf, and a rope bridge overhead. Layout in
+`src/canyonWorld.js`; drawn by `src/canyon.js`.
+
+**The Gloomwood.** A dark, foggy forest of giant trees, with a great stump in the middle (roots
+like a stair up it, the great lantern on top), a hut, rings of pale toadstools, and old lanterns
+hanging in the trees that wake when its three games are won. Somewhere off in the trees lies a
+knitted glove, mustard yellow with a red stripe at the cuff: Wren knitted it herself, for Grandma
+Hazel (`glove` in the save). Layout in `src/forestWorld.js`; drawn by `src/forest.js`.
+
+### The canyon's games
+
+A little harder than the Badlands.
+
+**The Cliff Dwellings** (seen from behind, like the Hoodoo Hop). Up the canyon wall from one old
+house of mud brick to the next, across roofs and terraces: rock ledges, rope bridges with rotten
+planks, old roofs of beams that crack and fall, clay pots swinging on ropes, boulders rolling down
+the ramps, and baskets on ropes. The secret is on little ledges above the way (the Boots). Layout in
+`src/levels/cliffDwellings.js`; drawn by `src/dwellings.js` (and `src/canopyBridges.js`).
+
+**The Canyon Rapids** (a three-lane run on a raft, like the Log Flume, a little faster and longer).
+Fallen cottonwoods, rocks, whirlpools and chutes between sheer banded walls. Rows in
+`src/levels/canyonRapids.js`; drawn by `src/rapids.js`, which gives `src/flume.js` a canyon theme.
+
+**The Echo Stones** (free roaming). Up a slot canyon, five round chambers, each shut by a slab of
+stone. Standing on the listening stone just inside makes the ring of carved stones (each its own
+colour, sign and note) ring a tune, the canyon echoing it back; stepping on them in the same order
+sinks the slab. A wrong stone cracks: a heart, and the tune plays again. The tunes grow from 3 notes
+to 5 and quicken, and the last chambers' stones are raised (a jump onto each). The secret ember is
+in a hollow on top of a column of rock in the middle chamber (the Boots). Layout and rules in
+`src/echoWorld.js`; drawn by `src/echo.js`.
+
+### The Gloomwood's games
+
+The hardest yet.
+
+**The Hollow Oak** (seen from the side, like the Misty Ascent; needs the Boots). Up the inside of a
+vast dead oak, zig-zagging between shelves of pale fungus: rotten wood that crumbles, acorns rolling
+down the shelves, draughts through the knotholes, glow-worms, and daylight far above. Layout in
+`src/levels/hollowOak.js`; drawn by `src/oak.js`.
+
+**The Fog Chase** (a three-lane run, like the Rumbling Cave, with a chaser). Down an old path
+through the deepest wood with a bank of fog rolling after her: logs, great roots, bog holes, low
+boughs to stay under (`U`), and rings of glowing toadstools to speed her on. If the fog catches
+her, the run starts again. Rows in `src/levels/fogChase.js`; drawn by `src/fogRun.js`.
+
+**The Thorn Maze** (free roaming). A maze of thorn hedges far taller than Wren (made by a seeded
+maze generator, so it's the same every time), the lantern in a clearing in the middle. Three dark
+lamp stones stand in far dead ends: light all three (three bowls at the lantern's foot light with
+them), then the lantern. Fog wraiths hang in the passages, drifting a little, thick for 2.6 s then
+thin for about 2: thick, a touch costs a heart. The secret ember is on a column of rock in a fourth
+dead end (the Boots). Layout and rules in `src/mazeWorld.js`; drawn by `src/maze.js`.
+
+The tests check the lands' paths, gates and stream (`test/outerLands.test.js`); that a bot can run
+the Cliff Dwellings and the Hollow Oak (`test/bot.test.js`); the rapids' and the chase's rows, a
+careful rider's run, every coin and the double-jump secret (`test/rapids.test.js`,
+`test/fogChase.test.js`); that the slabs stop her, a wrong stone costs a heart and a bot steps every
+tune (`test/echo.test.js`); and that the hedges stop her, the wraiths thin long enough, and a bot
+lights every lamp stone without a touch (`test/maze.test.js`).
+
 ## Ideas for later
 
 - Flicker's hints along the way.
@@ -487,6 +562,12 @@ secret needs two jumps, and a bot can cross the whole storm without a prick (`te
   `src/grotto.js` are the Hidden Grotto.
 - `src/mine.js` draws the Runaway Mine; `src/hoodoos.js` the Hoodoo Hop; `src/stormWorld.js` and
   `src/storm.js` are the Dust Storm.
+- `src/canyonWorld.js` and `src/canyon.js` are the Echoing Canyon; `src/forestWorld.js` and
+  `src/forest.js` the Gloomwood.
+- `src/dwellings.js` draws the Cliff Dwellings; `src/rapids.js` the Canyon Rapids; `src/echoWorld.js`
+  and `src/echo.js` are the Echo Stones.
+- `src/oak.js` draws the Hollow Oak; `src/fogRun.js` the Fog Chase; `src/mazeWorld.js` and
+  `src/maze.js` are the Thorn Maze.
 - `src/vines.js` is the vines and monkeys; `src/vineSwing.js` draws the Vine Swing.
 - `src/bridges.js` is the Canopy Walk's rope bridges; `src/canopyBridges.js` draws them.
 - `src/templeWorld.js` is the Lost Temple's map and its sliding stones; `src/temple.js` draws it.
