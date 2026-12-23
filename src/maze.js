@@ -2,11 +2,10 @@
 // dark and tangled, spiked with long thorns; a mossy floor; old lamp stones in three dead ends;
 // shapeless fog wraiths hanging in the passages, thickening and thinning; the clearing in the
 // middle with the lantern, three little bowls round its foot that light as the lamp stones do;
-// and giant trees all round, over the top of it all.
+// and thick dark undergrowth all round.
 import * as THREE from 'three';
 import { Batch, seeded, glow, softDot, flameCoin, emberMesh, mat } from './build.js';
 import { greatLantern, sunLight } from './meadow.js';
-import { giantTree } from './forest.js';
 import { GRID, B, HEDGE, at, LAMPS, LAMP, WRAITHS, LANTERN, STACK, STEP, SECRET, COINS, START } from './mazeWorld.js';
 
 const LEAF = ['#3a4e34', '#425638', '#344a30', '#48583a'];
@@ -81,10 +80,13 @@ export function buildMaze() {
     }
   }
 
-  // --- Giant trees all round, towering over the maze ----------------------------------------------------
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * Math.PI * 2 + rand() * 0.2, r = size / 2 + 8 + rand() * 10;
-    giantTree(b, rand, Math.cos(a) * r, -0.1 - (i % 5) * 0.07, Math.sin(a) * r, 1.6 + rand() * 0.8, 26 + rand() * 6);
+  // --- Thick dark undergrowth all round (the maze is seen from high above, so nothing tall) -------------
+  b.as('leaves');
+  for (let i = 0; i < 260; i++) {
+    const a = rand() * Math.PI * 2, r = size / 2 + 3.5 + rand() * 16, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.abs(x - START.x) < 3.5 && z > size / 2) continue; // (the way in)
+    const sz = 1.2 + rand() * 1.6;
+    b.add(new THREE.DodecahedronGeometry(sz, 0).scale(1, 0.55 + rand() * 0.3, 1), ['#1e3020', '#24382a', '#2a3c26', '#1a2a1e'][i % 4], x, sz * 0.25 + (i % 7) * 0.031, z, rand() * 6);
   }
 
   // --- The secret's column, and the lantern's clearing ------------------------------------------------

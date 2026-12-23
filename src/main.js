@@ -37,7 +37,7 @@ import { buildWisp } from './wisp.js';
 import { buildStorm } from './storm.js';
 import { buildEcho } from './echo.js';
 import { buildMaze } from './maze.js';
-import { MazeSim, START as MAZE_START, COINS as MAZE_COINS, LANTERN as MAZE_LANTERN, SECRET as MAZE_SECRET, PAR_TIME as MAZE_PAR, HEDGE, open as mazeOpen, keepInMaze } from './mazeWorld.js';
+import { MazeSim, START as MAZE_START, COINS as MAZE_COINS, LANTERN as MAZE_LANTERN, SECRET as MAZE_SECRET, PAR_TIME as MAZE_PAR, keepInMaze } from './mazeWorld.js';
 import { EchoSim, START as ECHO_START, COINS as ECHO_COINS, LANTERN as ECHO_LANTERN, SECRET as ECHO_SECRET, PAR_TIME as ECHO_PAR, inside as echoInside, keepInEcho } from './echoWorld.js';
 import { StormSim, START as STORM_START, BEACONS as STORM_BEACONS, COINS as STORM_COINS, LANTERN as STORM_LANTERN, SECRET as STORM_SECRET, PAR_TIME as STORM_PAR, groundAt as stormGround, keepInStorm } from './stormWorld.js';
 import { WispSim, Guide, ISLANDS as WISP_ISLANDS, COINS as WISP_COINS, START as WISP_START, LANTERN as WISP_LANTERN, SECRET as WISP_SECRET, PAR_TIME as WISP_PAR, WATER as WISP_WATER, DEEP as WISP_DEEP, groundAt as wispGround } from './wispWorld.js';
@@ -2233,8 +2233,8 @@ function startMaze() {
   Object.assign(body.vel, { x: 0, y: 0, z: 0 });
   wren.heading = MAZE_START.heading;
   wren.tailReady = false;
-  cam.yaw = MAZE_START.heading - Math.PI;
-  cam.pitch = 0.95;
+  cam.yaw = MAZE_CAM.yaw;
+  cam.pitch = MAZE_CAM.pitch;
   cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
   $('hud').hidden = false;
   $('timer').classList.remove('fast');
@@ -2243,10 +2243,13 @@ function startMaze() {
   toast(`<b>${mazeLevel.name}</b>`, 2.5);
 }
 
+/** The Thorn Maze's camera: fixed, high over Wren, looking nearly straight down. */
+const MAZE_CAM = { yaw: 0, pitch: 1.4, dist: 21 };
+
 function playMaze(dt) {
-  const [lx, ly] = input.takeLook();
-  cam.yaw -= lx;
-  cam.pitch = Math.min(1.25, Math.max(0.2, cam.pitch + ly));
+  input.takeLook(); // (the camera is fixed, looking down: up is always the same way)
+  cam.yaw = MAZE_CAM.yaw;
+  cam.pitch = MAZE_CAM.pitch;
   const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   if (!run.started && (m.x || m.y || body.held)) run.started = true;
   if (run.started && !run.over) run.time += dt;
@@ -2291,13 +2294,10 @@ function playMaze(dt) {
 
   if (!run.over && mazeSim.allLit && Math.hypot(body.pos.x - MAZE_LANTERN.x, body.pos.z - MAZE_LANTERN.z) < 2.6) return finishRun();
 
-  // Camera: high behind her, nearer when a hedge is in the way.
+  // Camera: high above her, looking almost straight down, always the same way up.
   cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
-  const cp = Math.cos(cam.pitch);
-  const at = (k) => [cam.target.x + Math.sin(cam.yaw) * cp * k, cam.target.y + Math.sin(cam.pitch) * k, cam.target.z + Math.cos(cam.yaw) * cp * k];
-  let d = 7;
-  for (let k = 0.5; k <= 7; k += 0.25) { const [x, y, z] = at(k); if (y < HEDGE + 0.8 && !mazeOpen(x, z, 0.3)) { d = Math.max(1.2, k - 0.3); break; } }
-  camera.position.set(...at(d));
+  const cp = Math.cos(cam.pitch), d = MAZE_CAM.dist;
+  camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * d, cam.target.y + Math.sin(cam.pitch) * d, cam.target.z + Math.cos(cam.yaw) * cp * d);
   camera.lookAt(cam.target);
 }
 
