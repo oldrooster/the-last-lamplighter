@@ -61,6 +61,7 @@ test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave
     (await import('../src/mine.js')).buildMine(buildDash((await import('../src/levels/runawayMine.js')).default));
     (await import('../src/ascent.js')).buildAscent(buildCourse((await import('../src/levels/mistyAscent.js')).default));
     (await import('../src/hoodoos.js')).buildHoodoos(buildCourse((await import('../src/levels/hoodooHop.js')).default));
+    (await import('../src/storm.js')).buildStorm();
     (await import('../src/grotto.js')).buildGrottoView((await import('../src/grottoWorld.js')).buildGrotto());
   } finally {
     Batch.prototype.mesh = mesh;

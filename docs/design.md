@@ -342,23 +342,27 @@ Wren from the Meadow, through the gate, into the clearing and up the temple with
 
 Two more iron gates stand on the jungle's edge, each with an empty ember bowl: one to the north
 (**15 embers**) and one to the south-west (**18 embers**). Both lands are part of the same world
-again, with the air, light and sound blending as Wren walks in. The Falls' three games are built
-(below); the Badlands' archways are still boarded up ("Coming soon").
+again, with the air, light and sound blending as Wren walks in. All six of their games are built
+(below).
 
 **The Misty Falls** (north). The path climbs steeply out of the jungle, through a cut in the
 rocks, up about 10 m into a high basin of grey cliffs, behind and above the Meadow's waterfall and
 the jungle. This is where the river begins: a great waterfall pours off the west cliffs into a deep
 pool, mist and spray hang over it, and a rainbow shows by day. The river runs east out of the
-pool, under an old stone bridge, and out through a gorge in the cliffs. From there it runs on down
-a rocky channel, round behind the Meadow's cliffs, to pour over as the Meadow's waterfall: one
-river, drawn in both places (`src/upperRiver.js`), so it matches from either end. Wading through the
-river or the pool's shallows is slower, as in the Meadow. Firs, birches, ferns, fireflies at night, dragonflies by day.
+pool and under an old stone bridge, and just past it the river forks. A branch bears off north-east
+to its own gap in the cliffs, where the Log Flume's archway stands over it. The main river runs out
+through a gorge in the cliffs, and on down a rocky channel, round behind the Meadow's cliffs, to
+pour over as the Meadow's waterfall: one river, drawn in both places (`src/upperRiver.js`), so it
+matches from either end. Wren can follow it all the way, wading down the bed or walking along the
+banks, then step off the lip with the water and drop into the pool at the foot of the Meadow's
+waterfall. (The last stretch to the lip is a narrow channel between rocks, and the banks stop.)
+Wading is slower, but only in the water itself. Firs, birches, ferns, fireflies at night, dragonflies by day.
 - The basin's **great lantern** stands on a rock island in the middle of the pool. The water round
   it is over Wren's head: three stepping stones lead out to it, each a jump. Falling into the deep
   water puts her back on the shore.
 - 16 coins: on the stepping stones and the island, up on the bridge, round the basin.
-- Archways: The Hidden Grotto, The Misty Ascent, and The Log Flume, which stands in the gorge
-  over the river, so Wren wades up to it and sees the water running off through it. Each lights its lantern when
+- Archways: The Hidden Grotto, The Misty Ascent, and The Log Flume, which stands over the
+  river's branch, so Wren wades up to it and sees the water running off through it. Each lights its lantern when
   cleared; all three light the great lantern on the island.
 
 **The Badlands** (south-west). The path winds down a dry canyon out of the jungle into a hot, dusty
@@ -368,7 +372,8 @@ cart, dead trees, cacti, agaves and tumbleweeds rolling in the wind.
 - The **great lantern** is on top of a tall layered mesa, reached by a stair of rock slabs winding
   round its side. Two of the hoodoos are low enough to jump onto.
 - 16 coins: up the mesa's stair and on top, on the low hoodoos, under the arch and the bones, round the bowl.
-- Archways (names are placeholders): The Runaway Mine, The Hoodoo Hop, The Dust Storm.
+- Archways: The Runaway Mine, The Hoodoo Hop, The Dust Storm. Each lights its lantern when
+  cleared; all three light the great lantern on the mesa.
 
 Shared paths and gates in `src/outlands.js`; layouts in `src/fallsWorld.js` and
 `src/badlandsWorld.js`; drawing in `src/falls.js` and `src/badlands.js`, with shared drawing
@@ -391,13 +396,17 @@ bough hanging over the river, too high for one jump. Rows in `src/levels/logFlum
 (speed, boost...) for that game only. Drawn by `src/flume.js`.
 
 **The Misty Ascent** (side-on, like the Vine Swing). A climb up the cliff beside the great
-waterfall, from the pool to the top of the falls, about 34 m up. Four stretches: the foot of the
-falls; wet rock (dark, shiny ledges she slides on: `slick`); mossy ledges that crumble under her
-and come back; and the lip, with everything together. Bursts of spray from the falls blow across
-some stretches: first a few drops drift out, then the spray pushes her back. Rocks tumble down
-the slope near the top. Six lanterns. The secret ember is on two small ledges up off the wet rock,
-each a double jump. Layout in `src/levels/mistyAscent.js` (new course pieces: `ledges`, with
-`rise`, `gap`, `moss`, `slick`; `spray` on paths and ledges). Drawn by `src/ascent.js`.
+waterfall, zig-zagging back and forth across the rock face, one stretch above another, from the
+pool to the top of the falls. It needs the Boots: at the end of each stretch a column of rock
+stands taller than Wren (the double jump), and on top the way turns back above the stretch below
+(`turnback` pieces). High steps take the double jump too. Wet rock (dark, shiny ledges she slides
+on: `slick`), mossy ledges that crumble under her and come back, bursts of spray from the falls
+(first a few drops drift out, then the spray pushes her back), and rocks tumbling down near the
+top. A fall onto the stretch below costs only the climb back; only a fall right down into the mist
+costs a heart. The secret ember is hidden on a ledge round the far side of a column, behind a thread
+of falling water (`secret: {past}`): two jumps reach it. Layout in `src/levels/mistyAscent.js`
+(course pieces `ledges`, with `rise`, `gap`, `moss`, `slick`, `high`; `spray`; `turnback`). Drawn
+by `src/ascent.js`.
 
 **The Hidden Grotto** (a puzzle in rooms, like the Lost Temple; the old "Mirror Lamps" idea).
 A dark cave behind the great waterfall, five chambers deep. Old stone lamps stand dark: Wren lights
@@ -420,6 +429,37 @@ crumbles and comes back, wet rock slides, spray warns then pushes, the secret le
 jump, and the bot can climb it all (`test/ascent.test.js`, `test/bot.test.js`); and that the grotto
 can be solved with the real physics without touching the fog, no door opens with nothing touched,
 and the runes reset only their own chamber (`test/grotto.test.js`).
+
+### The Badlands' games
+
+A little harder again, the last of this part of the world.
+
+**The Runaway Mine** (a three-lane run, like the Rumbling Cave, in a mine cart). Down an old
+mine line through a winding canyon: lots of bends, a trestle over a drop, and three places where
+the line splits into side tracks for a stretch (she can't change lane until they join again:
+`splits` in the level). Low beams to duck (`U`), rocks to jump, boost drops. No chaser. The secret
+is in an old ore bucket swinging over the trestle. Rows in `src/levels/runawayMine.js`; drawn by
+`src/mine.js`.
+
+**The Hoodoo Hop** (seen from behind, like the Whispering Wood). Across the tops of the
+hoodoos, high over a dry wash: hoodoo tops to hop that step upwards (`stones` with `rise`),
+crumbling caps, tumbleweeds rolling along the fins of rock that join them (`logs`), and gusts of
+dusty wind (`spray`). Six lanterns. The secret ember is on two leaning hoodoo tops above the way
+ahead, each a double jump. Layout in `src/levels/hoodooHop.js`; drawn by `src/hoodoos.js`.
+
+**The Dust Storm** (free roaming, like the Wisp Chase). Across dusty flats in a gully, deep in a
+dust storm: Wren can only see a little way. She lights five old beacons one after another (each is
+where she comes back to), then the lantern past them. Every 7.5 s the wind moans and the dust
+thickens, then a gust blows from the east, hard enough to carry her off across the flats into the
+cactus (a prick costs a heart). In a rock's lee she's out of it; leaning hard into the wind she
+just about holds on. The secret ember is on a tall stack of rock out in the dust beside a low
+step (the Boots). Layout and rules in `src/stormWorld.js`; drawn by `src/storm.js`.
+
+The tests check the mine's side tracks lock the lanes, its bends, the bot's run and every coin
+(`test/mine.test.js`); the hop's hazards, fair gaps and the double-jump secret, and that the bot
+can hop it all (`test/hoodoos.test.js`, `test/bot.test.js`); and that each gust is warned of, a
+rock's lee is out of the wind, a gust blows her off the way, there's always shelter near, the
+secret needs two jumps, and a bot can cross the whole storm without a prick (`test/storm.test.js`).
 
 ## Ideas for later
 
@@ -445,6 +485,8 @@ and the runes reset only their own chamber (`test/grotto.test.js`).
 - `src/upperRiver.js` is the river from the Falls' gorge to the Meadow's waterfall, drawn by both.
 - `src/flume.js` draws the Log Flume; `src/ascent.js` the Misty Ascent; `src/grottoWorld.js` and
   `src/grotto.js` are the Hidden Grotto.
+- `src/mine.js` draws the Runaway Mine; `src/hoodoos.js` the Hoodoo Hop; `src/stormWorld.js` and
+  `src/storm.js` are the Dust Storm.
 - `src/vines.js` is the vines and monkeys; `src/vineSwing.js` draws the Vine Swing.
 - `src/bridges.js` is the Canopy Walk's rope bridges; `src/canopyBridges.js` draws them.
 - `src/templeWorld.js` is the Lost Temple's map and its sliding stones; `src/temple.js` draws it.
