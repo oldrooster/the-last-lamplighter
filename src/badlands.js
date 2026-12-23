@@ -5,11 +5,11 @@
 // cacti, and tumbleweeds bowling along in the hot wind.
 import * as THREE from 'three';
 import { Batch, seeded, flameCoin } from './build.js';
-import { archway, greatLantern, groundHeight } from './meadow.js';
+import { archway, greatLantern, groundHeight, buildGate } from './meadow.js';
 import { nearLine } from './jungleWorld.js';
 import { landGround, cliffRing, motes } from './landView.js';
 import {
-  BAD_O, R, BASE, PATH, MESA, MESA_TOP, HOODOOS, ARCH, BONES, WASH, MINE, BAD_GAMES, BAD_COINS, ARRIVE, HEART_CLIMB, mesaSolids,
+  BAD_O, R, BASE, PATH, ONWARD, MESA, MESA_TOP, HOODOOS, ARCH, BONES, WASH, MINE, BAD_GAMES, BAD_COINS, ARRIVE, HEART_CLIMB, mesaSolids,
 } from './badlandsWorld.js';
 import { smooth } from './outlands.js';
 import { buildClimb } from './cliffClimb.js';
@@ -56,10 +56,11 @@ export function buildBadlands() {
   scene.position.set(BAD_O.x, 0, BAD_O.z);
   const rand = seeded(733), solids = [], updates = [];
   const ground = (x, z) => groundHeight(x + BAD_O.x, z + BAD_O.z); // (local)
-  const path = PATH.pts.map(([x, z]) => [x - BAD_O.x, z - BAD_O.z]);
+  const path = PATH.pts.map(([x, z]) => [x - BAD_O.x, z - BAD_O.z]), onward = ONWARD.pts.map(([x, z]) => [x - BAD_O.x, z - BAD_O.z]);
   const stairFoot = [MESA.x + Math.cos(MESA.a0) * (MESA.r + 1.6), MESA.z + Math.sin(MESA.a0) * (MESA.r + 1.6)];
   const trails = [[[ARRIVE.x, ARRIVE.z], [7, 10], stairFoot], ...BAD_GAMES.map((g) => [[7, 10], [g.x * 0.55, g.z * 0.55], [g.x * 0.88, g.z * 0.88]])];
-  const nearPath = (x, z) => Math.min(nearLine(path, x, z).d, ...trails.map((t) => nearLine(t, x, z).d));
+  trails.push([[7, 10], [-6, 14], onward[0]]);
+  const nearPath = (x, z) => Math.min(nearLine(path, x, z).d, nearLine(onward, x, z).d, ...trails.map((t) => nearLine(t, x, z).d));
   const wash = (x, z) => nearLine(WASH, x, z).d;
 
   // --- Ground: red and ochre dust, pale cracked clay, banded rock on the steep, the stony wash ------
@@ -82,12 +83,12 @@ export function buildBadlands() {
   // --- Banded cliffs all round ----------------------------------------------------------------
   const rocks = new Batch();
   const pathDeg = (Math.atan2(ARRIVE.z, ARRIVE.x) * 180) / Math.PI;
-  cliffRing(rocks, rand, { r: R + 1, ground, bands: BANDS, cap: '#c9a070', deep: 6, gaps: [[pathDeg, 7]], height: () => [8, 13] });
-  cliffRing(rocks, rand, { r: R + 6.5, ground, bands: BANDS, cap: '#c49868', deep: 9, seg: 3, lift: 0.13, gaps: [[pathDeg, 9]], height: () => [12, 18] }); // (its blocks a little lower than the inner ring's, where they meet)
+  cliffRing(rocks, rand, { r: R + 1, ground, bands: BANDS, cap: '#c9a070', deep: 6, gaps: [[pathDeg, 7], [ONWARD.deg, 7]], height: () => [8, 13] });
+  cliffRing(rocks, rand, { r: R + 6.5, ground, bands: BANDS, cap: '#c49868', deep: 9, seg: 3, lift: 0.13, gaps: [[pathDeg, 9], [ONWARD.deg + 2, 9]], height: () => [12, 18] }); // (its blocks a little lower than the inner ring's, where they meet)
   // Boulders along the foot of the cliffs.
   for (let i = 0; i < 36; i++) {
     const a = rand() * Math.PI * 2, d = R - 0.5 + rand() * 1.4, x = Math.cos(a) * d, z = Math.sin(a) * d, deg = (a * 180) / Math.PI;
-    if (Math.abs(((deg - pathDeg + 540) % 360) - 180) < 9 || Math.abs(((deg - HEART_CLIMB.middle + 540) % 360) - 180) < 16 || BAD_GAMES.some((g) => Math.hypot(x - g.x, z - g.z) < 4)) continue;
+    if (Math.abs(((deg - pathDeg + 540) % 360) - 180) < 9 || Math.abs(((deg - ONWARD.deg + 540) % 360) - 180) < 9 || Math.abs(((deg - HEART_CLIMB.middle + 540) % 360) - 180) < 16 || BAD_GAMES.some((g) => Math.hypot(x - g.x, z - g.z) < 4)) continue;
     const s = 0.6 + rand() * 1.1;
     rocks.as('stone').add(new THREE.DodecahedronGeometry(s, 0).scale(1.3, 0.75, 1.1).rotateY(rand() * 6).rotateX(tilt(x, z, i)), REDS[i % REDS.length], x, ground(x, z) + s * 0.2, z);
     solids.push({ kind: 'cyl', x, z, r: s * 1.15, bottom: -50, top: ground(x, z) + s * 0.8 });
@@ -289,11 +290,20 @@ export function buildBadlands() {
     else { s.min[0] += BAD_O.x; s.max[0] += BAD_O.x; s.min[2] += BAD_O.z; s.max[2] += BAD_O.z; }
   }
 
+  // --- The gate on, down into the canyon, with its ember bowl (built in the world's measurements) ---
+  const outer = new THREE.Group();
+  outer.position.set(-BAD_O.x, 0, -BAD_O.z);
+  scene.add(outer);
+  const gates = { canyon: buildGate(solids, ONWARD.gate, false, 0.6) };
+  outer.add(gates.canyon.group);
+  updates.push(gates.canyon.update);
+
   return {
     root: scene,
     world: { solids, groundAt: groundHeight },
     coins,
     entrances,
+    gates,
     climb, // (the second heart's climb: its plan is in the basin's own measurements)
     update(t, dt) {
       for (const u of updates) u(t, dt);

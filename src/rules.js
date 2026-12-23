@@ -7,6 +7,8 @@ export const GATE_EMBERS = 3; // embers needed to open the Meadow gate
 export const WEST_EMBERS = 9; // and the West Gate, at the end of the path west
 export const FALLS_EMBERS = 15; // and the jungle's gate south, up to the Misty Falls
 export const BAD_EMBERS = 18; // and its gate north-west, out to the Badlands
+export const CANYON_EMBERS = 24; // and the Badlands' gate south-west, down into the Echoing Canyon
+export const FOREST_EMBERS = 30; // and the canyon's gate west, up into the Gloomwood
 
 /** The three embers a game shows, in order. The hidden ember is separate. */
 export const TASKS = ['finish', 'fast', 'coins'];
@@ -39,6 +41,11 @@ export const freshSave = () => ({
   badOpen: false, // and to the Badlands
   fallsCoins: [], // the Misty Falls' flame coins picked up
   badCoins: [], // the Badlands' flame coins picked up
+  canyonOpen: false, // the Badlands' gate down into the Echoing Canyon
+  forestOpen: false, // and the canyon's, up into the Gloomwood
+  canyonCoins: [], // the Echoing Canyon's flame coins picked up
+  forestCoins: [], // the Gloomwood's flame coins picked up
+  glove: false, // Hazel's glove, found in the Gloomwood
   fenLit: [], // the Fen's lantern posts lit (by their number)
   notes: [], // Hazel's notes found
   music: true,
@@ -61,6 +68,8 @@ export function loadSave(storage) {
       jungleCoins: Array.isArray(got.jungleCoins) ? got.jungleCoins : [],
       fallsCoins: Array.isArray(got.fallsCoins) ? got.fallsCoins : [],
       badCoins: Array.isArray(got.badCoins) ? got.badCoins : [],
+      canyonCoins: Array.isArray(got.canyonCoins) ? got.canyonCoins : [],
+      forestCoins: Array.isArray(got.forestCoins) ? got.forestCoins : [],
       fenLit: Array.isArray(got.fenLit) ? got.fenLit : [],
       notes: Array.isArray(got.notes) ? got.notes : [],
     };

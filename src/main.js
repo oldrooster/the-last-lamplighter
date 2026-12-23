@@ -22,7 +22,11 @@ import { buildFalls } from './falls.js';
 import { buildBadlands } from './badlands.js';
 import { FALLS_O, R as FALLS_R, ARRIVE as FALLS_ARRIVE, FALLS_GAMES, WATER as FALLS_WATER, DEEP as FALLS_DEEP, overPool as fallsOverPool, keepInFalls } from './fallsWorld.js';
 import { BAD_O, R as BAD_R, ARRIVE as BAD_ARRIVE, BAD_GAMES, keepInBadlands } from './badlandsWorld.js';
-import { EXITS, OUT as LAND_OUT, BACK as LAND_BACK, onPath, fromJungleMiddle } from './outlands.js';
+import { EXITS, LINKS, OUT as LAND_OUT, BACK as LAND_BACK, onPath, fromJungleMiddle } from './outlands.js';
+import { buildCanyon } from './canyon.js';
+import { CANYON_O, R as CANYON_R, ARRIVE as CANYON_ARRIVE, CANYON_GAMES, WATER as CANYON_WATER, keepInCanyon, inStream } from './canyonWorld.js';
+import { buildForest } from './forest.js';
+import { FOREST_O, R as FOREST_R, ARRIVE as FOREST_ARRIVE, FOREST_GAMES, GLOVE, keepInForest } from './forestWorld.js';
 import { buildBellTower } from './bellTower.js';
 import { buildFerry } from './ferry.js';
 import { buildWisp } from './wisp.js';
@@ -50,7 +54,7 @@ import { buildTempleView } from './temple.js';
 import { buildGrotto, GrottoSim } from './grottoWorld.js';
 import { buildGrottoView } from './grotto.js';
 import { bridgesView } from './canopyBridges.js';
-import { maxHearts, secretCount, HEART_DOOR, TASKS, GATE_EMBERS, WEST_EMBERS, FALLS_EMBERS, BAD_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
+import { maxHearts, secretCount, HEART_DOOR, TASKS, GATE_EMBERS, WEST_EMBERS, FALLS_EMBERS, BAD_EMBERS, CANYON_EMBERS, FOREST_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const smooth = (v) => v * v * (3 - 2 * v);
@@ -114,12 +118,13 @@ meadow.scene.add(jungle.root);
 Object.assign(jungle, { scene: meadow.scene, sun: meadow.sun });
 let jungleLook = jungle.setTime(true);
 // And beyond the jungle, through its two gates: the Misty Falls, high in the south, and the Badlands, out to the north-west.
-const falls = buildFalls(), badlands = buildBadlands();
-for (const l of [falls, badlands]) { meadow.scene.add(l.root); Object.assign(l, { scene: meadow.scene, sun: meadow.sun }); }
-let fallsLook = falls.setTime(true), badLook = badlands.setTime(true);
+// And on from the Badlands, the Echoing Canyon; and on from the canyon, the Gloomwood.
+const falls = buildFalls(), badlands = buildBadlands(), canyon = buildCanyon(), forest = buildForest();
+for (const l of [falls, badlands, canyon, forest]) { meadow.scene.add(l.root); Object.assign(l, { scene: meadow.scene, sun: meadow.sun }); }
+let fallsLook = falls.setTime(true), badLook = badlands.setTime(true), canyonLook = canyon.setTime(true), forestLook = forest.setTime(true);
 // (Far into one, the other isn't drawn at all.)
 const coinMeshes = new Set(meadow.coins.map((c) => c.mesh)); // (shown by whether she has picked them up, below)
-const meadowBits = meadow.scene.children.filter((o) => !o.isLight && !coinMeshes.has(o) && o !== fen.root && o !== jungle.root && o !== falls.root && o !== badlands.root && o.renderOrder !== -1 && !(o.isSprite && o.material.fog === false));
+const meadowBits = meadow.scene.children.filter((o) => !o.isLight && !coinMeshes.has(o) && o !== fen.root && o !== jungle.root && o !== falls.root && o !== badlands.root && o !== canyon.root && o !== forest.root && o.renderOrder !== -1 && !(o.isSprite && o.material.fog === false));
 /** The Fen's own measurements (from its middle) to the world's, and back. */
 const fenToWorld = (p) => ({ x: p.x + FEN_O.x, y: p.y, z: p.z + FEN_O.z });
 const worldToFen = (p) => ({ x: p.x - FEN_O.x, y: p.y, z: p.z - FEN_O.z });
@@ -171,6 +176,8 @@ function setTime(time) {
   jungleLook = jungle.setTime(day);
   fallsLook = falls.setTime(day);
   badLook = badlands.setTime(day);
+  canyonLook = canyon.setTime(day);
+  forestLook = forest.setTime(day);
   bell.setTime(day);
   ferry.setTime(day);
   wispView.setTime(day);
@@ -193,8 +200,8 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, wood, cave, flume, mine, mill, vines: vineView, canopy: canopyView, ascent: ascentView, hoodoos: hoodooView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView };
-const HUBS = { meadow, fen, jungle, falls, badlands }; // the places Wren walks about freely, between games
+const PLACES = { meadow, canyon, forest, wood, cave, flume, mine, mill, vines: vineView, canopy: canopyView, ascent: ascentView, hoodoos: hoodooView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView };
+const HUBS = { meadow, fen, jungle, falls, badlands, canyon, forest }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
 const world = () => (place === 'bell' ? bellSim.world : place === 'temple' ? templeSim.world : place === 'grotto' ? grottoSim.world : place === 'wisp' ? wispSim.world : place === 'storm' ? stormSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
 
@@ -239,6 +246,8 @@ function showProgress() {
   jungle.setProgress(save);
   falls.setProgress(save);
   badlands.setProgress(save);
+  canyon.setProgress(save);
+  forest.setProgress(save);
 }
 
 function goTo(where) {
@@ -258,12 +267,17 @@ function placeInMeadow(x, z, heading) {
 }
 
 // Coins already picked up stay picked up. (Each counted once: an old bug could count one many times.)
-for (const k of ['meadowCoins', 'fenCoins', 'jungleCoins', 'fallsCoins', 'badCoins']) if (save[k]) save[k] = [...new Set(save[k])];
+for (const k of ['meadowCoins', 'fenCoins', 'jungleCoins', 'fallsCoins', 'badCoins', 'canyonCoins', 'forestCoins']) if (save[k]) save[k] = [...new Set(save[k])];
 for (const c of meadow.coins) if (save.meadowCoins.includes(c.id)) c.mesh.visible = false;
 for (const c of fen.coins) if (save.fenCoins.includes(c.id)) c.mesh.visible = false;
 for (const c of jungle.coins) if (save.jungleCoins.includes(c.id)) c.mesh.visible = false;
 for (const c of falls.coins) if (save.fallsCoins.includes(c.id)) c.mesh.visible = false;
 for (const c of badlands.coins) if (save.badCoins.includes(c.id)) c.mesh.visible = false;
+for (const c of canyon.coins) if (save.canyonCoins.includes(c.id)) c.mesh.visible = false;
+for (const c of forest.coins) if (save.forestCoins.includes(c.id)) c.mesh.visible = false;
+if (save.canyonOpen) badlands.gates.canyon.unlock(true);
+if (save.forestOpen) canyon.gates.forest.unlock(true);
+forest.glove.visible = !save.glove;
 if (save.fallsOpen) jungle.gates.falls.unlock(true);
 if (save.badOpen) jungle.gates.badlands.unlock(true);
 badlands.climb.show(!save.badHeart);
@@ -669,7 +683,7 @@ function playJungle(dt) {
   // Back east along the path, past the end of the Meadow's: the Meadow.
   if (body.pos.x > JUNGLE_SEAM_X) return leaveJungle();
   // Out along a path past an open gate: the Misty Falls, or the Badlands.
-  if (fromJungleMiddle(body.pos.x, body.pos.z) > LAND_OUT) for (const id of Object.keys(LANDS)) if (onPath(EXITS[id], body.pos.x, body.pos.z, 0.5)) return arriveInLand(id);
+  if (fromJungleMiddle(body.pos.x, body.pos.z) > LAND_OUT) for (const id of Object.keys(LANDS)) if (EXITS[id] && onPath(EXITS[id], body.pos.x, body.pos.z, 0.5)) return arriveInLand(id);
   keepInJungle(body.pos, body.vel, openExits());
   jungleGates();
 
@@ -714,14 +728,24 @@ const LANDS = {
     open: 'Beyond it, a path climbs steeply up through the rocks, and from somewhere high above comes the roar of falling water.', embers: FALLS_EMBERS, openKey: 'fallsOpen', blocked: 'The way in is blocked by fallen rocks… for now.' },
   badlands: { view: badlands, O: BAD_O, r: BAD_R, games: BAD_GAMES, keepIn: keepInBadlands, coinsKey: 'badCoins', arrive: BAD_ARRIVE, seen: 'seenBadlands',
     name: 'The Badlands', first: 'Red rock, hot wind and dust. Nothing has grown here for a very long time.',
-    open: 'Beyond it, a dry canyon winds away, and a hot wind blows out of it, smelling of dust.', embers: BAD_EMBERS, openKey: 'badOpen', blocked: 'The way in is buried in sand… for now.' },
+    open: 'Beyond it, a dry canyon winds away, and a hot wind blows out of it, smelling of dust.', embers: BAD_EMBERS, openKey: 'badOpen', blocked: 'The way in is buried in sand… for now.', onward: 'canyon' },
+  // (and on from those: through a gate on the edge of one land, along a path, into the next)
+  canyon: { view: canyon, O: CANYON_O, r: CANYON_R, games: CANYON_GAMES, keepIn: keepInCanyon, coinsKey: 'canyonCoins', arrive: CANYON_ARRIVE, seen: 'seenCanyon', parent: 'badlands', link: LINKS.canyon,
+    name: 'The Echoing Canyon', first: 'Walls of red rock, higher than anything Wren has ever seen. Every step she takes comes back to her, again and again, fainter each time.',
+    open: 'Beyond it, a cut in the rock drops steeply away, and from far below comes the sound of running water.', embers: CANYON_EMBERS, openKey: 'canyonOpen', blocked: 'The way in is blocked by fallen rock… for now.', onward: 'forest' },
+  forest: { view: forest, O: FOREST_O, r: FOREST_R, games: FOREST_GAMES, keepIn: keepInForest, coinsKey: 'forestCoins', arrive: FOREST_ARRIVE, seen: 'seenForest', parent: 'canyon', link: LINKS.forest,
+    name: 'The Gloomwood', first: 'Trees older than anything, so tall their tops are lost in the fog. It is very quiet here.',
+    open: 'Beyond it, a steep way climbs up out of the canyon, into dark trees and fog.', embers: FOREST_EMBERS, openKey: 'forestOpen', blocked: 'The way in is choked with thorns… for now.' },
 };
-const openExits = () => Object.keys(LANDS).filter((id) => save[LANDS[id].openKey]).map((id) => EXITS[id]);
+const openExits = () => Object.keys(LANDS).filter((id) => EXITS[id] && save[LANDS[id].openKey]).map((id) => EXITS[id]);
+/** The way on from land `l` to the next, if its gate is open. */
+const onwardOpen = (l) => (l.onward && save[LANDS[l.onward].openKey] ? [LANDS[l.onward].link] : []);
 
-/** The jungle's two gates out: each opens once Wren has the embers its bowl needs. */
+/** The gates out of the jungle, or on from a land: each opens once Wren has the embers its bowl needs. */
 function jungleGates() {
   for (const [id, l] of Object.entries(LANDS)) {
-    const gate = jungle.gates[id];
+    if ((l.parent ?? 'jungle') !== place) continue;
+    const gate = (l.parent ? LANDS[l.parent].view : jungle).gates[id];
     if (gate.open || !gate.near(body.pos.x, body.pos.z)) continue;
     if (emberCount(save) >= l.embers) {
       gate.unlock();
@@ -783,7 +807,7 @@ function enterLand(id) {
 
 /** Walking about a land beyond the jungle: like the jungle, with the deep pool under the waterfall to keep out of. */
 const landRock = (l) => l.view.world.solids.filter((s) => s.cam || s.look === 'mesa' || s.look === 'step');
-const landCam = { falls: landRock(LANDS.falls), badlands: landRock(LANDS.badlands) };
+const landCam = Object.fromEntries(Object.keys(LANDS).map((id) => [id, landRock(LANDS[id])]));
 function playLand(dt) {
   const l = LANDS[place];
   const [lx, ly] = input.takeLook();
@@ -792,12 +816,18 @@ function playLand(dt) {
   const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   const wish = { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y };
   // Wading is slower (the river, the pool's shallows, and down the river towards the Meadow).
+  // (and the canyon's stream)
   const walk = place === 'falls' ? riverWalk(FALLS_LIP) : null, onRiver = walk?.near(body.pos.x, body.pos.z);
   const inBasin = Math.hypot(body.pos.x - FALLS_O.x, body.pos.z - FALLS_O.z) < FALLS_R;
-  const waterHere = !walk ? -Infinity : inBasin || onRiver.d > onRiver.room ? FALLS_WATER : onRiver.y;
+  const waterHere = place === 'canyon' ? (inStream(body.pos.x, body.pos.z) ? CANYON_WATER : -Infinity) : !walk ? -Infinity : inBasin || onRiver.d > onRiver.room ? FALLS_WATER : onRiver.y;
   if (body.pos.y < waterHere - 0.1) { wish.x *= 0.6; wish.z *= 0.6; }
   stepBody(dt, wish, l.view.world);
-  if (fromJungleMiddle(body.pos.x, body.pos.z) < LAND_BACK) return backIntoJungle();
+  if (!l.parent && fromJungleMiddle(body.pos.x, body.pos.z) < LAND_BACK) return backIntoJungle();
+  // Along a path between two lands: far enough out, she is in the next; back near the last, in that again.
+  const fromMiddle = Math.hypot(body.pos.x - l.O.x, body.pos.z - l.O.z);
+  if (l.onward && save[LANDS[l.onward].openKey] && fromMiddle > l.r + 3 && onPath(LANDS[l.onward].link, body.pos.x, body.pos.z, 0.5)) return arriveInLand(l.onward);
+  if (l.parent) { const p = LANDS[l.parent]; if (Math.hypot(body.pos.x - p.O.x, body.pos.z - p.O.z) < p.r + 2) return arriveInLand(l.parent); }
+  jungleGates();
   if (walk) {
     // Out of the basin, down the river: she keeps to the water and its banks. Over the lip, she's
     // falling into the Meadow.
@@ -818,7 +848,7 @@ function playLand(dt) {
         if (out > 0) { body.vel.x -= out * ux; body.vel.z -= out * uz; }
       }
     }
-  } else l.keepIn(body.pos, body.vel);
+  } else l.keepIn(body.pos, body.vel, onwardOpen(l));
   // Out of her depth in the pool: back to where she last stood.
   if (place === 'falls') {
     if (body.grounded && body.pos.y > FALLS_WATER - 0.3) Object.assign(landSafe, body.pos);
@@ -850,6 +880,14 @@ function playLand(dt) {
         },
       });
     }
+  }
+  // Hazel's glove, in the roots at the back of the Gloomwood.
+  if (place === 'forest' && !save.glove && Math.hypot(lp.x - GLOVE.x, lp.z - GLOVE.z) < 1.4) {
+    save.glove = true;
+    forest.glove.visible = false;
+    persist();
+    sfx.swish();
+    toast('<b>A knitted glove</b>Mustard yellow, with a red stripe at the cuff, cold and damp with the fog. Wren knows that stripe. She knitted it herself, for Grandma Hazel, last winter.', 7);
   }
   for (const c of l.view.coins) {
     if (c.mesh.visible && Math.hypot(lp.x - c.x, lp.z - c.z) < 0.95 && Math.abs(body.pos.y + 0.7 - c.y) < 1.2) {
@@ -1335,7 +1373,7 @@ function showResults({ got, fresh }) {
   const total = PLAY[game].coins(), best = save.best[game];
   $('r-facts').innerHTML = `<dt>Time</dt><dd>${formatTime(run.time)}${got.fast ? ' 🔥' : ''}</dd><dt>Coins</dt><dd>${run.coins} / ${total}</dd><dt>Best time</dt><dd>${formatTime(best.time)}</dd>`;
   $('r-secret').hidden = !save.embers[game]?.secret;
-  $('r-back').textContent = FEN_GAMES.some((g) => g.id === game) ? 'Back to the swamp' : JUNGLE_GAMES.some((g) => g.id === game) ? 'Back to the jungle' : FALLS_GAMES.some((g) => g.id === game) ? 'Back to the falls' : BAD_GAMES.some((g) => g.id === game) ? 'Back to the badlands' : 'Back to the meadow';
+  $('r-back').textContent = FEN_GAMES.some((g) => g.id === game) ? 'Back to the swamp' : JUNGLE_GAMES.some((g) => g.id === game) ? 'Back to the jungle' : FALLS_GAMES.some((g) => g.id === game) ? 'Back to the falls' : BAD_GAMES.some((g) => g.id === game) ? 'Back to the badlands' : CANYON_GAMES.some((g) => g.id === game) ? 'Back to the canyon' : FOREST_GAMES.some((g) => g.id === game) ? 'Back to the Gloomwood' : 'Back to the meadow';
   $('r-secret').textContent = 'And one secret ember, found where no one thought to look.';
   $('toast').hidden = true;
   $('results').hidden = false;
@@ -1349,6 +1387,8 @@ function backToMeadow() {
   if (JUNGLE_GAMES.some((g) => g.id === game)) return backToJungle();
   if (FALLS_GAMES.some((g) => g.id === game)) return backToFalls();
   if (BAD_GAMES.some((g) => g.id === game)) return backToBadlands();
+  if (CANYON_GAMES.some((g) => g.id === game)) return backToCanyon();
+  if (FOREST_GAMES.some((g) => g.id === game)) return backToForest();
   goTo('meadow');
   // Come out in front of the game's archway, facing the middle of the Meadow.
   const g = GAMES.find((x) => x.id === game), d = Math.hypot(g.x, g.z);
@@ -1411,6 +1451,8 @@ function backToJungle() {
 
 /** Out of a Falls game, in front of its archway, facing the pool. */
 const backToFalls = () => backToLand('falls', FALLS_GAMES, FALLS_O, 'The falls are lit!', 'out on the rock in the pool, the great lantern flares into light through the spray');
+const backToCanyon = () => backToLand('canyon', CANYON_GAMES, CANYON_O, 'The canyon is lit!', 'high on the spire, the great lantern flares into light, and its glow runs up the walls');
+const backToForest = () => backToLand('forest', FOREST_GAMES, FOREST_O, 'The Gloomwood is lit!', 'on the great stump the great lantern flares into light, and all through the trees the old lanterns wake');
 const backToBadlands = () => backToLand('badlands', BAD_GAMES, BAD_O, 'The badlands are lit!', 'up on the mesa, the great lantern flares into light over the red rock');
 /** Back out of a game into the land around it (the falls, the badlands), just in front of its way in. */
 function backToLand(where, games, O, allTitle, allText) {
@@ -2243,17 +2285,27 @@ function updateHub(dt) {
   const wf = (open ? Math.min(1, Math.max(0, (GATE.z - 3 - z) / (GATE.z - 3 - SEAM))) : 0) * (1 - wj);
   // And beyond the jungle: the Misty Falls' cool air, or the Badlands' hot dust, nearing either.
   const wF = save.fallsOpen ? 1 - smooth(Math.min(1, Math.max(0, (Math.hypot(x - FALLS_O.x, z - FALLS_O.z) - FALLS_R) / 16))) : 0;
-  const wB = save.badOpen ? 1 - smooth(Math.min(1, Math.max(0, (Math.hypot(x - BAD_O.x, z - BAD_O.z) - BAD_R) / 18))) : 0;
+  const near = (O, r, open, over) => (open ? 1 - smooth(Math.min(1, Math.max(0, (Math.hypot(x - O.x, z - O.z) - r) / over))) : 0);
+  let wB = near(BAD_O, BAD_R, save.badOpen, 18), wC = near(CANYON_O, CANYON_R, save.canyonOpen, 14), wD = near(FOREST_O, FOREST_R, save.forestOpen, 14);
+  // (between two lands, on the path from one to the next, the nearer's air)
+  const cw = wC + wD, landLook = cw > 0 ? blendLook(canyonLook, forestLook, wD / cw) : null;
   let look = blendLook(fenLook, jungleLook, wj / (wf + wj || 1)), w = Math.max(wf, wj);
-  const wl = Math.max(wF, wB);
-  if (wl > 0) { const land = blendLook(fallsLook, badLook, wB / (wF + wB)); look = w > 0 ? blendLook(look, land, wl) : land; w = Math.max(w, wl); }
+  const wl = Math.max(wF, wB, wC, wD);
+  if (wl > 0) {
+    let land = blendLook(fallsLook, badLook, wB / (wF + wB || 1));
+    if (cw > 0) { const kc = Math.max(wC, wD); land = blendLook(land, landLook, Math.max(wF, wB) > 0 ? kc / (kc + Math.max(wF, wB)) : 1); }
+    look = w > 0 ? blendLook(look, land, wl) : land;
+    w = Math.max(w, wl);
+  }
   renderer.toneMappingExposure = meadow.mix(look, w);
   fen.root.visible = open && z < 20 && wl < 0.9;
   // (the jungle is drawn from well out in the swamp, so it looms out of the fog as she nears it,
   // rather than popping up all at once)
-  jungle.root.visible = !!save.westOpen && ((x < -14 && z < -8) || Math.hypot(x - JUNGLE_O.x, z - JUNGLE_O.z) < JUNGLE_R + 70);
+  jungle.root.visible = !!save.westOpen && ((x < -14 && z < -8) || Math.hypot(x - JUNGLE_O.x, z - JUNGLE_O.z) < JUNGLE_R + 70) && Math.hypot(x - JUNGLE_O.x, z - JUNGLE_O.z) < JUNGLE_R + 95;
   falls.root.visible = !!save.fallsOpen && x < -60 && z > -75;
-  badlands.root.visible = !!save.badOpen && x < -75 && z < -80;
+  badlands.root.visible = !!save.badOpen && x < -75 && z < -80 && Math.hypot(x - BAD_O.x, z - BAD_O.z) < BAD_R + 90;
+  canyon.root.visible = !!save.canyonOpen && Math.hypot(x - CANYON_O.x, z - CANYON_O.z) < CANYON_R + 80;
+  forest.root.visible = !!save.forestOpen && Math.hypot(x - FOREST_O.x, z - FOREST_O.z) < FOREST_R + 75;
   const showMeadow = z > SEAM - 43 && x > -95 && wl < 0.9;
   for (const o of meadowBits) o.visible = showMeadow;
   for (const c of meadow.coins) c.mesh.visible = showMeadow && !save.meadowCoins.includes(c.id);
@@ -2263,6 +2315,8 @@ function updateHub(dt) {
   if (jungle.root.visible) jungle.update(time, dt);
   if (falls.root.visible) falls.update(time, dt);
   if (badlands.root.visible) badlands.update(time, dt);
+  if (canyon.root.visible) canyon.update(time, dt);
+  if (forest.root.visible) forest.update(time, dt);
 }
 const WEST_FROM = -31, WEST_TO = -52; // the jungle's air comes in between these, walking west
 /** Two places' air and light, mixed: `k` of the way from `a` to `b`. */
@@ -2353,4 +2407,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { get place() { return place; }, falls, badlands, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { get place() { return place; }, falls, badlands, canyon, forest, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

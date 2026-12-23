@@ -102,4 +102,4 @@ export const FALLS_COINS = [
 ];
 
 /** Keeps `p` (world) in the basin or on its path (see outlands.js). */
-export const keepInFalls = (p, v) => keepInLand(FALLS_O, R, PATH, p, v);
+export const keepInFalls = (p, v) => keepInLand(FALLS_O, R, [PATH], p, v);

@@ -15,6 +15,8 @@ import { jungleGround, nearLine, PATH as JUNGLE_PATH, SEAM_X as JUNGLE_SEAM_X } 
 import { carveExits } from './outlands.js';
 import { fallsBlend } from './fallsWorld.js';
 import { badBlend } from './badlandsWorld.js';
+import { canyonBlend } from './canyonWorld.js';
+import { forestBlend } from './forestWorld.js';
 import { buildUpperRiver, LIP_RUN } from './upperRiver.js';
 
 export const FOG = '#232a3a';
@@ -133,7 +135,8 @@ export function westGround(x, z) {
   let k = smooth(LANE.z0 - 5.4, LANE.z0, z) * smooth(WEST_SIDE, WEST_SIDE - 2, x);
   if (k > 0) k *= smooth(LANE.half + 1, LANE.half + 4, Math.min(dykeNear(x, z).d, nearLine(JUNGLE_PATH, x, z).d)); // (the paths keep their own banks)
   // (out in the north-west, the Badlands' basin is laid over it; and the paths out of the jungle cut through)
-  return carveExits(x, z, badBlend(x, z, k > 0 ? j + (meadowGround(x, z) - j) * k : j));
+  // (and beyond them, the Echoing Canyon and the Gloomwood)
+  return carveExits(x, z, forestBlend(x, z, canyonBlend(x, z, badBlend(x, z, k > 0 ? j + (meadowGround(x, z) - j) * k : j))));
 }
 /** How much the jungle's own ground covers (x, z): there the Meadow's ground hides under it. */
 export const jungleCover = (x, z) => smooth(-31, -32, x) * smooth(-32.5, -33.5, z);

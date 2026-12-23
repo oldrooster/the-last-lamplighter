@@ -175,6 +175,14 @@ const MOODS = {
   mine: { root: 43, notes: [0, 1, 4, 5, 7, 10], wind: 0.13, bells: 1.7 },
   hoodoos: { root: 47, notes: [0, 2, 4, 7, 9, 14], wind: 0.2, bells: 2.6 },
   storm: { root: 40, notes: [0, 1, 5, 7, 8, 12], wind: 0.32, bells: 4.4 },
+  canyon: { root: 43, notes: [0, 3, 5, 7, 10, 12, 15], wind: 0.1, bells: 2.6 },
+  forest: { root: 39, notes: [0, 1, 3, 7, 8, 12], wind: 0.07, bells: 4.6 },
+  dwellings: { root: 45, notes: [0, 3, 5, 7, 10, 14], wind: 0.17, bells: 2.6 },
+  rapids: { root: 46, notes: [0, 2, 5, 7, 9, 12], wind: 0.18, bells: 1.8 },
+  echo: { root: 41, notes: [0, 3, 7, 10, 12, 15], wind: 0.05, bells: 6.0 },
+  oak: { root: 40, notes: [0, 1, 5, 7, 8, 12], wind: 0.08, bells: 3.2 },
+  chase: { root: 38, notes: [0, 1, 3, 6, 7, 12], wind: 0.2, bells: 1.6 },
+  maze: { root: 39, notes: [0, 1, 3, 7, 8, 11], wind: 0.06, bells: 4.0 },
 };
 
 /** Change the background sound: 'meadow', 'wood', 'cave', 'mill', 'intro', or null for quiet. */

@@ -22,7 +22,7 @@ test('no z-fighting in the cliffs or the cave mouth', () => {
   assert.deepEqual(fights, [], `${fights.length} pairs of surfaces flicker, first at ${JSON.stringify(fights[0]?.at)}`);
 });
 
-test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave, the Old Mill, the Vine Swing, the Lantern Fen, the Tangled Jungle, the Misty Falls, the Badlands, the Log Flume, the Misty Ascent, the Hidden Grotto, the Runaway Mine, the Bell Tower, the Ferry Race and the Wisp Chase', async () => {
+test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave, the Old Mill, the Vine Swing, the Lantern Fen, the Tangled Jungle, the Misty Falls, the Badlands, the Echoing Canyon, the Gloomwood, the Log Flume, the Misty Ascent, the Hidden Grotto, the Runaway Mine, the Bell Tower, the Ferry Race and the Wisp Chase', async () => {
   // Just enough of a browser for the signs' canvases.
   globalThis.document ??= { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => ({ addColorStop() {} }) }) }) };
   globalThis.window ??= { innerWidth: 1000 };
@@ -57,6 +57,8 @@ test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave
     (await import('../src/temple.js')).buildTempleView((await import('../src/templeWorld.js')).buildTemple());
     (await import('../src/falls.js')).buildFalls();
     (await import('../src/badlands.js')).buildBadlands();
+    (await import('../src/canyon.js')).buildCanyon();
+    (await import('../src/forest.js')).buildForest();
     (await import('../src/flume.js')).buildFlume(buildDash((await import('../src/levels/logFlume.js')).default));
     (await import('../src/mine.js')).buildMine(buildDash((await import('../src/levels/runawayMine.js')).default));
     (await import('../src/ascent.js')).buildAscent(buildCourse((await import('../src/levels/mistyAscent.js')).default));

@@ -10,10 +10,13 @@
 //
 // Everything here is measured from the basin's middle, BAD_O: badlands.js draws it in a group there.
 import { nearLine } from './jungleWorld.js';
-import { BAD_O, BAD_R as R, BAD_BASE as BASE, EXITS, keepInLand, landEdge, smooth } from './outlands.js';
+import { BAD_O, BAD_R as R, BAD_BASE as BASE, EXITS, LINKS, keepInLand, landEdge, smooth } from './outlands.js';
 
 export { BAD_O, R, BASE };
 export const PATH = EXITS.badlands;
+/** The way on, down into the Echoing Canyon: through a gate in the south-west (local, from where it leaves the basin). */
+export const ONWARD = LINKS.canyon;
+export const ONWARD_START = { x: ONWARD.pts[0][0] - BAD_O.x, z: ONWARD.pts[0][1] - BAD_O.z };
 
 /** The great mesa in the middle: round, `h` high, with a stair of rock winding up its side. */
 export const MESA = { x: -5, z: -4, r: 6, h: 8.4, steps: 28, a0: 0.95, turn: 0.2 };
@@ -60,6 +63,7 @@ export function badLocal(x, z) {
   for (const g of BAD_GAMES) flat(g.x, g.z, 3, 6);
   flat(ARRIVE.x, ARRIVE.z, 3, 7);
   flat(MINE.x, MINE.z, 3, 6);
+  flat(ONWARD_START.x, ONWARD_START.z, 3, 6);
   h -= 0.5 * (1 - smooth(1.0, 3.2, nearLine(WASH, x, z).d)); // the dry wash
   const out = Math.max(0, Math.hypot(x, z) - R);
   return h + Math.min(18, out * 1.4); // up into the cliffs
@@ -107,4 +111,4 @@ export const BAD_COINS = (() => {
 })();
 
 /** Keeps `p` (world) in the basin or on its path (see outlands.js). */
-export const keepInBadlands = (p, v) => keepInLand(BAD_O, R, PATH, p, v);
+export const keepInBadlands = (p, v, onward = []) => keepInLand(BAD_O, R, [PATH, ...onward], p, v);

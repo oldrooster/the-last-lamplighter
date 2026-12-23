@@ -15,6 +15,10 @@ export const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) /
 export const FALLS_O = { x: -108, z: 2 }, FALLS_R = 27, FALLS_BASE = 11;
 export const BAD_O = { x: -130, z: -152 }, BAD_R = 30, BAD_BASE = 3;
 export const PATH_HALF = 1.35;
+// And on from the Badlands, through a gate on its edge, down into the Echoing Canyon; and on from
+// the canyon, through another, up into the Gloomwood: a dark forest.
+export const CANYON_O = { x: -181, z: -88 }, CANYON_R = 30, CANYON_BASE = 0;
+export const FOREST_O = { x: -266, z: -119 }, FOREST_R = 30, FOREST_BASE = 6;
 
 /** The point `d` from the jungle's middle, in direction `deg` (world). */
 const fromJungle = (deg, d) => { const a = (deg * Math.PI) / 180; return [JUNGLE_O.x + Math.cos(a) * d, JUNGLE_O.z + Math.sin(a) * d]; };
@@ -46,10 +50,34 @@ export function along(pts, s) {
   return pts[pts.length - 1];
 }
 
+/**
+ * A path on from one land to the next: from just inside land `o` (radius `r`, ground `base`), in
+ * direction `deg`, through `pts` (world), to ground `to`. The gate stands where it leaves the
+ * first land, its bowl on that land's side.
+ */
+function link(id, o, r, base, deg, pts, to) {
+  const a = (deg * Math.PI) / 180, all = [[o.x + Math.cos(a) * (r - 2), o.z + Math.sin(a) * (r - 2)], ...pts];
+  let total = 0;
+  for (let i = 1; i < all.length; i++) total += Math.hypot(all[i][0] - all[i - 1][0], all[i][1] - all[i - 1][1]);
+  let gate;
+  for (let s = 0; s <= total && !gate; s += 0.05) {
+    const [x, z] = along(all, s);
+    if (Math.hypot(x - o.x, z - o.z) >= r - 0.5) gate = { x, z, yaw: Math.atan2(o.x - x, o.z - z) };
+  }
+  return { id, pts: all, from: base, to, half: PATH_HALF, gate, length: total, deg, top: (t) => base + (to - base) * (0.35 * t + 0.65 * smooth(0, 1, t)) };
+}
+
 export const EXITS = {
   falls: exit('falls', 95, [[-83.6, -36], [-86.6, -30], [-91, -26.5], [-98, -19]], FALLS_BASE),
   badlands: exit('badlands', -125, [[-102, -107.5], [-106.5, -114], [-110.5, -120], [-117, -130]], BAD_BASE),
 };
+
+/** The paths on from land to land: down from the Badlands into the canyon, and up out of it into the Gloomwood. */
+export const LINKS = {
+  canyon: link('canyon', BAD_O, BAD_R, BAD_BASE, 128, [[-151, -124.5], [-154.5, -121], [-157.5, -116.5], [-161, -112.5], [-165.6, -107.7]], CANYON_BASE),
+  forest: link('forest', CANYON_O, CANYON_R, CANYON_BASE, 200, [[-210, -98.5], [-215, -101.5], [-221, -102.5], [-227, -105.5], [-233, -107.5], [-238, -109], [-242.5, -110.4]], FOREST_BASE),
+};
+const ALL_PATHS = [...Object.values(EXITS), ...Object.values(LINKS)];
 
 /**
  * Cuts each path into the ground `h` at (x, z) (world): level across, rising along it, with banks
@@ -57,7 +85,7 @@ export const EXITS = {
  */
 export function carveExits(x, z, h) {
   if (x > -76) return h;
-  for (const p of Object.values(EXITS)) {
+  for (const p of ALL_PATHS) {
     const n = nearLine(p.pts, x, z);
     if (n.d >= p.half + 9) continue;
     const top = p.top(n.t), side = Math.max(h, top - Math.max(0, n.d - p.half - 0.5) * 1.1);
@@ -78,10 +106,12 @@ export const OUT = JUNGLE_R + 3, BACK = JUNGLE_R + 2;
  * has gone outside both, she is put back on the nearer edge and keeps only the part of her speed
  * `v` that runs along it, so she slides. Says whether it stopped her.
  */
-export function keepInLand(o, r, path, p, v) {
+export function keepInLand(o, r, paths, p, v) {
   const x = p.x - o.x, z = p.z - o.z, d = Math.hypot(x, z);
   if (d <= r) return false;
-  const n = nearLine(path.pts, p.x, p.z);
+  // (the nearest of its paths: the one in, and any open on to the next land)
+  let n = null, path = null;
+  for (const q of [].concat(paths)) { const m = nearLine(q.pts, p.x, p.z); if (!n || m.d - q.half < n.d - path.half) { n = m; path = q; } }
   if (n.d <= path.half) return false;
   let nx, nz, tx, tz;
   if (d - r < n.d - path.half) { nx = x / d; nz = z / d; tx = o.x + nx * r; tz = o.z + nz * r; }
