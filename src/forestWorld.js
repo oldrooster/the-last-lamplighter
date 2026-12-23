@@ -30,7 +30,7 @@ export const HUT = { x: -15, z: -4, yaw: 0.6, w: 4.2, d: 3.4 };
 export const GLOVE = { x: -22, z: -11.5 };
 
 /** The games' archways, round the edge (local). */
-const READY = new Set(['oak', 'chase']); // (the games built so far)
+const READY = new Set(['oak', 'chase', 'maze']); // (the games built so far)
 export const FOREST_GAMES = [
   { id: 'oak', name: 'The Hollow Oak', ...landEdge(R, 95) },
   { id: 'chase', name: 'The Fog Chase', ...landEdge(R, -60) },
