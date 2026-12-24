@@ -436,15 +436,16 @@ A little harder again, the last of this part of the world.
 
 **The Runaway Mine** (seen from the side, in a mine cart that won't stop: something different).
 The cart rolls on by itself, left to right; left and right only slow it a little or speed it on,
-and Jump makes it leap (held for higher; with the Boots, once more in mid-air). Out of the daylight,
+and Jump makes it leap (held for higher). Only the one leap in the cart: no double jump, no glide. Out of the daylight,
 in through the mouth of the old mine, along its dark galleries and out the far side into the
 canyon to the end of the line. Chasms where the rails break off, crystal spikes at the bottom (a
 fall costs a heart and she's back at the last lantern); boulders on the rails to leap; spiky
 stalactites hanging low over some rails, which a leap runs into (stay down!); steep drops where
-the cart races. In four places a second line of rails runs overhead on timber scaffolds: leap up
+the cart races. The line runs downhill nearly all the way, steeper towards the end, and the cart
+rolls faster down the slopes and faster the further it gets (about a third quicker by the end). In four places a second line of rails runs overhead on timber scaffolds: leap up
 for the coins and to miss the chasms and boulders below, or stay low. Four lanterns on posts. The
-secret ember is on a short rail high in the roof of the old workings, a double jump up from the
-upper rails, behind a lip of rock that fades when she's up there. About a minute (target 62 s).
+secret ember is on a short rail high in the roof of the old workings, one full leap up from the
+upper rails (out of reach from the low ones), behind a lip of rock that fades when she's up there. About 50 seconds (target 54 s).
 Pieces in `src/levels/runawayMine.js`; rules in `src/mineWorld.js`; drawn by `src/mineSide.js`.
 
 **The Hoodoo Hop** (seen from behind, like the Whispering Wood). Across the tops of the

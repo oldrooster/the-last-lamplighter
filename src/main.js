@@ -2769,8 +2769,7 @@ function startMine() {
   run.got.clear();
   mine.reset();
   mineSim.reset();
-  mineSim.airJumps = save.boots ? 1 : 0;
-  mineSim.glide = !!save.glide;
+  // (in the cart, just the one leap: no Boots, no glide)
   wren.heading = Math.PI / 2; // (facing along the rails, to the right)
   wren.tailReady = false;
   cam.target.set(mineSim.x + 3, mineSim.y + 1.6, 0);

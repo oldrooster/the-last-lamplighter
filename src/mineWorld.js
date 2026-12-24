@@ -9,7 +9,8 @@
 // the rails must be leapt; spiky stalactites hang low over some, and a leap there runs into them.
 
 export const CART = { half: 0.8, high: 1.95 }; // half its length; how high Wren's head is above the rails, riding
-export const SPEED = { base: 8, slow: 6.2, fast: 9.8, boost: 13, boostFor: 2.2, accel: 6 };
+export const SPEED = { base: 8, slow: 6.2, fast: 9.8, boost: 13, boostFor: 2.2, accel: 6, downhill: 12, ramp: 0.32 };
+// (downhill: m/s more for each unit of slope down; ramp: how much quicker everything is by the end)
 export const JUMP = { v: 11.5, v2: 10.5, gravity: 25, cut: 0.45, coyote: 0.12, buffer: 0.15, glideFall: 3 };
 export const ROCK = { half: 0.5, high: 0.8 };
 export const SPIKES = { half: 1.2, low: 2.15 }; // half their width; how high their tips hang over the rails
@@ -115,7 +116,12 @@ export class MineSim {
       this.boostT = SPEED.boostFor;
     }
     this.boostT = Math.max(0, this.boostT - dt);
-    const want = this.boostT > 0 ? SPEED.boost : steer < 0 ? SPEED.base + (SPEED.slow - SPEED.base) * -steer : SPEED.base + (SPEED.fast - SPEED.base) * steer;
+    // (and the further down the line, the faster it runs; down a slope, faster still)
+    const pace = 1 + SPEED.ramp * Math.min(1, Math.max(0, this.x / L.length)) ** 1.5;
+    const slope = this.track ? (this.track.y1 - this.track.y0) / (this.track.x1 - this.track.x0) : 0;
+    const lean = steer < 0 ? SPEED.base + (SPEED.slow - SPEED.base) * -steer : SPEED.base + (SPEED.fast - SPEED.base) * steer;
+    const roll = lean * pace - slope * SPEED.downhill;
+    const want = this.boostT > 0 ? Math.max(SPEED.boost * (1 + (pace - 1) * 0.5), roll) : roll;
     this.v += Math.sign(want - this.v) * Math.min(Math.abs(want - this.v), SPEED.accel * dt * (this.boostT > 0 ? 3 : 1));
 
     // Leaping: on the rails (or just off them), or once more in the air with the Boots.

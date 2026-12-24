@@ -9,7 +9,7 @@ const DT = 1 / 60;
 const L = buildMine(level);
 const height = (v) => (v * v) / (2 * JUMP.gravity);
 
-test('the rails: every chasm can be leapt even slowed right down, every upper rail reached with one leap, the secret only with two', () => {
+test('the rails: every chasm can be leapt even slowed right down, every upper rail reached with one leap, the secret too, from the upper rails', () => {
   const flight = (2 * JUMP.v) / JUMP.gravity;
   for (const c of L.chasms) assert.ok(c.x1 - c.x0 + CART.half < SPEED.slow * flight * 0.9, `chasm at ${c.x0.toFixed(0)}: ${(c.x1 - c.x0).toFixed(1)} m`);
   for (const t of L.tracks.filter((t) => t.upper && !t.high)) {
@@ -19,7 +19,9 @@ test('the rails: every chasm can be leapt even slowed right down, every upper ra
   }
   const hi = L.tracks.find((t) => t.high), under = L.tracks.find((t) => t.upper && !t.high && hi.x0 >= t.x0 && hi.x0 <= t.x1);
   const up = hi.y0 - under.y0;
-  assert.ok(up > height(JUMP.v) + 0.3 && up < height(JUMP.v) + height(JUMP.v2) - 0.6, `${up}`);
+  assert.ok(up < height(JUMP.v) - 0.4, `${up}`);
+  const floor = L.tracks.find((b) => !b.upper && hi.x0 >= b.x0 && hi.x0 <= b.x1);
+  assert.ok(hi.y0 - yOn(floor, hi.x0) > height(JUMP.v) + 1, 'out of reach from the main rails');
   for (const sp of L.spikes) assert.ok(!L.tracks.some((t) => t.upper && sp.x > t.x0 - 2 && sp.x < t.x1 + 2 && t.y0 > sp.y + 0.5 && t.y0 < sp.y + 5), `spikes at ${sp.x.toFixed(0)} under rails`);
   assert.equal(L.checkpoints.length, 5);
   assert.ok(L.finish.x > 400);
@@ -27,8 +29,8 @@ test('the rails: every chasm can be leapt even slowed right down, every upper ra
 
 test('the cart rolls on by itself, a little slower or faster as she leans', () => {
   const speed = (steer) => { const s = new MineSim(level); for (let t = 0; t < 2; t += DT) s.update(DT, steer); return s.v; };
-  assert.ok(Math.abs(speed(0) - SPEED.base) < 0.01);
-  assert.ok(speed(-1) < SPEED.base - 1.5 && speed(1) > SPEED.base + 1.5);
+  assert.ok(speed(0) > SPEED.base && speed(0) < SPEED.base + 0.8); // (rolling a little faster downhill)
+  assert.ok(speed(-1) < speed(0) - 1.2 && speed(1) > speed(0) + 1.2);
 });
 
 test('a boulder hurts unless leapt; low spikes hurt if leapt into; a chasm is a fall', () => {
@@ -89,12 +91,10 @@ function bot({ boots }) {
   return { t, hits, falls, done: sim.done, coins: sim.got.size, secret: sim.secretGot, x: sim.x };
 }
 
-test('a bot can ride the whole mine, leaping everything, and with the Boots reach the secret', () => {
-  const r = bot({ boots: true });
+test('a bot can ride the whole mine, leaping everything, and reach the secret', () => {
+  const r = bot({ boots: false });
   assert.ok(r.done && r.hits === 0 && r.falls === 0, JSON.stringify(r));
   assert.ok(r.secret, JSON.stringify(r));
   assert.ok(r.t < level.parTime, `${r.t.toFixed(1)} s, target ${level.parTime} s`);
   console.log(`  bot rode the mine in ${r.t.toFixed(1)} s, ${r.coins}/${L.coins.length} coins, secret: ${r.secret}`);
-  const no = bot({ boots: false });
-  assert.ok(no.done && no.falls === 0 && !no.secret, JSON.stringify(no));
 });
