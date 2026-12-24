@@ -18,7 +18,8 @@ function lampStone() {
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.2, 0.3, 9, 1, true).translate(0, LAMP.top + 0.15, 0), mat('#2c2622', { metalness: 0.5, roughness: 0.6 }));
   bowl.material.side = THREE.DoubleSide;
   g.add(bowl);
-  const fire = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.6, 7).translate(0, LAMP.top + 0.5, 0), glow('#ffb040', 3.5));
+  const fire = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.6, 7).translate(0, 0.3, 0), glow('#ffb040', 3.5));
+  fire.position.y = LAMP.top + 0.2; // (flickering from its base, not bobbing)
   fire.visible = false;
   g.add(fire);
   const light = new THREE.PointLight('#ffa040', 0, 16, 1.4);

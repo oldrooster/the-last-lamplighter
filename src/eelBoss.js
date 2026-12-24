@@ -33,7 +33,8 @@ function lamp() {
   const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.5, 6, 1, true).translate(0, RING.top + 2.7, 0), mat('#3a3630', { metalness: 0.4, side: THREE.DoubleSide, transparent: true, opacity: 0.55 }));
   g.add(cage);
   g.add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.3, 6).translate(0, RING.top + 3.1, 0), iron));
-  const fire = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6).scale(1, 1.5, 1).translate(0, RING.top + 2.7, 0), glow('#ffc060', 4));
+  const fire = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6).scale(1, 1.5, 1).translate(0, 0.15, 0), glow('#ffc060', 4));
+  fire.position.y = RING.top + 2.55; // (flickering from its base, not bobbing)
   fire.visible = false;
   g.add(fire);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(255,210,140,0.9)', 'rgba(255,160,60,0)'), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));

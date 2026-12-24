@@ -19,7 +19,13 @@ function beacon() {
   const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.22, 0.4, 8, 1, true).translate(0, BEACON.top + 1.8, 0), iron);
   basket.material.side = THREE.DoubleSide;
   g.add(basket);
-  const fire = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.7, 7).translate(0, BEACON.top + 2.2, 0), glow('#ffb040', 3.5));
+  // (the flames stand in the basket and flicker from their base, so they don't bob up and down)
+  const fire = new THREE.Group();
+  fire.position.y = BEACON.top + 1.85;
+  fire.add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.7, 7).translate(0, 0.35, 0), glow('#ffb040', 3.5)));
+  const core = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.45, 6).translate(0, 0.22, 0), glow('#ffe7a0', 3));
+  core.position.y = 0.02;
+  fire.add(core);
   fire.visible = false;
   g.add(fire);
   const light = new THREE.PointLight('#ffa040', 0, 26, 1.4);
@@ -30,7 +36,10 @@ function beacon() {
     light() { this.lit = true; fire.visible = true; },
     douse() { this.lit = false; fire.visible = false; light.intensity = 0; },
     tick(t, glimmer) {
-      fire.scale.set(1, 0.85 + Math.sin(t * 11 + g.position.x) * 0.15, 1);
+      const f = Math.sin(t * 11 + g.position.x) * 0.1 + Math.sin(t * 17.3 + g.position.z) * 0.05;
+      fire.scale.set(1 - f * 0.4, 0.9 + f, 1 - f * 0.4);
+      fire.rotation.y = t * 0.7;
+      core.scale.y = 0.9 - f * 0.8;
       light.intensity = this.lit ? 30 * (0.9 + Math.sin(t * 9) * 0.1) : glimmer ? 3 + Math.sin(t * 2.4) * 2 : 0;
     },
   };

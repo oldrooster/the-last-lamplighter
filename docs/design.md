@@ -21,9 +21,11 @@ at the edge of the light. It's spooky but not frightening, so it suits the ages 
 ### Wren
 
 - 12 years old, Hazel's apprentice.
-- Crimson hooded cloak, mustard scarf that streams behind her when she runs, chunky boots.
+- Low-poly and faceted: a red cape with its hood down, an olive tunic with leather straps crossed over
+  it, a satchel at her hip, dark breeches, tall cuffed boots, brown eyes, brown hair in a braid over her
+  shoulder, and Grandma Hazel's lantern in her left hand.
 - Hazel's brass lantern on her back. It really lights the fog, the path and the coins around her.
-- The camera is mostly behind her, so her look from behind (hood, scarf, glowing lantern) matters most.
+- The camera is mostly behind her, so her look from behind (the cape and the hood lying on it, the lantern glowing at her side) matters most.
 - Scared but stubborn.
 
 ### Mysteries to grow into
