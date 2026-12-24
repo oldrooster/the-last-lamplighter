@@ -10,7 +10,7 @@
 
 export const CART = { half: 0.8, high: 1.95 }; // half its length; how high Wren's head is above the rails, riding
 export const SPEED = { base: 8, slow: 6.2, fast: 9.8, boost: 13, boostFor: 2.2, accel: 6 };
-export const JUMP = { v: 11.5, v2: 10.5, gravity: 25, cut: 0.45, coyote: 0.12, buffer: 0.15 };
+export const JUMP = { v: 11.5, v2: 10.5, gravity: 25, cut: 0.45, coyote: 0.12, buffer: 0.15, glideFall: 3 };
 export const ROCK = { half: 0.5, high: 0.8 };
 export const SPIKES = { half: 1.2, low: 2.15 }; // half their width; how high their tips hang over the rails
 export const CHASM_DEEP = 4.5;
@@ -81,6 +81,7 @@ export class MineSim {
     this.level = level;
     this.L = buildMine(level);
     this.airJumps = 0; // 1 with the Boots (main.js sets it)
+    this.glide = false; // with Hazel's brooch (main.js sets it)
     this.reset();
   }
   reset() {
@@ -143,6 +144,7 @@ export class MineSim {
     }
     if (!this.track) {
       this.vy -= JUMP.gravity * dt;
+      if (this.glide && this.held && this.vy < 0) this.vy = Math.max(this.vy, -JUMP.glideFall); // (Hazel's brooch: holding Jump, the cart sinks slowly)
       this.y += this.vy * dt;
       if (this.vy <= 0) this.jumping = false;
       // Landing: coming down through a line of rails.

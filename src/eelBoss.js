@@ -161,21 +161,66 @@ export function buildEelBoss() {
   // --- The eel: a chain of pieces following its head along a trail -----------------------------------
   const skin = mat('#1e2c26', { roughness: 0.35, metalness: 0.2, emissive: '#0c1612', emissiveIntensity: 0.4 });
   const belly = mat('#3a4a3a', { roughness: 0.5 });
+  const finMatFrill = mat('#2e4236', { roughness: 0.6 });
   const eel = new THREE.Group();
   scene.add(eel);
   const parts = Array.from({ length: SEGS }, (_, i) => {
+    if (i === 0) return eel.add(new THREE.Group()).children.at(-1); // (the head, below)
     const k = i / (SEGS - 1), r = 0.55 * (1 - k * 0.75) + 0.08;
     const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8).scale(1, 0.85, 1.4), i % 4 === 3 ? belly : skin);
     eel.add(m);
     return m;
   });
-  const head = parts[0];
-  const eyeMat = glow('#d8ffe0', 3);
-  for (const side of [-1, 1]) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), eyeMat);
-    e.position.set(side * 0.32, 0.18, -0.45);
-    head.add(e);
+  // Its head (facing -z): a long flat skull and snout, a lower jaw that drops open to strike,
+  // teeth, big pale eyes under heavy brows, and ragged frills of gill behind.
+  const head = parts[0], mouthMat = mat('#101814', { roughness: 0.8 }), toothMat = mat('#e8e4d0', { roughness: 0.4 });
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 10).scale(1, 0.62, 1.5).translate(0, 0.08, -0.2), skin);
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 8).scale(1, 0.55, 1.4).translate(0, 0.04, -0.95), skin);
+  head.add(skull, snout);
+  const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8).scale(0.9, 0.3, 1.5).translate(0, -0.08, -0.6), mouthMat); // (inside: seen when it gapes)
+  head.add(mouth);
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -0.08, 0.1); // (hinged at the back)
+  jaw.add(new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.5, 1.7).translate(0, 0.02, -0.65), belly));
+  head.add(jaw);
+  for (let i = 0; i < 6; i++) {
+    for (const side of [-1, 1]) {
+      const z = -0.3 - i * 0.17, x = side * (0.36 - i * 0.035);
+      const up = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 5).rotateX(Math.PI), toothMat);
+      up.position.set(x, -0.1, z);
+      head.add(up);
+      const lo = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.13, 5), toothMat);
+      lo.position.set(x * 0.92, 0.07, z - 0.08);
+      jaw.add(lo);
+    }
   }
+  const eyeMat = glow('#d8ffe0', 3), pupil = mat('#0a100c');
+  for (const side of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), eyeMat);
+    e.position.set(side * 0.4, 0.26, -0.55);
+    const pu = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6).scale(0.5, 1.4, 0.5), pupil);
+    pu.position.set(side * 0.13, 0, -0.04);
+    e.add(pu);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.2), skin);
+    brow.position.set(side * 0.38, 0.4, -0.55);
+    brow.rotation.z = side * 0.35;
+    head.add(e, brow);
+    // (gill frills: three ragged fins fanning out behind the head)
+    for (let k = 0; k < 3; k++) {
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.6, 4).scale(0.35, 1, 1).rotateZ(side * (1.1 + k * 0.35)), finMatFrill);
+      f.position.set(side * 0.55, 0.05 + k * 0.08, 0.35 + k * 0.1);
+      head.add(f);
+    }
+  }
+  // Dazed: a ring of little stars spinning round over its head.
+  const starShape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2 + Math.PI / 2, rr = i % 2 ? 0.07 : 0.17; starShape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, Math.sin(a) * rr); }
+  const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.04, bevelEnabled: false }).translate(0, 0, -0.02);
+  const starMat = glow('#ffe060', 2.5);
+  const stars = new THREE.Group();
+  for (let i = 0; i < 6; i++) { const st = new THREE.Mesh(starGeo, starMat); st.userData.a = (i / 6) * Math.PI * 2; stars.add(st); }
+  stars.visible = false;
+  scene.add(stars);
   // (a fin along its back)
   const finMat = mat('#2a3a30', { side: THREE.DoubleSide, roughness: 0.6 });
   for (let i = 2; i < SEGS - 2; i += 2) {
@@ -264,7 +309,24 @@ export function buildEelBoss() {
         parts[i].position.set(p.x, i ? Math.max(BOTTOM + 0.5, y + Math.sin(t * 4 - i * 0.6) * 0.06) : hy, p.z);
         parts[i].rotation.y = Math.atan2(p.x - q.x, p.z - q.z) + Math.PI;
       }
-      head.rotation.x = sim.state === 'strike' ? -0.6 : sim.state === 'dazed' ? 0.15 : 0;
+      // (rearing to strike, it turns to face out at the boardwalk, jaws first; dazed, it looks at the pier)
+      if (sim.state === 'strike' || sim.state === 'warn' || sim.state === 'dazed') head.rotation.y = Math.atan2(hx, hz) + Math.PI;
+      head.rotation.x = sim.state === 'strike' ? -0.45 : sim.state === 'dazed' ? 0.15 : 0;
+      // (the jaw gapes as it rears to strike, hangs a little slack when dazed)
+      const gape = sim.state === 'strike' ? 0.75 : sim.state === 'warn' ? 0.25 : sim.state === 'dazed' ? 0.3 + Math.sin(t * 2) * 0.08 : 0.05;
+      jaw.rotation.x += (gape - jaw.rotation.x) * Math.min(1, dt * 12);
+      // (dazed: its head lolls, and stars spin round above it)
+      if (sim.state === 'dazed') head.rotation.z = Math.sin(t * 2.4) * 0.25; else head.rotation.z = 0;
+      stars.visible = sim.state === 'dazed';
+      if (stars.visible) {
+        const hp = head.position;
+        stars.position.set(hp.x, Math.max(hp.y, WATER) + 1.15, hp.z);
+        stars.children.forEach((st, i) => {
+          const a = st.userData.a + t * 2.6;
+          st.position.set(Math.cos(a) * 0.75, Math.sin(t * 5 + i) * 0.08, Math.sin(a) * 0.75);
+          st.rotation.set(0, -a + t * 3, Math.sin(t * 4 + i) * 0.3);
+        });
+      }
       // (fog streaming off its head and back: less with each lamp, none once free)
       const fogK = sim.free ? 0 : 1 - sim.lamps / 3.5;
       wisps.forEach((s, i) => {

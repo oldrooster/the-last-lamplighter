@@ -91,6 +91,7 @@ export class DashSim {
     if (!this.grounded || floor < 0) {
       this.grounded = false;
       this.vy -= MOVE.gravity * (this.vy < 0 ? MOVE.fall : 1) * dt;
+      if (MOVE.glide && this.held && this.vy < 0) this.vy = Math.max(this.vy, -MOVE.glideFall); // (Hazel's brooch: her cloak catches the air)
       this.y += this.vy * dt;
       if (this.y <= floor) { e.landed = -this.vy; this.y = 0; this.vy = 0; this.grounded = true; }
     }

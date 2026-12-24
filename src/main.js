@@ -2634,6 +2634,7 @@ function startMine() {
   mine.reset();
   mineSim.reset();
   mineSim.airJumps = save.boots ? 1 : 0;
+  mineSim.glide = !!save.glide;
   wren.heading = Math.PI / 2; // (facing along the rails, to the right)
   wren.tailReady = false;
   cam.target.set(mineSim.x + 3, mineSim.y + 1.6, 0);
@@ -2849,7 +2850,8 @@ function frame(now) {
   const floor = place === 'mine' ? body.pos.y : RUNS[place] ? (rn.sim.floorAt(rn.sim.x, rn.sim.z) ? 0 : -20) : floorBelow(world(), body.pos.x, body.pos.z, body.pos.y + 0.1).y;
   const held = state === 'run' && PATHS[place]?.sim.hold;
   wren.hang = held ? { angle: held.vine.a, heading: held.vine.f.yaw + Math.PI } : null;
-  wren.gliding = !!body.gliding;
+  const rideSim = place === 'mine' ? mineSim : RUNS[place] ? rn.sim : null;
+  wren.gliding = !!body.gliding || (state === 'run' && !!rideSim && !!MOVE.glide && rideSim.held && rideSim.vy < 0 && !rideSim.grounded);
   wren.update(paused ? 0 : dt, body.pos, body.vel, body.grounded, floor, run.hurt > 0 && !HUBS[place] && Math.floor(time * 12) % 2 === 0);
   if (!HUBS[place] && state === 'run' && !paused) {
     const t = run.time;

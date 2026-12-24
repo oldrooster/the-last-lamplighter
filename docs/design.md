@@ -496,7 +496,8 @@ Hazel (`glove` in the save). Layout in `src/forestWorld.js`; drawn by `src/fores
 **Hazel's swift brooch (gliding).** Once the canyon's three games are won and the great lantern on
 the spire is lit, a little silver swift with a red stone glints beside it. It flies onto Wren's
 cloak: from then on, holding Jump on the way down, her cloak spreads and she sinks slowly
-(`MOVE.glide`, `glide` in the save). Out from the spire stands a needle of rock with four coins on
+(`MOVE.glide`, `glide` in the save). It works everywhere: the open world, every game, and the
+rides too (the mine cart and the lane runs sink slowly while Jump is held). Out from the spire stands a needle of rock with four coins on
 top, too far from the spire for any jump, even the Boots': gliding off the spire, she gets there.
 `BROOCH` and `NEEDLE` in `src/canyonWorld.js`; `test/glide.test.js` checks the glide, and that the
 needle needs it.
@@ -568,7 +569,7 @@ bells hang round the ring, wrapped in fog at first (muffled: they won't ring), a
 piers run in towards the rock, a dark lamp at the end of each. The eel circles under the water;
 every few seconds the water swells under Wren (a pale ring on the boards) and a moment later it
 strikes there. Once the fog leaves a bell, ringing it calls the eel to that bell's pier, where it
-lies dazed at the surface for a few seconds: light that pier's lamp in time and a third of the fog
+lies dazed at the surface for a few seconds (its head lolling, a ring of stars spinning over it): light that pier's lamp in time and a third of the fog
 burns off it. Each lamp lit, it gets quicker and the bells stay muffled longer; with two lit, it
 sends waves rolling out across the pool to jump. Three lamps, and it's free: it turns silver and
 swims away, and Hazel's spectacles float up where it went down (`eelFreed` in the save). Layout
