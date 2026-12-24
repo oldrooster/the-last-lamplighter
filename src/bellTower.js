@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, flameCoin, emberMesh } from './build.js';
 import { greatLantern, sunLight } from './meadow.js';
-import { TOWER, BELLS, LEDGES, POSTS, COINS, BARREL, LANTERN, SECRET, EEL } from './bellWorld.js';
+import { TOWER, BELLS, LEDGES, POSTS, STAIR, COINS, BARREL, LANTERN, SECRET, EEL } from './bellWorld.js';
+import { drawStair } from './stair.js';
 
 export const BELL_FOG = '#1d2426';
 const H = TOWER.half, WALL_TOP = 24;
@@ -47,6 +48,7 @@ export function buildBellTower() {
   for (let x = -5.5; x <= 5.5; x += 2.75) b.add(new THREE.BoxGeometry(0.3, 0.4, 5.2), '#3e2d1f', x, 18.7, -4.65);
   for (const [x, z, top] of [[4.7, 4.2, 12], [2.7, 4.7, 12.8]]) b.add(new THREE.BoxGeometry(0.24, top - 0.02, 0.24), '#3e2d1f', x, (top + 0.02) / 2, z); // (standing on the doorway ledge)
   // Mossy stone posts in the flooded floor.
+  drawStair(b, STAIR, { stone: '#7a7c74', dark: '#6a6c64', moss: '#55703f' });
   b.as('stone');
   for (const p of POSTS) b.add(new THREE.CylinderGeometry(p.r * 0.92, p.r, p.top - p.bottom, 8), '#6a6c64', p.x, (p.top + p.bottom) / 2, p.z, rand());
   b.as('moss');

@@ -158,20 +158,17 @@ test('a reset rune sends its own room’s stones home (and empties their pits), 
 
 test('she can only jump in the pillar’s room: nowhere near a pit or the sand', () => {
   const T = buildTemple();
-  assert.ok(T.canJumpAt(T.secret.x - 2, T.secret.z), 'she can’t jump beside the pillar');
+  assert.ok(T.canJumpAt(T.stair.x - 3, T.stair.z), 'she can’t jump beside the stair');
   for (const p of T.pits) assert.ok(!T.canJumpAt(...Object.values(tileAt(p.i, p.j))) && !T.canJumpAt(tileAt(p.i, p.j).x, tileAt(p.i, p.j).z + 2), 'she can jump by a pit');
   for (const r of T.rafts) assert.ok(!T.canJumpAt(r.a.x, r.a.z + 2), 'she can jump by the sand');
   assert.ok(!T.canJumpAt(T.start.x, T.start.z));
 });
 
-test('the secret ember is on a pillar too tall for one jump, but in reach of two', () => {
-  const h1 = MOVE.jump ** 2 / (2 * MOVE.gravity), h2 = h1 + MOVE.jump2 ** 2 / (2 * MOVE.gravity);
-  assert.ok(h1 < PILLAR - 0.2 && h2 > PILLAR + 0.3, `one jump ${h1.toFixed(2)} m, two ${h2.toFixed(2)} m, pillar ${PILLAR} m`);
-  // ...and no stone can be pushed next to it to climb on.
+test('no stone can be pushed into the room of the secret\'s stair, to climb on', () => {
   const T = buildTemple(), [i, j] = tileOf(T.secret.x, T.secret.z);
   const room = new Set(); const todo = [[i - 1, j]];
-  while (todo.length) { const [a, b] = todo.pop(), k = `${a},${b}`; if (room.has(k) || '#ABDEGT'.includes(T.cell(a, b)) || T.cell(a, b) === '^') continue; room.add(k); todo.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); }
-  assert.ok(!T.blocks.some((b) => room.has(b.home.join())), 'there is a stone in the pillar’s room');
+  while (todo.length) { const [a, b] = todo.pop(), k = `${a},${b}`; if (room.has(k) || '#ABDEGT'.includes(T.cell(a, b))) continue; room.add(k); todo.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]); }
+  assert.ok(!T.blocks.some((b) => room.has(b.home.join())), 'there is a stone in the stair\'s room');
 });
 
 test('a trap tile fires a dart along its row: it hits her if she waits there, and a stone stops it', () => {

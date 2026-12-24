@@ -35,28 +35,7 @@ test('a careful rider can collect every coin on the flume in one run', () => {
   assert.equal(r.coins, r.total);
 });
 
-test('the flume’s secret ember takes the Boots: one jump falls short, two reach it', () => {
-  const reach = (airJumps) => {
-    const keep = MOVE.airJumps;
-    MOVE.airJumps = airJumps;
-    const sim = new DashSim(buildDash({ ...flume, rows: flume.rows.map(() => '...') })), s = sim.dash.secret;
-    sim.lane = LANES.indexOf(s.x);
-    sim.x = s.x;
-    sim.z = s.z + 4;
-    sim.boulder = 99;
-    let top = 0, pressed = 0;
-    for (let t = 0; t < 1.5; t += 1 / 120) {
-      if (pressed === 0) { sim.pressJump(); pressed = 1; }
-      if (pressed === 1 && sim.vy < 1 && !sim.grounded) { sim.pressJump(); pressed = 2; }
-      sim.update(1 / 120);
-      top = Math.max(top, sim.y);
-    }
-    MOVE.airJumps = keep;
-    return top + 0.7 + 1 > s.y; // (a coin or ember is caught within 1 m of her middle)
-  };
-  assert.equal(reach(0), false);
-  assert.equal(reach(1), true);
-});
+// (its secret's perches: test/runPerches.test.js)
 
 test('nothing chases her down the river: sitting still on the log, she is never caught, only knocked', () => {
   const sim = new DashSim(buildDash(flume));

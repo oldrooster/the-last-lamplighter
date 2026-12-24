@@ -15,6 +15,7 @@
 // Each ledge is only just out of reach from the water before it, so the bells must be rung in
 // order (the tests check this). Ringing a lower bell lets the water back out, to go back for
 // coins under it.
+import { spiralStair } from './stair.js';
 
 export const TOWER = { half: 7, wall: 1, floor: -3, top: 26 };
 export const WATER = { start: -1.5, speed: 1.6 }; // metres a second, up or down
@@ -33,7 +34,9 @@ export const ropeTop = (b) => b.hang - 0.7;
 
 export const START = { x: 0, y: 0, z: 4.9, yaw: 0 }; // facing into the tower (north, -z)
 export const LANTERN = { x: 0, y: 19.5, z: -4.8 };
-export const SECRET = { x: 5.4, y: 24.2, z: -5.4 }; // on a stone post above the belfry: too high, for now
+/** The secret: up a stair of four ledges round a stone post on the belfry, each a double jump, out over the top of the walls. */
+export const STAIR = spiralStair({ x: 4.2, z: -4.6, y: 19.5, start: -Math.PI / 2, turn: -1, look: 'ledge' });
+export const SECRET = STAIR.secret;
 export const PAR_TIME = 120;
 export const FALL_HURT = 6; // dropping further than this onto stone (not water) costs a heart
 
@@ -58,7 +61,6 @@ export const POSTS = [
   { kind: 'cyl', look: 'post', x: -2.5, z: 2, r: 0.75, bottom: TOWER.floor, top: -0.6 },
   { kind: 'cyl', look: 'post', x: 0, z: 0, r: 0.75, bottom: TOWER.floor, top: -0.6 },
   { kind: 'cyl', look: 'post', x: 2.5, z: 2, r: 0.75, bottom: TOWER.floor, top: -0.6 },
-  { kind: 'cyl', look: 'post', x: SECRET.x, z: SECRET.z, r: 0.6, bottom: 19.5, top: SECRET.y - 1 },
 ];
 /** Where the two barrels float, tied to the floor. */
 export const BARRELS = [{ x: -1.5, z: 0.5 }, { x: 1.5, z: -0.6 }];
@@ -95,7 +97,7 @@ export const WALLS = (() => {
 export class BellSim {
   constructor() {
     this.barrels = BARRELS.map((b) => ({ kind: 'cyl', look: 'barrel', x: b.x, z: b.z, r: BARREL.r, bottom: 0, top: 0, delta: [0, 0, 0] }));
-    this.solids = [...WALLS, ...LEDGES, ...POSTS, ...this.barrels];
+    this.solids = [...WALLS, ...LEDGES, ...STAIR.solids, ...POSTS, ...this.barrels];
     // The water is a floor she floats on, anywhere in the tower.
     this.world = { solids: this.solids, groundAt: () => this.water - SWIM };
     this.reset(WATER.start);

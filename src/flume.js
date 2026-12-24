@@ -187,11 +187,19 @@ export function buildFlume(dash, theme = GORGE) {
   const secret = emberMesh('#ff5a3a');
   secret.position.set(dash.secret.x, dash.secret.y, dash.secret.z);
   scene.add(secret);
-  // An old bough leaning out over the river from the bank, the ember in a fork of it.
-  const s = dash.secret, side = Math.sign(s.x) || 1;
-  b.as('bark').add(new THREE.CylinderGeometry(0.22, 0.4, 7, 8).rotateZ(side * 1.25).translate(0, 0, 0), '#5b4330', side * (HALF + 1.4), s.y - 1.5, s.z);
-  b.add(new THREE.BoxGeometry(1.4, 0.3, 1.3), '#5b4330', s.x, s.y - 0.82, s.z);
-  b.as('leaves').add(new THREE.DodecahedronGeometry(1.2, 0).scale(1.6, 0.7, 1.3), '#4f6a3f', side * (HALF + 3.6), s.y + 0.6, s.z, rand() * 6);
+  // The secret's perches: old timber platforms built out over the river from the bank, one above
+  // another, on beams and struts, the ember on the top one.
+  const side = Math.sign(dash.secret.x) || 1;
+  for (const p of dash.perches) {
+    const zc = (p.near + p.far) / 2, len = p.near - p.far, inner = side * (Math.abs(p.x) - 0.9), outer = side * (HALF + 2.4);
+    b.as('planks').add(new THREE.BoxGeometry(1.8, 0.35, len), '#6e5238', p.x, p.top - 0.175, zc);
+    b.as('bark');
+    for (const dz of [-len * 0.38, len * 0.38]) {
+      b.add(new THREE.BoxGeometry(Math.abs(outer - inner), 0.26, 0.26), '#4e3a28', (inner + outer) / 2, p.top - 0.48, zc + dz);
+      const strut = Math.hypot(Math.abs(outer - inner) * 0.7, 2.2);
+      b.add(new THREE.CylinderGeometry(0.11, 0.13, strut, 6).rotateZ(side * Math.atan2(Math.abs(outer - inner) * 0.7, 2.2)), '#4e3a28', outer - side * Math.abs(outer - inner) * 0.35, p.top - 0.6 - 1.1, zc + dz);
+    }
+  }
 
   // The landing: a flat rock in the middle of a calm pool, the lantern on it, and beyond, the
   // river pours over a lip into the mist.

@@ -16,7 +16,7 @@ export default {
   spacing: 8,
   lead: 24, // metres of clear tunnel before the first row
   tail: 20, // and after the last
-  secret: { row: 30, lane: 1, height: 4.6 }, // high on a ledge: out of reach until Wren has better boots
+  secret: { row: 30, lane: 2, ledges: [2.8, 2.7, 2.8, 2.7] }, // up four rock ledges in a chimney in the roof, each a double jump
   rows: [
     // A gentle start.
     '.o.', '...', 'o..', '.L.', '.o.', 'L.L', '...', '.Bo',

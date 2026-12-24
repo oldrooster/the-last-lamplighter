@@ -9,7 +9,8 @@ import { greatLantern, sunLight } from './meadow.js';
 import { setSurface, textured } from './surfaces.js';
 import { cliffRing } from './landView.js';
 import { CANYON_BANDS } from './canyon.js';
-import { ROOMS, PASSAGES, LANTERN, START, STACK, STEP, SECRET, COINS, DAIS, inside } from './echoWorld.js';
+import { ROOMS, PASSAGES, LANTERN, START, STACK, STAIR, SECRET, COINS, DAIS, inside } from './echoWorld.js';
+import { drawStair } from './stair.js';
 
 export const ECHO_FOG = '#c8987a';
 /** Each stone's colour, by its note (the lowest first). */
@@ -139,12 +140,8 @@ export function buildEcho() {
   }
 
   // --- The secret's column of rock, the ember down in a hollow of rocks on its top -----------------
-  b.as('stone').add(new THREE.CylinderGeometry(STACK.r, STACK.r + 0.4, STACK.top + 1, 9).translate(0, (STACK.top - 1) / 2, 0), '#8a4a3a', STACK.x, 0, STACK.z, 0.3);
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * Math.PI * 2;
-    b.add(new THREE.DodecahedronGeometry(0.34, 0).scale(1, 1.4, 1), CANYON_BANDS[k % 3], STACK.x + Math.cos(a) * (STACK.r - 0.2), STACK.top + 0.32 + (k % 3) * 0.013, STACK.z + Math.sin(a) * (STACK.r - 0.2), a);
-  }
-  b.add(new THREE.CylinderGeometry(STEP.r, STEP.r + 0.2, STEP.top + 1.2, 8).translate(0, (STEP.top - 1.2) / 2, 0), '#9a5a42', STEP.x, 0, STEP.z, 1.1);
+  drawStair(b, STAIR, { stone: '#9a5a42', dark: '#8a4a3a', moss: null });
+  b.as('stone');
   const secret = emberMesh('#ff5a3a');
   secret.position.set(SECRET.x, SECRET.y, SECRET.z);
   scene.add(secret);

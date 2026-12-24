@@ -7,6 +7,7 @@
 // on them, and stones that bob up and down with the water. Deep water costs a heart.
 //
 // The start is at the south (0, 0); the way goes north, towards -z. The water's surface is y = 0.
+import { spiralStair } from './stair.js';
 
 export const WATER = 0;
 export const BOTTOM = -2.4; // the bottom of the deep water
@@ -38,6 +39,10 @@ const lump = (isl, x, z) => {
   return isl.top - 0.12 - (d - isl.r) * SHORE;
 };
 /** Height of the ground (the bottom, out in the water). */
+/** The secret's stair: four ledges spiralling up round a column of stone beside the lantern, each a double jump. */
+export const STAIR = spiralStair({ x: 3.6, z: -120.6, y: 0.5, start: -Math.PI * 0.5, turn: -1 });
+export const SECRET = STAIR.secret;
+
 export function groundAt(x, z) {
   let y = BOTTOM;
   for (const i of ISLANDS) y = Math.max(y, lump(i, x, z));
@@ -70,13 +75,12 @@ export const bobTop = (i, t) => BOB.mid + BOB.amp * Math.sin((t / BOB.period) * 
 export const START = { x: 0, z: 3, heading: Math.PI }; // (a heading of π faces north, along -z)
 /** The great lantern (the finish), and the tall stone beside it with the secret ember on top. */
 export const LANTERN = { x: 0, y: 0.5, z: -124.9 };
-export const PILLAR = { x: 3.6, z: -120.6, r: 0.9, top: 3.7 };
-export const SECRET = { x: PILLAR.x, y: PILLAR.top + 1.0, z: PILLAR.z };
+export const PILLAR = { x: 3.6, z: -120.6, r: 1.0, clear: 3.2 }; // (the column of the secret's stair, STAIR, below)
 /** The standing stones round the start and the finish: [x, z]. */
 export const STANDING = [
   ...[0.3, 1.2, 2.1, 3.0, 3.9, 5.2].map((a) => [Math.cos(a) * 4.6, Math.sin(a) * 4.6 + 0.6]),
   ...[3.6, 4.5, 5.4, 0.2, 1.5].map((a) => [Math.cos(a) * 4.2, -122.4 + Math.sin(a) * 4.2]),
-].filter(([x, z]) => Math.hypot(x - PILLAR.x, z - PILLAR.z) > 2.5 && Math.hypot(x - LANTERN.x, z - LANTERN.z) > 2.5 && Math.abs(x) > 1.6);
+].filter(([x, z]) => Math.hypot(x - PILLAR.x, z - PILLAR.z) > PILLAR.clear + 0.6 && Math.hypot(x - LANTERN.x, z - LANTERN.z) > 2.5 && Math.abs(x) > 1.6);
 
 /** The flame coins, in the air above where she can stand (or ride). */
 const on = (x, z, top) => ({ x, y: top + 1, z });
@@ -106,7 +110,7 @@ function fixedSolids() {
   for (const l of LOGS) s.push({ kind: 'box', min: [-LOG.w / 2, LOG.top - 1, -l.len], max: [LOG.w / 2, LOG.top, 0], o: l.a, yaw: l.yaw, look: 'log' });
   for (const st of STONES) s.push({ kind: 'cyl', x: st.x, z: st.z, r: STONE.r, bottom: BOTTOM, top: STONE.top, look: 'stone' });
   for (const [x, z] of STANDING) s.push({ kind: 'cyl', x, z, r: 0.5, bottom: BOTTOM, top: 3 });
-  s.push({ kind: 'cyl', x: PILLAR.x, z: PILLAR.z, r: PILLAR.r, bottom: BOTTOM, top: PILLAR.top, look: 'pillar' });
+  s.push(...STAIR.solids);
   s.push({ kind: 'cyl', x: LANTERN.x, z: LANTERN.z, r: 0.7, bottom: BOTTOM, top: 9 });
   return s;
 }

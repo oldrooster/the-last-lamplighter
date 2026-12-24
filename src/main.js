@@ -186,9 +186,9 @@ const rapidsDash = buildDash(rapidsLevel), rapids = buildRapids(rapidsDash), rap
 const chaseDash = buildDash(chaseLevel), fogRun = buildFogRun(chaseDash), chaseSim = new DashSim(chaseDash);
 /** The three-lane runs: the cave, with a boulder behind; the Log Flume and the rapids, with nothing behind. */
 const RUNS = {
-  cave: { dash, sim: dashSim, view: cave, level: caveLevel, chaser: 'Boulder', go: '<b>Run!</b>', caught: () => sfx.rumble(), secret: 'Hidden high above the tunnel…' },
-  flume: { dash: flumeDash, sim: flumeSim, view: flume, level: flumeLevel, chaser: '', go: '<b>Hold on!</b>', caught: () => {}, secret: 'Up on the old bough, high over the river…' },
-  rapids: { dash: rapidsDash, sim: rapidsSim, view: rapids, level: rapidsLevel, chaser: '', go: '<b>Hold on!</b>', caught: () => {}, secret: 'Up in the dead tree, leaning over the river…' },
+  cave: { dash, sim: dashSim, view: cave, level: caveLevel, chaser: 'Boulder', go: '<b>Run!</b>', caught: () => sfx.rumble(), secret: 'High in the chimney, above the tunnel…' },
+  flume: { dash: flumeDash, sim: flumeSim, view: flume, level: flumeLevel, chaser: '', go: '<b>Hold on!</b>', caught: () => {}, secret: 'Up on the old timbers, high over the river…' },
+  rapids: { dash: rapidsDash, sim: rapidsSim, view: rapids, level: rapidsLevel, chaser: '', go: '<b>Hold on!</b>', caught: () => {}, secret: 'Up on the old timbers, high over the river…' },
   chase: { dash: chaseDash, sim: chaseSim, view: fogRun, level: chaseLevel, chaser: 'Fog', go: '<b>Run!</b>', caught: () => sfx.gust(), secret: 'Up on a bough, high over the path…' },
 };
 let rn = RUNS.cave; // the run being played (or last played)
@@ -2707,10 +2707,13 @@ function playDash(dt) {
 
   // Camera: behind and above. At the start it looks back at what is coming.
   const x = rn.sim.x, y = rn.sim.y, z = rn.sim.z, k = smooth(Math.min(1, run.intro / 1.2));
-  const behind = runAt(x * 0.55, 3.6 + y * 0.5, z + 6.3), back = runAt(1.6, 2.0, z - 5.5);
+  // (half her height on an ordinary jump; up the secret's perches, all of it)
+  run.camY = (run.camY ?? 0) + ((y < 2.5 ? y * 0.5 : 1.25 + (y - 2.5)) - (run.camY ?? 0)) * Math.min(1, dt * 5);
+  const cy = run.camY;
+  const behind = runAt(x * 0.55, 3.6 + cy, z + 6.3), back = runAt(1.6, 2.0, z - 5.5);
   const want = behind.lerp(back, k);
   camera.position.lerp(want, run.intro > 1.2 ? 1 : 1 - Math.exp(-dt * 8));
-  const look = runAt(x * 0.6, 1.2 + y * 0.5, z - 6).lerp(runAt(0, 1.8, z + 5), k);
+  const look = runAt(x * 0.6, 1.2 + cy, z - 6).lerp(runAt(0, 1.8, z + 5), k);
   const close = Math.max(0, 5 - rn.sim.gap) * 0.05;
   camera.position.x += (Math.random() - 0.5) * close;
   camera.position.y += (Math.random() - 0.5) * close;

@@ -16,6 +16,9 @@ export const DASH = {
   safe: 1.5, // seconds she can't be hurt again after a knock
   chase: true, // false: nothing chases her (the river is challenge enough), only hearts end the run
 };
+/** The secret's perches: little platforms over a lane, one after another, each higher (`ledges`: how much). */
+export const PERCH = { len: 7, gap: 2.4, half: 0.85, thick: 0.35 };
+const HEAD = 1.5; // (how tall she is, for bumping her head) // (long: at a run, a double jump carries her a good way before she comes down on the next)
 const LOW = 0.75, PIT = 2.6, DEPTH = { L: 0.8, T: 1.2, B: 3, P: PIT, U: 0.6 };
 /** A low beam (U) knocks her if she is this high or more going under it: stay down. */
 export const DUCK = 0.3;
@@ -34,7 +37,15 @@ export function buildDash(level) {
   // Side tracks: from just before row a to just after row b the three tracks part, and she can't
   // change from one to another until they come back together.
   const splits = (level.splits ?? []).map(([a, b]) => ({ a, b, from: at(a) + level.spacing * 0.55, to: at(b) - level.spacing * 0.45 }));
-  return { level, things, coins, length, splits, secret: { x: LANES[s.lane], y: s.height, z: at(s.row) } };
+  // The secret: up a stair of perches over its lane (`ledges`), or simply high up (`height`).
+  const perches = [];
+  if (s.ledges) {
+    let top = 0, near = at(s.row);
+    for (const rise of s.ledges) { top += rise; perches.push({ lane: s.lane, x: LANES[s.lane], near, far: near - PERCH.len, top }); near -= PERCH.len + PERCH.gap; }
+  }
+  const last = perches.at(-1);
+  const secret = last ? { x: last.x, y: last.top + 1, z: (last.near + last.far) / 2 } : { x: LANES[s.lane], y: s.height, z: at(s.row) };
+  return { level, things, coins, length, splits, perches, secret };
 }
 
 /** Wren's run: lanes, jumping, holes, the boulder. `update` takes { lane: -1|0|1 (a press), jump, held }. */
@@ -53,6 +64,13 @@ export class DashSim {
   get speed() { const c = this.cfg; return (this.boost > 0 ? c.boost : c.speed) * (this.stumble > 0 ? c.slow : 1); }
   /** How far behind her the boulder is. */
   get gap() { return this.boulder; }
+
+  /** The top of the highest perch under (x, z) that is no higher than y, if any. */
+  perchUnder(x, z, y) {
+    let best = -Infinity;
+    for (const p of this.dash.perches) if (z <= p.near && z >= p.far && Math.abs(x - p.x) < PERCH.half && p.top <= y + 0.05 && p.top > best) best = p.top;
+    return best;
+  }
 
   /** Whether there is floor under (x, z). */
   floorAt(x, z) {
@@ -79,9 +97,10 @@ export class DashSim {
     const want = LANES[this.lane], step = (1.7 / this.cfg.laneTime) * dt;
     this.x += Math.max(-step, Math.min(step, want - this.x));
 
-    // Up and down.
-    const floor = this.falling || !this.floorAt(this.x, this.z) ? -Infinity : 0;
-    if (this.grounded && floor === 0) this.coyote = MOVE.coyote;
+    // Up and down: the ground (unless there's a hole), or a perch under her.
+    const floor = Math.max(this.falling || !this.floorAt(this.x, this.z) ? -Infinity : 0, this.falling ? -Infinity : this.perchUnder(this.x, this.z, this.y));
+    if (this.grounded && this.y > floor + 0.01) this.grounded = false; // (ran off the end of a perch)
+    if (this.grounded && floor > -Infinity) this.coyote = MOVE.coyote;
     if (this.buffer > 0 && (this.grounded || this.coyote > 0) && !this.falling) {
       this.vy = MOVE.jump; this.grounded = false; this.coyote = 0; this.buffer = 0; e.jumped = true;
       this.airLeft = MOVE.airJumps;
@@ -92,8 +111,14 @@ export class DashSim {
       this.grounded = false;
       this.vy -= MOVE.gravity * (this.vy < 0 ? MOVE.fall : 1) * dt;
       if (MOVE.glide && this.held && this.vy < 0) this.vy = Math.max(this.vy, -MOVE.glideFall); // (Hazel's brooch: her cloak catches the air)
+      const head = this.y + HEAD;
       this.y += this.vy * dt;
-      if (this.y <= floor) { e.landed = -this.vy; this.y = 0; this.vy = 0; this.grounded = true; }
+      // (jumping up under a perch, she bumps her head on it)
+      if (this.vy > 0) for (const p of this.dash.perches) {
+        const under = p.top - PERCH.thick;
+        if (this.z <= p.near && this.z >= p.far && Math.abs(this.x - p.x) < PERCH.half && head <= under && this.y + HEAD > under) { this.y = under - HEAD; this.vy = 0; }
+      }
+      if (this.y <= floor) { e.landed = -this.vy; this.y = floor; this.vy = 0; this.grounded = true; }
     }
     if (this.y < -0.4) this.falling = true;
     if (this.y < -4) {
@@ -109,6 +134,7 @@ export class DashSim {
     // Things in the way, and boosts.
     for (const t of this.dash.things) {
       if (t.kind === 'P' || this.z > t.near + 0.3 || this.z < t.far - 0.3 || Math.abs(this.x - t.x) > 0.85 + MOVE.radius * 0.6) continue;
+      if (this.y > 2.6 && this.perchUnder(this.x, this.z, this.y) > 0) continue; // (up on the secret's perches, over it all)
       if (t.kind === 'B') {
         if (this.grounded && this.boost < this.cfg.boostTime - 0.2) { this.boost = this.cfg.boostTime; e.boost = true; }
       } else if (!this.hit.has(t) && (t.kind === 'T' || (t.kind === 'U' ? this.y > DUCK : this.y < LOW - 0.1)) && this.safe <= 0) {

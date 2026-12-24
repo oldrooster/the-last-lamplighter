@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot, flameCoin, emberMesh, spookyTree } from './build.js';
 import { greatLantern, sunLight } from './meadow.js';
 import { setSurface, textured } from './surfaces.js';
+import { drawStair } from './stair.js';
 import {
-  ISLANDS, TUSSOCKS, LOGS, LOG, STONES, STONE, MATS, MAT, BOBBERS, BOB, STANDING, PILLAR, LANTERN, SECRET,
+  ISLANDS, TUSSOCKS, LOGS, LOG, STONES, STONE, MATS, MAT, BOBBERS, BOB, STANDING, PILLAR, STAIR, LANTERN, SECRET,
   COINS, BOTTOM, groundAt, LEGS,
 } from './wispWorld.js';
 
@@ -75,8 +76,7 @@ export function buildWisp() {
     const h = 2.8 + rand() * 0.7, lean = (rand() - 0.5) * 0.14;
     b.as('stone').add(new THREE.BoxGeometry(1.0, h + 3, 0.6).translate(0, (h - 3) / 2, 0).rotateZ(lean), '#6c6f69', x, 0, z, Math.atan2(x, z) + (rand() - 0.5) * 0.3);
   }
-  b.as('stone').add(new THREE.CylinderGeometry(PILLAR.r * 0.85, PILLAR.r * 1.1, PILLAR.top - BOTTOM, 9), '#727570', PILLAR.x, (PILLAR.top + BOTTOM) / 2, PILLAR.z);
-  b.as('moss').add(new THREE.CylinderGeometry(PILLAR.r * 0.7, PILLAR.r * 0.8, 0.06, 9), '#4b6040', PILLAR.x, PILLAR.top + 0.02, PILLAR.z, 0.3);
+  drawStair(b, STAIR, { stone: '#727570', dark: '#5f625d', moss: '#4b6040' });
 
   // --- Trees: twisted ones on the islands, drowned ones standing in the water ------------------------
   ISLANDS.forEach((isl, i) => {

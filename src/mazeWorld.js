@@ -7,6 +7,7 @@
 // Everything here is plain numbers (no three.js), so it can be tested. The maze is a grid of blocks
 // B metres square, each a hedge ('#') or open ('.'); cells are the blocks at odd places, and the
 // blocks between two cells are the passages. North is -z; she starts outside, to the south.
+import { spiralStair } from './stair.js';
 
 export const PAR_TIME = 110;
 export const B = 3; // a block's size
@@ -97,14 +98,15 @@ const corner = (west, north) => {
 export const LAMPS = [corner(true, true), corner(false, true), corner(true, false)].map((d, i) => ({ ...at(d.gx, d.gy), gx: d.gx, gy: d.gy, i }));
 export const LAMP = { r: 0.45, top: 1.3, reach: 1.7 };
 
-/** The secret: on a column of rock in the fourth corner's farthest dead end, a low step in the passage before it. */
+/** The secret: up a stair of four ledges round a thorny old trunk in the fourth corner's farthest dead
+ * end, the first facing the way in, each a double jump up, round and round, up over the hedges. */
 const sd = corner(false, false); export const DEAD_ENDS = DEAD;
-export const STACK = sd && { ...at(sd.gx, sd.gy), r: 1.3, top: 3.7 };
-export const STEP = (() => {
-  const p = at(...sd.door), dx = p.x - STACK.x, dz = p.z - STACK.z, l = Math.hypot(dx, dz);
-  return { x: STACK.x + (dx / l) * 2.5, z: STACK.z + (dz / l) * 2.5, r: 0.9, top: 0.9 };
+export const STACK = sd && { ...at(sd.gx, sd.gy), r: 0.45 };
+export const STAIR = (() => {
+  const p = at(...sd.door);
+  return spiralStair({ x: STACK.x, z: STACK.z, y: 0, start: Math.atan2(p.x - STACK.x, p.z - STACK.z), r: 1.2, size: 1.6, column: STACK.r });
 })();
-export const SECRET = { x: STACK.x, y: STACK.top + 0.7, z: STACK.z };
+export const SECRET = STAIR.secret;
 
 /** The wraiths: each hanging in a passage, drifting a little along it, thick then thin in turn. */
 export const WRAITH = { r: 0.85, period: 5, thick: 2.6, drift: 0.9 };
@@ -140,7 +142,7 @@ export const COINS = (() => {
   for (let gy = 1; gy < N - 1; gy += 2) for (let gx = 1; gx < N - 1; gx += 2) {
     if (GRID[gy][gx] !== '.' || (gx >= 7 && gx <= 11 && gy >= 7 && gy <= 11) || (gx * 3 + gy * 5) % 4) continue;
     const p = at(gx, gy);
-    if ([...LAMPS, STACK, STEP, ...WRAITHS].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2.5)) continue;
+    if ([...LAMPS, ...WRAITHS].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 2.5) || Math.hypot(STACK.x - p.x, STACK.z - p.z) < 3.6) continue;
     out.push({ x: p.x, y: 1, z: p.z });
   }
   // (and a ring of them round the lantern)
@@ -183,7 +185,7 @@ export class MazeSim {
     }
     const cyl = (s, look) => ({ kind: 'cyl', x: s.x, z: s.z, r: s.r, bottom: -1, top: s.top, look });
     for (const l of LAMPS) solids.push(cyl({ ...l, ...LAMP }, 'lamp'));
-    solids.push(cyl(STACK, 'rock'), cyl(STEP, 'rock'), cyl({ ...LANTERN, top: 1.2 }, 'lantern'));
+    solids.push(...STAIR.solids, cyl({ ...LANTERN, top: 1.2 }, 'lantern'));
     this.world = { solids, groundAt };
     this.reset();
   }

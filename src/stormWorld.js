@@ -6,6 +6,7 @@
 //
 // Everything here is plain numbers (no three.js), so it can be tested. Distances are metres, from
 // where she starts; north is -z, and the wind blows from the east (+x) towards the west.
+import { spiralStair } from './stair.js';
 
 export const PAR_TIME = 90;
 export const START = { x: 0, z: 4, heading: Math.PI }; // (a heading of π faces north, along -z)
@@ -37,11 +38,8 @@ export const ROCKS = [
   [-2.6, -4, 2.0], [1.2, -15, 2.2], [6.4, -28, 2.4], [8.8, -40, 2.0], [14.2, -54, 2.3], [3.4, -64, 2.6],
   [-3.6, -78, 2.1], [-9.8, -90, 2.4], [-5.2, -102, 2.2], [2.8, -112, 2.5], [9.6, -126, 2.2], [9.4, -138, 2.4], [2.6, -149, 2.0],
 ].map(([x, z, r], i) => ({ x, z, r, top: 2.1 + (i % 3) * 0.35 }));
-/** The secret: up on a tall stack of rock out in the dust, off the way. Only the Boots reach its top. */
-export const STACK = { x: 17, z: -88, r: 1.3, top: 3.7 };
-export const SECRET = { x: STACK.x, y: STACK.top + 1, z: STACK.z };
-/** A low step of rock beside it (one jump up): from there, two more. Its top is too low to help with one. */
-export const STEP = { x: 15.2, z: -86.3, r: 0.9, top: 0.9 };
+/** The secret: up a spiral stair of rock out in the dust, off the way (STAIR, below); its column. */
+export const STACK = { x: 18.5, z: -67, r: 1.0, top: 12, clear: 3.2 };
 
 /** Cactus: thickets of it, mostly to the west, downwind, where a gust would blow her. They prick. */
 export const CACTI = (() => {
@@ -53,7 +51,7 @@ export const CACTI = (() => {
     for (let k = 0; k < 4; k++) {
       const t = rand(), x0 = ax + (bx - ax) * t, z0 = az + (bz - az) * t;
       const west = rand() < 0.8, x = x0 + (west ? -1 : 1) * (5.5 + rand() * 9), z = z0 + (rand() - 0.5) * 4;
-      if (ROCKS.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 1.5) || Math.hypot(STACK.x - x, STACK.z - z) < 4) continue;
+      if (ROCKS.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 1.5) || Math.hypot(STACK.x - x, STACK.z - z) < STACK.clear + 1.5) continue;
       if (BEACONS.some((b) => Math.hypot(b.x - x, b.z - z) < 4) || nearRoute(x, z).d < 4) continue;
       if (out.some((c) => Math.hypot(c.x - x, c.z - z) < 1.6)) continue;
       out.push({ x, z, r: 0.42, top: 2.2 });
@@ -86,6 +84,10 @@ export function nearRoute(x, z) {
 }
 
 /** The ground: dusty flats in gentle ripples (dunes), rising into the walls of the gully at the sides. */
+/** The secret's stair: four ledges spiralling up round the column, each a double jump; the ember on the top. */
+export const STAIR = spiralStair({ x: STACK.x, z: STACK.z, y: groundAt(STACK.x, STACK.z), start: Math.PI * 0.5 });
+export const SECRET = STAIR.secret;
+
 export function groundAt(x, z) {
   const ripple = 0.18 * Math.sin(x * 0.21 + z * 0.07) + 0.12 * Math.sin(z * 0.17 - x * 0.05 + 1.3);
   const out = Math.max(0, nearRoute(x, z).d - HALF);
@@ -115,7 +117,8 @@ export function keepInStorm(p, v) {
 
 export class StormSim {
   constructor() {
-    const solids = [...ROCKS, STACK, STEP, ...CACTI].map((s) => ({ kind: 'cyl', x: s.x, z: s.z, r: s.r, bottom: -4, top: s.top }));
+    const solids = [...ROCKS, ...CACTI].map((s) => ({ kind: 'cyl', x: s.x, z: s.z, r: s.r, bottom: -4, top: s.top }));
+    solids.push(...STAIR.solids);
     for (const b of BEACONS) solids.push({ kind: 'cyl', x: b.x, z: b.z, r: BEACON.r, bottom: -4, top: BEACON.top, look: 'beacon' });
     this.world = { solids, groundAt };
     this.reset();

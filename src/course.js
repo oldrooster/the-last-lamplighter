@@ -307,8 +307,16 @@ export function buildCourse(level) {
       const [fx, fz] = toWorld(back, 0, -lastTurnLen); // (the column's far end)
       const g = { x: fx, z: fz, yaw: back.yaw };
       c.solids.push({ kind: 'box', min: [-1.4, top - 0.35, -p.secret.past - LEN], max: [1.4, top, -p.secret.past], o: [g.x, g.z], yaw: g.yaw, look: 'ledge', hidden: true });
-      const spot = at(g, 0, -p.secret.past - LEN / 2);
-      c.secret = { x: spot.x, y: top + 1, z: spot.z, behindWater: true };
+      let spot = at(g, 0, -p.secret.past - LEN / 2), y1 = top, z0 = -p.secret.past - LEN - 2.2;
+      const veil = { ...spot, y: top + 1 };
+      // (`then`: more little ledges on from it, each higher, a double jump each: the ember on the last)
+      for (const rise of p.secret.then ?? []) {
+        y1 += rise;
+        c.solids.push({ kind: 'box', min: [-1.4, y1 - 0.35, z0 - LEN], max: [1.4, y1, z0], o: [g.x, g.z], yaw: g.yaw, look: 'ledge', hidden: true });
+        spot = at(g, 0, z0 - LEN / 2);
+        z0 -= LEN + 2.2;
+      }
+      c.secret = { x: spot.x, y: y1 + 1, z: spot.z, behindWater: true, veil };
     } else if ('secret' in p && p.secret.ledge) {
       // Little platforms hung high over the path ahead, each higher than the last, like steps:
       // one jump goes under each, two land on it. The ember is on the top one.

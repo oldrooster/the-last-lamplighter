@@ -7,7 +7,8 @@ import { Batch, seeded, mat, glow, softDot, flameCoin, emberMesh } from './build
 import { greatLantern, sunLight } from './meadow.js';
 import { setSurface, textured } from './surfaces.js';
 import { BANDS, REDS, deadTree, cactus, agave } from './badlands.js';
-import { ROUTE, HALF, BEACONS, BEACON, LANTERN, ROCKS, STACK, STEP, SECRET, CACTI, COINS, WIND, groundAt, nearRoute } from './stormWorld.js';
+import { drawStair } from './stair.js';
+import { ROUTE, HALF, BEACONS, BEACON, LANTERN, ROCKS, STACK, STAIR, SECRET, CACTI, COINS, WIND, groundAt, nearRoute } from './stormWorld.js';
 
 export const STORM_FOG = '#c79c6c';
 
@@ -96,8 +97,10 @@ export function buildStorm() {
   }
 
   // --- Rocks: squat stacks of red stone, the shelter from the wind ---------------------------------
-  for (const r of [...ROCKS, STACK, STEP]) {
-    const y = groundAt(r.x, r.z) - 0.3, top = r.top, layers = r === STEP ? 1 : 3;
+  drawStair(b, STAIR, { stone: REDS[1], dark: REDS[3], moss: null });
+  b.as('stone');
+  for (const r of ROCKS) {
+    const y = groundAt(r.x, r.z) - 0.3, top = r.top, layers = 3;
     for (let j = 0; j < layers; j++) {
       const y0 = y + ((top - y) * j) / layers, y1 = y + ((top - y) * (j + 1)) / layers, rr = r.r * (1.06 - j * 0.07);
       b.add(new THREE.CylinderGeometry(rr * 0.94, rr, y1 - y0, 7).translate(0, (y0 + y1) / 2, 0), REDS[(j + Math.round(r.x)) & 3], r.x, 0, r.z, j * 0.7 + r.z);
@@ -113,7 +116,7 @@ export function buildStorm() {
   for (let i = 0; i < 60; i++) {
     const t = rand() * (ROUTE.length - 1), j = Math.floor(t), f = t - j, [ax, az] = ROUTE[j], [bx, bz] = ROUTE[j + 1];
     const x = ax + (bx - ax) * f + (rand() - 0.5) * HALF * 2, z = az + (bz - az) * f + (rand() - 0.5) * 4;
-    if (nearRoute(x, z).d < 3 || [...ROCKS, STACK, STEP, ...CACTI].some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 1.2)) continue;
+    if (nearRoute(x, z).d < 3 || [...ROCKS, { ...STACK, r: STACK.clear }, ...CACTI].some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 1.2)) continue;
     if (rand() < 0.7) agave(b, rand, x, groundAt(x, z), z, 0.8);
     else deadTree(b, rand, x, groundAt(x, z), z, 0.9);
   }

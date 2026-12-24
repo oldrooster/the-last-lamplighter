@@ -14,8 +14,8 @@ export default {
   spacing: 8,
   lead: 24,
   tail: 22,
-  dash: { speed: 9.6, boost: 14.5 },
-  secret: { row: 44, lane: 0, height: 4.6 }, // up on a dead tree leaning over the river: two jumps reach it
+  dash: { speed: 9.6, boost: 14.5, chase: false }, // (nothing chases her: only losing every heart sends her back to the start)
+  secret: { row: 44, lane: 0, ledges: [2.8, 2.7, 2.8, 2.7] }, // up four old timber platforms off the canyon wall, each a double jump
   rows: [
     // Out into the river.
     '.o.', '...', 'o..', '.T.', '..o', 'L..', '.o.', 'T.T',

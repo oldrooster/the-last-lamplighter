@@ -50,7 +50,7 @@ export default {
     { ledges: 3, rise: 1, gap: 1, len: 2.8, slick: true, coins: 3 },
     { path: 5, slick: true, spray: { every: 3.6 }, coins: 2 },
     { turnback: { up: 3.6, slick: true, checkpoint: true } },
-    { secret: { past: 2.2, rise: 3.4 } }, // (round the far side of the column, behind a thread of water)
+    { secret: { past: 2.2, rise: 3.4, then: [2.8, 2.7, 2.8] } }, // (round the far side of the column, behind a thread of water, and on up three more)
     { gap: 2.8 },
     { path: 5, slick: true, spray: { every: 3.4 }, coins: 3 },
     { ledges: 1, rise: 3.2, gap: 1, len: 3, high: true, coins: 1 },

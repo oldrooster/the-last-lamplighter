@@ -126,10 +126,7 @@ test('the start, the wisp\'s islands, the coins, the lantern and the secret embe
     const top = bob ? BOB.mid + BOB.amp : floorBelow(sim.world, c.x, c.z, c.y).y;
     assert.ok(Math.abs(c.y - 1 - top) < 0.2, `a coin at (${c.x.toFixed(1)}, ${c.z.toFixed(1)}) floats a jump above where she can stand`);
   }
-  // The secret is out of reach without the Boots: higher than her best jump from the island.
-  const jump = MOVE.jump ** 2 / (2 * MOVE.gravity);
-  assert.ok(PILLAR.top - ISLANDS[6].top > jump + 0.6, 'the tall stone is out of reach for now');
-  assert.ok(SECRET.y > PILLAR.top);
+  // (the secret, up its stair of ledges, is tested in stairs.test.js)
 });
 
 test('the wisp waits, and when she comes near flies over every piece of the way to the next island', async () => {

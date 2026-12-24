@@ -8,6 +8,7 @@
 //
 // Everything here is plain numbers (no three.js), so it can be tested. Distances are metres, from
 // where she starts; she goes north, towards -z.
+import { spiralStair } from './stair.js';
 import { toWorld } from './physics.js';
 
 export const PAR_TIME = 110;
@@ -67,12 +68,12 @@ export const ROOMS = ROOMS_AT.map((r, k) => {
   return { ...r, k, inYaw, outYaw, dais, stones, door, shelves, tune: tune(k, r.n, r.len) };
 });
 
-/** The secret: up on a tall column of rock against the wall of the middle chamber, the ember down in a hollow on its top. Only the Boots reach it. */
+/** The secret: up a stair of four ledges round a column of rock by the wall of the middle chamber, each a double jump up, the first facing into the room; the ember on the top one. */
 const mid = ROOMS[2];
 const atMid = (deg, rr) => (([x, z]) => ({ x, z }))(toWorld({ x: mid.x, z: mid.z, yaw: mid.outYaw + (deg * Math.PI) / 180 }, 0, -rr));
-export const STACK = { ...atMid(150, mid.r - 2.4), r: 1.3, top: 3.7 };
-export const STEP = { ...atMid(131, mid.r - 2.2), r: 0.9, top: 0.9 }; // (a low step beside it: one jump up; from there, two more)
-export const SECRET = { x: STACK.x, y: STACK.top + 0.7, z: STACK.z };
+export const STACK = { ...atMid(140, mid.r - 3.2), r: 0.6, clear: 2.1 };
+export const STAIR = spiralStair({ x: STACK.x, z: STACK.z, y: 0, start: Math.atan2(mid.x - STACK.x, mid.z - STACK.z), r: 1.3, size: 1.6, column: STACK.r });
+export const SECRET = STAIR.secret;
 
 /** The coins: three along each passage, and one on each shelf. */
 export const COINS = [
@@ -128,7 +129,7 @@ export class EchoSim {
   constructor() {
     this.doors = ROOMS.map((r) => slab(r.door));
     const cyl = (s, look) => ({ kind: 'cyl', x: s.x, z: s.z, r: s.r, bottom: -1, top: s.top, look });
-    const solids = [...this.doors, cyl(STACK, 'rock'), cyl(STEP, 'rock')];
+    const solids = [...this.doors, ...STAIR.solids];
     for (const r of ROOMS) {
       solids.push(cyl({ ...r.dais, ...DAIS }, 'dais'));
       for (const s of r.stones) solids.push(cyl(s, 'stone'));

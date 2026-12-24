@@ -185,7 +185,8 @@ export function buildAscent(course) {
   scene.add(secret);
   // A thread of water falls down the cliff in front of the secret ledge, hiding it.
   if (course.secret.behindWater) {
-    const veil = waterSheet(3.6, course.secret.y + 14, course.secret.y - 6, 0.5), [vx, vz] = beside(course.secret, course.width / 2 - 0.6);
+    const at = course.secret.veil ?? course.secret; // (in front of the first ledge: the way up starts behind the water)
+    const veil = waterSheet(3.6, at.y + 14, at.y - 6, 0.5), [vx, vz] = beside(at, course.width / 2 - 0.6);
     veil.mesh.rotation.y = Math.PI / 2;
     veil.mesh.position.set(vx, 0, vz);
     scene.add(veil.mesh);

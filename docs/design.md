@@ -656,3 +656,16 @@ now: `{ secret: { ledge: [2.8, 2.7, 2.8, 2.7], side } }` in the course engine. T
 of them. `test/secretLedges.test.js` checks, with real physics, that each ledge needs the double
 jump and the ember is on the top one. The Old Mill keeps its ember on the great shaft (ledges
 would stand outside the tower).
+
+The three-lane runs (the Rumbling Cave, the Log Flume, Canyon Rapids, the Fog Chase) have four
+**perches** (`dash.ledges`, `runner.js`): long platforms in a side lane, one after another, each a
+double jump higher, the ember on the last. Timber over the rivers, boughs in the fog, rock shelves
+up a chimney in the cave's roof. The camera rises with her. `test/runPerches.test.js`. The Misty
+Ascent's hidden ledge behind the waterfall now leads on up three more (`secret.then`).
+
+The open games (the Dust Storm, the Wisp Chase, the Thorn Maze, the Echoing Stones, the Lost
+Temple, the Bell Tower) have a **spiral stair** (`src/stair.js`): a column with four ledges a
+quarter turn apart round it, each a double jump up. `test/stairs.test.js`. The Hidden Grotto keeps
+its pillar (a low cave, and the pillar is part of the mirror puzzle), and the Ferry Race its rock
+(reached from the moving raft). Canyon Rapids no longer has a chaser: the river is the challenge;
+the run starts again only when every heart is lost.

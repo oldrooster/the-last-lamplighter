@@ -18,9 +18,7 @@ test('about a minute of running, at normal speed', () => {
   assert.ok(cave.parTime < t - 5, 'the fast ember needs boost pads');
 });
 
-test('the secret ember is out of reach for now', () => {
-  assert.ok(jumpHeight(1) + 1.2 < cave.secret.height);
-});
+// (its secret's perches: test/runPerches.test.js)
 
 /**
  * Plays the cave like a careful player who knows it well: plans a lane for every row

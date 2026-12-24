@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { Batch, seeded, glow, softDot, flameCoin, emberMesh, mat } from './build.js';
 import { greatLantern, sunLight } from './meadow.js';
-import { GRID, B, HEDGE, at, LAMPS, LAMP, WRAITHS, LANTERN, STACK, STEP, SECRET, COINS, START } from './mazeWorld.js';
+import { GRID, B, HEDGE, at, LAMPS, LAMP, WRAITHS, LANTERN, STACK, STAIR, SECRET, COINS, START } from './mazeWorld.js';
+import { drawStair } from './stair.js';
 
 const LEAF = ['#3a4e34', '#425638', '#344a30', '#48583a'];
 const N = GRID.length;
@@ -91,12 +92,8 @@ export function buildMaze() {
   }
 
   // --- The secret's column, and the lantern's clearing ------------------------------------------------
-  b.as('stone').add(new THREE.CylinderGeometry(STACK.r, STACK.r + 0.4, STACK.top + 1, 9).translate(0, (STACK.top - 1) / 2, 0), '#6a6a5e', STACK.x, 0, STACK.z, 0.3);
-  for (let j = 0; j < 7; j++) {
-    const a = (j / 7) * Math.PI * 2;
-    b.add(new THREE.DodecahedronGeometry(0.34, 0).scale(1, 1.4, 1), ['#5e6a52', '#6a6a5e', '#4e5a46'][j % 3], STACK.x + Math.cos(a) * (STACK.r - 0.2), STACK.top + 0.32 + (j % 3) * 0.013, STACK.z + Math.sin(a) * (STACK.r - 0.2), a);
-  }
-  b.add(new THREE.CylinderGeometry(STEP.r, STEP.r + 0.2, STEP.top + 1.2, 8).translate(0, (STEP.top - 1.2) / 2, 0), '#7a7a6e', STEP.x, 0, STEP.z, 1.1);
+  drawStair(b, STAIR, { stone: '#6a6a5e', dark: '#3a3226', moss: '#3e5236' });
+  b.as('stone');
   b.add(new THREE.CylinderGeometry(LANTERN.r + 0.5, LANTERN.r + 0.7, 0.5, 12).translate(0, 0.25, 0), '#7a7a6e', LANTERN.x, 0, LANTERN.z);
   b.as('plain');
   scene.add(b.mesh({}, 'thorn maze'));

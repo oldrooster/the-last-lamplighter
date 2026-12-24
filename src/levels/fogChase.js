@@ -17,7 +17,7 @@ export default {
   lead: 26,
   tail: 22,
   dash: { speed: 9, boost: 13.5, gap: 9 },
-  secret: { row: 50, lane: 2, height: 4.6 }, // up on a bough over the path: two jumps reach it
+  secret: { row: 50, lane: 2, ledges: [2.8, 2.7, 2.8, 2.7] }, // up four boughs over the path, each a double jump
   rows: [
     // Into the trees.
     '.o.', '...', 'o..', '.L.', '..o', 'T..', '.o.', 'L.L',

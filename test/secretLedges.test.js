@@ -39,6 +39,18 @@ function leap(c, ledges, i, double) {
   return b.grounded && Math.abs(b.pos.y - to.max[1]) < 0.12;
 }
 
+test('mistyAscent: on from its hidden ledge behind the water, three more, each needing a double jump, the ember on the top one', async () => {
+  const level = (await import('../src/levels/mistyAscent.js')).default, c = buildCourse(level);
+  const ledges = c.solids.filter((s) => s.look === 'ledge').sort((p, q) => p.max[1] - q.max[1]);
+  assert.equal(ledges.length, 4);
+  for (let i = 1; i < 4; i++) {
+    assert.ok(!leap(c, ledges, i, false), `ledge ${i + 1} can be reached with one jump`);
+    assert.ok(leap(c, ledges, i, true), `ledge ${i + 1} cannot be reached with a double jump`);
+  }
+  const top = ledges.at(-1), f = { x: top.o[0], z: top.o[1], yaw: top.yaw }, [lx, lz] = toLocal(f, c.secret.x, c.secret.z);
+  assert.ok(Math.abs(lx) < 1.4 && lz < top.max[2] && lz > top.min[2] && Math.abs(c.secret.y - 1 - top.max[1]) < 0.01, 'the ember is not on the top ledge');
+});
+
 for (const name of LEVELS) {
   test(`${name}: the secret is up four ledges, each needing a double jump, the ember on the top one`, async () => {
     const level = (await import(`../src/levels/${name}.js`)).default, c = buildCourse(level);

@@ -16,7 +16,7 @@ export default {
   lead: 24, // metres of clear water before the first row
   tail: 22, // and after the last
   dash: { speed: 9, boost: 14, chase: false },
-  secret: { row: 38, lane: 2, height: 4.6 }, // up on an old bough over the river: two jumps reach it
+  secret: { row: 38, lane: 2, ledges: [2.8, 2.7, 2.8, 2.7] }, // up four old boughs over the river, each a double jump
   rows: [
     // Out of the pool: easy water.
     '.o.', '...', '..o', '.L.', 'o..', '...', '.T.', '..o',

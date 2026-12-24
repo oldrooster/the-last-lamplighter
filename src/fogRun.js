@@ -117,10 +117,20 @@ export function buildFogRun(dash) {
   const secret = emberMesh('#ff5a3a');
   secret.position.set(dash.secret.x, dash.secret.y, dash.secret.z);
   scene.add(secret);
-  const s = dash.secret, side = Math.sign(s.x) || 1;
-  b.as('bark').add(new THREE.CylinderGeometry(0.2, 0.36, 8, 7).rotateZ(side * 1.3), '#463a30', side * (HALF + 2.4), s.y - 1.2, s.z);
-  b.add(new THREE.BoxGeometry(1.3, 0.28, 1.2), '#463a30', s.x, s.y - 0.82, s.z);
-  b.as('leaves').add(new THREE.DodecahedronGeometry(1, 0).scale(1.5, 0.6, 1.2), '#2e3e30', s.x + side * 0.6, s.y + 0.9, s.z, 1);
+  // The secret's perches: great flat boughs of an old tree beside the path, one above another,
+  // reaching out over it, the ember on the top one.
+  const side = Math.sign(dash.secret.x) || 1, P = dash.perches;
+  if (P.length) {
+    const z0 = P[0].near, z1 = P.at(-1).far, trunkX = side * (HALF + 3.2), h = P.at(-1).top + 6;
+    for (const [k, zz] of [[0, z0 - 3], [1, (z0 + z1) / 2], [2, z1 + 3]]) b.as('bark').add(new THREE.CylinderGeometry(0.9, 1.4, h, 8).translate(0, h / 2 - 1, 0), '#3e332b', trunkX + side * k * 0.6, 0, zz, k);
+    for (const p of P) {
+      const zc = (p.near + p.far) / 2, len = p.near - p.far, inner = side * (Math.abs(p.x) - 0.9);
+      b.as('bark').add(new THREE.BoxGeometry(1.7, 0.4, len), '#463a30', p.x, p.top - 0.2, zc);
+      b.add(new THREE.BoxGeometry(Math.abs(trunkX - inner), 0.45, 1.1), '#463a30', (inner + trunkX) / 2, p.top - 0.3, zc);
+      b.as('moss').add(new THREE.BoxGeometry(1.4, 0.06, len * 0.8), '#3d5236', p.x, p.top + 0.02, zc);
+      b.as('leaves').add(new THREE.DodecahedronGeometry(1, 0).scale(1.6, 0.5, 1.6), '#2e3e30', p.x + side * 1.9, p.top + 2.0, zc, p.top); // (out over the trunk side, clear of the way up)
+    }
+  }
   b.as('plain');
   scene.add(b.mesh({}, 'fog chase'));
   const dead = greatLantern(false), lit = greatLantern(true);

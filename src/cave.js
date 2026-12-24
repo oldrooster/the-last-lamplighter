@@ -56,15 +56,29 @@ export function buildCave(dash) {
   // --- Walls and roof: rough rock, timber props, glowing crystals --------------
   const rocks = ['#6b6158', '#5e554d', '#74695e', '#57504a'];
   b.as('stone');
+  // (a chimney in the roof over the secret's perches: the tunnel opens up, high and narrow)
+  const P = dash.perches, chim = P.length ? { near: P[0].near + 4, far: P.at(-1).far - 4, top: P.at(-1).top + 4 } : null;
+  const inChimney = (z) => chim && z < chim.near && z > chim.far;
   for (let z = 16; z > end - 20; z -= 2.2 + rand() * 1.2) {
     for (const side of [-1, 1]) {
       const s = 1.6 + rand() * 1.3;
       b.add(new THREE.DodecahedronGeometry(s, 0).scale(1, 1.8 + rand(), 1.2), rocks[Math.floor(rand() * 4)], side * (HALF + 1.2 + rand() * 0.6), 1.6 + rand() * 1.5, z, rand() * 6);
     }
     const s = 2 + rand() * 1.5;
-    b.add(new THREE.DodecahedronGeometry(s, 0).scale(2.2, 0.8, 1.3), rocks[Math.floor(rand() * 4)], (rand() - 0.5) * 3, 6.6 + rand(), z, rand() * 6);
+    b.add(new THREE.DodecahedronGeometry(s, 0).scale(2.2, 0.8, 1.3), rocks[Math.floor(rand() * 4)], (rand() - 0.5) * 3, inChimney(z) ? chim.top + 1.5 + rand() : 6.6 + rand(), z, rand() * 6);
+    if (inChimney(z)) for (const side of [-1, 1]) for (let y = 5; y < chim.top; y += 3.2) {
+      const s2 = 1.6 + rand() * 1.2;
+      b.add(new THREE.DodecahedronGeometry(s2, 0).scale(1, 1.6, 1.2), rocks[Math.floor(rand() * 4)], side * (HALF + 1.3 + rand() * 0.5), y + rand(), z, rand() * 6);
+    }
+  }
+  // The secret's perches: shelves of rock jutting from the chimney's wall, one above another.
+  for (const p of P) {
+    const side = Math.sign(p.x) || 1, zc = (p.near + p.far) / 2, len = p.near - p.far;
+    b.add(new THREE.BoxGeometry(1.8, 0.35, len), '#6b6158', p.x, p.top - 0.175, zc);
+    b.add(new THREE.BoxGeometry(HALF + 1.4 - Math.abs(p.x) + 0.7, 0.9, len * 0.9).translate(0, -0.45, 0), '#5e554d', side * ((Math.abs(p.x) - 0.7 + HALF + 1.4) / 2), p.top - 0.3, zc); // (its inner face set back from the shelf's)
   }
   for (let z = -6; z > end; z -= 12) {
+    if (inChimney(z)) continue;
     b.as('bark');
     for (const side of [-1, 1]) b.add(new THREE.BoxGeometry(0.35, 5.4, 0.35).translate(0, 2.7, 0), '#5b4330', side * (HALF + 0.1), 0, z);
     b.add(new THREE.BoxGeometry(HALF * 2 + 0.8, 0.4, 0.4).translate(0, 5.5, 0), '#5b4330', 0, 0, z);
@@ -136,9 +150,6 @@ export function buildCave(dash) {
   const secret = emberMesh('#ff5a3a');
   secret.position.set(dash.secret.x, dash.secret.y, dash.secret.z);
   scene.add(secret);
-  const ledge = new Batch().as('stone');
-  ledge.add(new THREE.BoxGeometry(1.6, 0.35, 1.6), '#6b6158', dash.secret.x, dash.secret.y - 0.75, dash.secret.z);
-  scene.add(ledge.mesh());
 
   // Daylight at the end of the tunnel, and a lantern to light there.
   const exit = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2 + 4, 8), new THREE.MeshBasicMaterial({ color: '#fff4dc', fog: false }));

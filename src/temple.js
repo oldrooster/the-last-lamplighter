@@ -7,6 +7,7 @@ import { greatLantern, sunLight } from './meadow.js';
 import { stoneLantern } from './wood.js';
 import { giantTree, palm, fern } from './jungle.js';
 import { TILE, BLOCK, WALL, PILLAR, SAND, DART, tileAt } from './templeWorld.js';
+import { drawStair } from './stair.js';
 
 const H = TILE / 2;
 
@@ -69,9 +70,7 @@ export function buildTempleView(temple) {
   }
   // The secret's pillar.
   if (temple.secret) {
-    const { x, z } = temple.secret;
-    b.as('blocks').add(new THREE.CylinderGeometry(0.75, 0.85, PILLAR, 10).translate(0, PILLAR / 2, 0), '#b7a079', x, 0, z);
-    b.as('stone').add(new THREE.BoxGeometry(1.8, 0.24, 1.8).translate(0, PILLAR - 0.12 + 0.12, 0), '#9a8460', x, 0, z);
+    drawStair(b, temple.stair, { stone: '#b7a079', dark: '#9a8460', moss: '#6f7a3e', kind: 'blocks' });
   }
   // The finish dais: steps up to the great lantern.
   const fin = temple.finish;

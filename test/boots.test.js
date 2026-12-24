@@ -9,8 +9,6 @@ import mill from '../src/levels/oldMill.js';
 import vines from '../src/levels/vineSwing.js';
 import canopy from '../src/levels/canopyWalk.js';
 import cave from '../src/levels/rumblingCave.js';
-import * as bell from '../src/bellWorld.js';
-import * as wisp from '../src/wispWorld.js';
 import { buildDash, DashSim } from '../src/runner.js';
 import { buildRiver, FerrySim } from '../src/ferryWorld.js';
 
@@ -39,15 +37,13 @@ test('every secret pillar, post and stone: too high to jump to, but in reach wit
     if (pillar.look === 'ledge') [].concat(sp.ledge).forEach((h, i) => { climbs[`${name} ledge ${i + 1}`] = h; });
     else climbs[name] = pillar.top - (c.secret.y - 1 - sp.height);
   }
-  climbs.bell = bell.SECRET.y - 1 - bell.LANTERN.y;
-  climbs.wisp = wisp.PILLAR.top - wisp.LANTERN.y;
   for (const [name, h] of Object.entries(climbs)) {
     assert.ok(h > single + (name.includes('ledge') ? 0.2 : 0.5), `${name}: ${h.toFixed(2)} m is too high without the Boots`);
     assert.ok(h < double, `${name}: ${h.toFixed(2)} m can be reached with the Boots`);
   }
 });
 
-test('the cave\'s and the ferry\'s secrets: out of reach, then in reach with the Boots', () => {
+test('the ferry\'s secret: out of reach, then in reach with the Boots', () => {
   const dt = 1 / 120;
   const top = (sim, height, boots) => {
     MOVE.airJumps = boots ? 1 : 0;
@@ -61,10 +57,7 @@ test('the cave\'s and the ferry\'s secrets: out of reach, then in reach with the
     MOVE.airJumps = 0;
     return best;
   };
-  // The cave: she must get within 1.3 of the ember's height (main.js measures from y + 0.7).
-  const dash = buildDash(cave), need = dash.secret.y - 1.3 - 0.7;
-  assert.ok(top(new DashSim(dash), (s) => s.y, false) < need);
-  assert.ok(top(new DashSim(dash), (s) => s.y, true) > need + 0.2);
+  // (the cave's secret is up its perches now: test/runPerches.test.js)
   // The ferry: feet + 0.9 within 1.2 of the ember's height.
   const river = buildRiver(), want = river.secret.y - 1.2 - 0.9;
   assert.ok(top(new FerrySim(river), (s) => s.feet, false) < want);

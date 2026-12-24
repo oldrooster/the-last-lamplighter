@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Body, MOVE } from '../src/physics.js';
-import { StormSim, ROUTE, BEACONS, BEACON, ROCKS, CACTI, COINS, STACK, STEP, SECRET, LANTERN, START, WIND, PAR_TIME, gustAt, sheltered, keepInStorm, nearRoute, groundAt } from '../src/stormWorld.js';
+import { StormSim, ROUTE, BEACONS, BEACON, ROCKS, CACTI, COINS, STACK, SECRET, LANTERN, START, WIND, PAR_TIME, gustAt, sheltered, keepInStorm, nearRoute, groundAt } from '../src/stormWorld.js';
 
 const DT = 1 / 120;
 
@@ -67,32 +67,8 @@ test('all along the way there’s a rock to shelter behind, never far off; and c
 test('the coins and beacons are all out in the open, none inside rock or cactus', () => {
   assert.ok(COINS.length >= 24, `${COINS.length} coins`);
   for (const c of [...COINS, ...BEACONS]) {
-    for (const s of [...ROCKS, STACK, STEP, ...CACTI]) assert.ok(Math.hypot(s.x - c.x, s.z - c.z) > s.r + 0.5, `${JSON.stringify(c)} is in ${JSON.stringify(s)}`);
+    for (const s of [...ROCKS, { ...STACK, r: STACK.clear }, ...CACTI]) assert.ok(Math.hypot(s.x - c.x, s.z - c.z) > s.r + 0.5, `${JSON.stringify(c)} is in ${JSON.stringify(s)}`);
   }
-});
-
-/** Jumps from the low step towards the stack (twice, if `double`). On top? */
-function climb(double) {
-  MOVE.airJumps = double ? 1 : 0;
-  const sim = new StormSim(), b = new Body(), dx = STACK.x - STEP.x, dz = STACK.z - STEP.z, l = Math.hypot(dx, dz);
-  b.place(STEP.x - (dx / l) * 0.3, STEP.top + 0.05, STEP.z - (dz / l) * 0.3);
-  for (let t = 0; t < 0.2; t += DT) b.step(DT, { x: 0, z: 0 }, sim.world);
-  let jumps = 0;
-  for (let t = 0; t < 3; t += DT) {
-    if (jumps === 0 && b.grounded) { b.pressJump(); jumps = 1; }
-    else if (jumps === 1 && !b.grounded && b.vel.y < 1.5) { b.releaseJump(); b.pressJump(); jumps = 2; }
-    const over = Math.hypot(b.pos.x - STACK.x, b.pos.z - STACK.z) < STACK.r * 0.6;
-    b.step(DT, over ? { x: 0, z: 0 } : { x: dx / l, z: dz / l }, sim.world);
-    if (jumps && b.grounded && t > 0.3) break;
-  }
-  MOVE.airJumps = 0;
-  return b.grounded && Math.abs(b.pos.y - STACK.top) < 0.12;
-}
-
-test('the secret is up on a tall stack of rock: one jump from the step beside it falls short, two get there', () => {
-  assert.equal(climb(false), false);
-  assert.equal(climb(true), true);
-  assert.ok(Math.abs(SECRET.y - STACK.top - 1) < 0.01);
 });
 
 test('a simple bot can cross the storm, lighting every beacon, without getting pricked', () => {

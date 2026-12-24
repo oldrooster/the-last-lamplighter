@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Body, MOVE } from '../src/physics.js';
-import { EchoSim, ROOMS, PASSAGES, COINS, STACK, STEP, SECRET, LANTERN, START, PAR_TIME, inside, keepInEcho } from '../src/echoWorld.js';
+import { EchoSim, ROOMS, PASSAGES, COINS, STACK, SECRET, LANTERN, START, PAR_TIME, inside, keepInEcho } from '../src/echoWorld.js';
 
 const DT = 1 / 120;
 
@@ -18,11 +18,11 @@ test('each chamber is harder than the last: a longer or quicker tune, never the 
 });
 
 test('the stones, shelves and rocks are all in the open, and apart from each other', () => {
-  const all = [...ROOMS.flatMap((r) => [...r.stones, { ...r.dais, r: 1.05 }, ...r.shelves]), STACK, STEP];
+  const all = [...ROOMS.flatMap((r) => [...r.stones, { ...r.dais, r: 1.05 }, ...r.shelves]), { ...STACK, r: STACK.clear }];
   for (const s of all) assert.ok(inside(s.x, s.z, s.r + 0.3), JSON.stringify(s));
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
     const a = all[i], b = all[j], gap = Math.hypot(a.x - b.x, a.z - b.z) - a.r - b.r;
-    if (!((a === STACK && b === STEP) || (a === STEP && b === STACK))) assert.ok(gap > 0.9, `${JSON.stringify(a)} ${JSON.stringify(b)}`);
+    assert.ok(gap > 0.9, `${JSON.stringify(a)} ${JSON.stringify(b)}`);
   }
   for (const c of COINS) assert.ok(inside(c.x, c.z, 0.5), JSON.stringify(c));
   assert.ok(COINS.length >= 25);
@@ -87,27 +87,8 @@ test('a bot steps every tune right, through every chamber, to the lantern, well 
   console.log(`  bot finished the Echo Stones in ${time.toFixed(1)} s (target ${PAR_TIME} s)`);
 });
 
-function climb(double) {
-  MOVE.airJumps = double ? 1 : 0;
-  const sim = new EchoSim(), b = new Body(), dx = STACK.x - STEP.x, dz = STACK.z - STEP.z, l = Math.hypot(dx, dz);
-  b.place(STEP.x - (dx / l) * 0.3, STEP.top + 0.05, STEP.z - (dz / l) * 0.3);
-  for (let t = 0; t < 0.2; t += DT) b.step(DT, { x: 0, z: 0 }, sim.world);
-  let jumps = 0;
-  for (let t = 0; t < 3; t += DT) {
-    if (jumps === 0 && b.grounded) { b.pressJump(); jumps = 1; }
-    else if (jumps === 1 && !b.grounded && b.vel.y < 1.5) { b.releaseJump(); b.pressJump(); jumps = 2; }
-    const over = Math.hypot(b.pos.x - STACK.x, b.pos.z - STACK.z) < STACK.r * 0.6;
-    b.step(DT, over ? { x: 0, z: 0 } : { x: dx / l, z: dz / l }, sim.world);
-    if (jumps && b.grounded && t > 0.3) break;
-  }
-  MOVE.airJumps = 0;
-  return b.grounded && Math.abs(b.pos.y - STACK.top) < 0.12;
-}
-
-test('the secret is up on a column of rock: one jump from the step beside it falls short, two get there', () => {
-  assert.equal(climb(false), false);
-  assert.equal(climb(true), true);
-  assert.ok(SECRET.y > STACK.top && SECRET.y < STACK.top + 1.2);
+// (the secret, up its stair of ledges, is tested in stairs.test.js)
+test('a passage between each chamber, and one in and out', () => {
   assert.ok(PASSAGES.length === ROOMS.length + 1);
 });
 

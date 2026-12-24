@@ -21,6 +21,7 @@
 //   >  <  a wall with a dart slot, shooting east (>) or west (<) along its row
 //
 // Darts cost a heart. Stones stop them (so does a shut door). Stones won't slide onto trap tiles.
+import { spiralStair } from './stair.js';
 import { MOVE } from './physics.js';
 
 export const TILE = 2;
@@ -66,8 +67,8 @@ export const MAP = [
   '#.c.....c.#',
   '#.........#',
   '#####T#####',
-  '#.c.....c^#',
-  '#..#...#..#',
+  '#.c.....c.#',
+  '#..#....^.#',
   '#.........#',
   '#..#...#..#',
   '#t.......c#',
@@ -133,7 +134,7 @@ export function buildTemple(map = MAP) {
     else if (ch === 'c') t.coins.push({ x, y: 1, z });
     else if (ch === 'K' || ch === 'S') t.checkpoints.push({ i, j, x, z, start: ch === 'S' });
     else if (ch === 'X') t.runes.push({ i, j, x, z });
-    else if (ch === '^') { t.solids.push(box(x, z, 0.8, -1, PILLAR, 'pillar')); t.secret = { x, y: PILLAR + 0.9, z }; }
+    else if (ch === '^') { t.stair = spiralStair({ x, z, y: 0, start: -Math.PI / 2, turn: -1, r: 1.25, size: 1.6, column: 0.5 }); t.solids.push(...t.stair.solids); t.secret = t.stair.secret; }
     else if (ch === 'F') t.finish = { x, y: 0, z };
     if (ch === '=' || ch === 'R') groove.push({ i, j, raft: ch === 'R' });
     if (ch === 'S') t.start = { x, z };
