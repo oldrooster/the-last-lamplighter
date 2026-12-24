@@ -317,7 +317,7 @@ export function buildBadlands() {
     },
     setProgress(save) {
       for (const en of entrances) en.set(save.embers[en.game.id] ?? {}, !!save.embers[en.game.id]?.finish);
-      const all = BAD_GAMES.every((g) => save.embers[g.id]?.finish);
+      const all = BAD_GAMES.every((g) => save.embers[g.id]?.finish) && !!save.scorpionFreed; // (and its boss freed)
       lit.visible = all;
       dark.visible = !all;
       glow.intensity = all ? 60 : 0;

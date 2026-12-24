@@ -298,7 +298,7 @@ export function buildForest() {
     },
     setProgress(save) {
       for (const en of entrances) en.set(save.embers[en.game.id] ?? {}, !!save.embers[en.game.id]?.finish);
-      const all = FOREST_GAMES.every((g) => save.embers[g.id]?.finish);
+      const all = FOREST_GAMES.every((g) => save.embers[g.id]?.finish) && !!save.stagFreed; // (and its boss freed)
       lit.visible = all;
       dark.visible = !all;
       glow.intensity = all ? 60 : 0;

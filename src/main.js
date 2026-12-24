@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { flyBoots } from './bootsFlight.js';
 import { Body, floorBelow, turn, toLocal, toWorld, MOVE } from './physics.js';
-import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT, FALLS_LIP, LANE, keepOnDyke } from './meadow.js';
+import { buildMeadow, groundHeight, riverDistance, INTRO, START, GATE, WATER_Y, FALLS_AT, FALLS_LIP, LANE, keepOnDyke, LANTERN as MEADOW_LANTERN } from './meadow.js';
+import { BossSim } from './bossWorld.js';
+import { BOSSES, bossOf } from './bosses.js';
+import { buildBossView } from './bossView.js';
 import { riverWalk } from './upperRiver.js';
 import { GAMES } from './zone.js';
 import { buildDash, DashSim, DASH } from './runner.js';
@@ -25,13 +28,13 @@ import { buildJungle } from './jungle.js';
 import { JUNGLE_O, R as JUNGLE_R, SEAM_X as JUNGLE_SEAM_X, ARRIVE as JUNGLE_ARRIVE, JUNGLE_GAMES, keepInJungle, TEMPLE as JUNGLE_TEMPLE } from './jungleWorld.js';
 import { buildFalls } from './falls.js';
 import { buildBadlands } from './badlands.js';
-import { FALLS_O, R as FALLS_R, ARRIVE as FALLS_ARRIVE, FALLS_GAMES, WATER as FALLS_WATER, DEEP as FALLS_DEEP, overPool as fallsOverPool, keepInFalls } from './fallsWorld.js';
-import { BAD_O, R as BAD_R, ARRIVE as BAD_ARRIVE, BAD_GAMES, keepInBadlands } from './badlandsWorld.js';
+import { FALLS_O, R as FALLS_R, ARRIVE as FALLS_ARRIVE, FALLS_GAMES, WATER as FALLS_WATER, DEEP as FALLS_DEEP, overPool as fallsOverPool, keepInFalls, ISLAND as FALLS_ISLAND } from './fallsWorld.js';
+import { BAD_O, R as BAD_R, ARRIVE as BAD_ARRIVE, BAD_GAMES, keepInBadlands, MESA, MESA_TOP } from './badlandsWorld.js';
 import { EXITS, LINKS, OUT as LAND_OUT, BACK as LAND_BACK, onPath, fromJungleMiddle } from './outlands.js';
 import { buildCanyon } from './canyon.js';
-import { CANYON_O, R as CANYON_R, ARRIVE as CANYON_ARRIVE, BROOCH, CANYON_GAMES, WATER as CANYON_WATER, keepInCanyon, inStream } from './canyonWorld.js';
+import { CANYON_O, R as CANYON_R, ARRIVE as CANYON_ARRIVE, BROOCH, CANYON_GAMES, WATER as CANYON_WATER, keepInCanyon, inStream, SPIRE, SPIRE_TOP } from './canyonWorld.js';
 import { buildForest } from './forest.js';
-import { FOREST_O, R as FOREST_R, ARRIVE as FOREST_ARRIVE, FOREST_GAMES, GLOVE, keepInForest } from './forestWorld.js';
+import { FOREST_O, R as FOREST_R, ARRIVE as FOREST_ARRIVE, FOREST_GAMES, GLOVE, keepInForest, STUMP, STUMP_TOP } from './forestWorld.js';
 import { buildBellTower } from './bellTower.js';
 import { buildFerry } from './ferry.js';
 import { buildWisp } from './wisp.js';
@@ -167,6 +170,8 @@ const stormView = buildStorm(), stormSim = new StormSim();
 const stormLevel = { id: 'storm', name: 'The Dust Storm', blurb: 'A dust storm has come down on the flats east of the mesa. Somewhere across them, old beacons stand in the haze, one after another, and past the last of them the badlands’ far lantern. The wind comes in gusts.', parTime: STORM_PAR };
 const eelView = buildEelBoss(), eelSim = new EelSim();
 const apeView = buildApeBoss(), apeSim = new ApeSim();
+// The zones' other bosses (bosses.js): each runs on bossWorld.js, drawn by bossView.js.
+const BOSS = Object.fromEntries(Object.values(BOSSES).map((def) => { const sim = new BossSim(def); return [def.id, { def, sim, view: buildBossView(def, sim) }]; }));
 const apeLevel = { id: 'ape', name: 'The Fog Ape', blurb: 'The fog that lay over the jungle has drawn back, and gathered round the dark great lantern on the temple. Down behind the temple, in the old courtyard, something huge is beating its chest. Three carved totems stand among the flagstones, their fire bowls cold.' };
 const eelLevel = { id: 'eel', name: 'The Great Eel', blurb: 'The fog that lay over the swamp has drawn back, and gathered here, round the dark great lantern, over the black pool where the old eel lives. Something long moves under the water. Three old bells hang round the boardwalk, wrapped in fog.' };
 const mazeView = buildMaze(), mazeSim = new MazeSim();
@@ -196,7 +201,7 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [eelView.scene, apeView.scene, meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, rapids.scene, fogRun.scene, wispView.scene, flume.scene, ascentView.scene, oakView.scene, dwellingsView.scene, grottoView.scene, mine.scene, hoodooView.scene, stormView.scene, echoView.scene, mazeView.scene];
+graphics.scenes = [...Object.values(BOSS).map((b) => b.view.scene), eelView.scene, apeView.scene, meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, rapids.scene, fogRun.scene, wispView.scene, flume.scene, ascentView.scene, oakView.scene, dwellingsView.scene, grottoView.scene, mine.scene, hoodooView.scene, stormView.scene, echoView.scene, mazeView.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -223,6 +228,7 @@ function setTime(time) {
   stormView.setTime(day);
   eelView.setTime(day);
   apeView.setTime(day);
+  for (const b of Object.values(BOSS)) b.view.setTime(day);
   echoView.setTime(day);
   mazeView.setTime(day);
   cave.setTime(day);
@@ -245,7 +251,7 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, canyon, forest, wood, cave, flume, mine, rapids, chase: fogRun, mill, vines: vineView, canopy: canopyView, ascent: ascentView, oak: oakView, hoodoos: hoodooView, dwellings: dwellingsView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView, echo: echoView, maze: mazeView, eel: eelView, ape: apeView };
+const PLACES = { meadow, canyon, forest, wood, cave, flume, mine, rapids, chase: fogRun, mill, vines: vineView, canopy: canopyView, ascent: ascentView, oak: oakView, hoodoos: hoodooView, dwellings: dwellingsView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView, echo: echoView, maze: mazeView, eel: eelView, ape: apeView, ...Object.fromEntries(Object.values(BOSS).map((b) => [b.def.id, b.view])) };
 const HUBS = { meadow, fen, jungle, falls, badlands, canyon, forest }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
 const world = () => (place === 'bell' ? bellSim.world : place === 'temple' ? templeSim.world : place === 'grotto' ? grottoSim.world : place === 'wisp' ? wispSim.world : place === 'storm' ? stormSim.world : place === 'eel' ? eelSim.world : place === 'ape' ? apeSim.world : place === 'echo' ? echoSim.world : place === 'maze' ? mazeSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
@@ -262,6 +268,7 @@ const PLAY = {
   ferry: { go: 'Push off', level: FERRY, coins: () => river.coins.length, start: () => startFerry(), finish: ['Reach the landing', 'And light the lantern there'], none: 'Three embers wait down the channel.' },
   eel: { go: 'Step onto the boardwalk', level: eelLevel, coins: () => 0, start: () => startEel(), boss: true },
   ape: { go: 'Climb down into the courtyard', level: apeLevel, coins: () => 0, start: () => startApe(), boss: true },
+  ...Object.fromEntries(Object.values(BOSSES).map((d) => [d.id, { go: d.go, level: { id: d.id, name: d.name, blurb: d.blurb }, coins: () => 0, start: () => startBoss(d.id), boss: true }])),
   storm: { go: 'Into the storm', level: stormLevel, coins: () => STORM_COINS.length, start: () => startStorm(), finish: ['Light the beacons, one after another', 'And the lantern past them'], none: 'Three embers wait out in the dust.' },
   echo: { go: 'Into the cliff', level: echoLevel, coins: () => ECHO_COINS.length, start: () => startEcho(), finish: ['Find the way through the chambers', 'And light the lantern past them'], none: 'Three embers wait in the cliff.' },
   maze: { go: 'Into the maze', level: mazeLevel, coins: () => MAZE_COINS.length, start: () => startMaze(), finish: ['Find the three old lamp stones, and light them', 'Then the lantern in the middle'], none: 'Three embers wait in the thorns.' },
@@ -796,17 +803,17 @@ function playJungle(dt) {
 // Each is through a gate on the edge of the jungle's clearing, needing embers in its bowl, then
 // along a path: far enough out along it, she is in that land; back along it, in the jungle again.
 const LANDS = {
-  falls: { view: falls, O: FALLS_O, r: FALLS_R, games: FALLS_GAMES, keepIn: keepInFalls, coinsKey: 'fallsCoins', arrive: FALLS_ARRIVE, seen: 'seenFalls',
+  falls: { view: falls, bossAt: { x: FALLS_ISLAND.x, z: FALLS_ISLAND.z, y: FALLS_ISLAND.top },  O: FALLS_O, r: FALLS_R, games: FALLS_GAMES, keepIn: keepInFalls, coinsKey: 'fallsCoins', arrive: FALLS_ARRIVE, seen: 'seenFalls',
     name: 'The Misty Falls', first: 'Cool spray on the air, and a roar that shakes the ground. Here the river begins, high above the Meadow.',
     open: 'Beyond it, a path climbs steeply up through the rocks, and from somewhere high above comes the roar of falling water.', embers: FALLS_EMBERS, openKey: 'fallsOpen', blocked: 'The way in is blocked by fallen rocks… for now.' },
-  badlands: { view: badlands, O: BAD_O, r: BAD_R, games: BAD_GAMES, keepIn: keepInBadlands, coinsKey: 'badCoins', arrive: BAD_ARRIVE, seen: 'seenBadlands',
+  badlands: { view: badlands, bossAt: { x: MESA.x, z: MESA.z, y: MESA_TOP },  O: BAD_O, r: BAD_R, games: BAD_GAMES, keepIn: keepInBadlands, coinsKey: 'badCoins', arrive: BAD_ARRIVE, seen: 'seenBadlands',
     name: 'The Badlands', first: 'Red rock, hot wind and dust. Nothing has grown here for a very long time.',
     open: 'Beyond it, a dry canyon winds away, and a hot wind blows out of it, smelling of dust.', embers: BAD_EMBERS, openKey: 'badOpen', blocked: 'The way in is buried in sand… for now.', onward: 'canyon' },
   // (and on from those: through a gate on the edge of one land, along a path, into the next)
-  canyon: { view: canyon, O: CANYON_O, r: CANYON_R, games: CANYON_GAMES, keepIn: keepInCanyon, coinsKey: 'canyonCoins', arrive: CANYON_ARRIVE, seen: 'seenCanyon', parent: 'badlands', link: LINKS.canyon,
+  canyon: { view: canyon, bossAt: { x: SPIRE.x, z: SPIRE.z, y: SPIRE_TOP },  O: CANYON_O, r: CANYON_R, games: CANYON_GAMES, keepIn: keepInCanyon, coinsKey: 'canyonCoins', arrive: CANYON_ARRIVE, seen: 'seenCanyon', parent: 'badlands', link: LINKS.canyon,
     name: 'The Echoing Canyon', first: 'Walls of red rock, higher than anything Wren has ever seen. Every step she takes comes back to her, again and again, fainter each time.',
     open: 'Beyond it, a cut in the rock drops steeply away, and from far below comes the sound of running water.', embers: CANYON_EMBERS, openKey: 'canyonOpen', blocked: 'The way in is blocked by fallen rock… for now.', onward: 'forest' },
-  forest: { view: forest, O: FOREST_O, r: FOREST_R, games: FOREST_GAMES, keepIn: keepInForest, coinsKey: 'forestCoins', arrive: FOREST_ARRIVE, seen: 'seenForest', parent: 'canyon', link: LINKS.forest,
+  forest: { view: forest, bossAt: { x: STUMP.x, z: STUMP.z, y: STUMP_TOP },  O: FOREST_O, r: FOREST_R, games: FOREST_GAMES, keepIn: keepInForest, coinsKey: 'forestCoins', arrive: FOREST_ARRIVE, seen: 'seenForest', parent: 'canyon', link: LINKS.forest,
     name: 'The Gloomwood', first: 'Trees older than anything, so tall their tops are lost in the fog. It is very quiet here.',
     open: 'Beyond it, a steep way climbs up out of the canyon, into dark trees and fog.', embers: FOREST_EMBERS, openKey: 'forestOpen', blocked: 'The way in is choked with thorns… for now.' },
 };
@@ -990,8 +997,12 @@ function playLand(dt) {
   }
   let here = null;
   for (const g of l.games) if (Math.hypot(lp.x - g.x, lp.z - g.z) < 2.2) here = g.id;
+  // Up by the land's dark great lantern, its games all won: the fog has gathered there, round its boss.
+  const boss = bossOf(place);
+  if (boss && l.bossAt && !save[boss.freedKey] && l.games.every((g) => save.embers[g.id]?.finish) && Math.hypot(lp.x - l.bossAt.x, lp.z - l.bossAt.z) < 3 && body.pos.y > l.bossAt.y - 1) here = boss.id;
   if (here !== nearLand) {
     nearLand = here;
+    if (here && BOSS[here]) return openCard(here);
     const g = l.games.find((x) => x.id === here);
     if (g) { if (g.ready) openCard(g.id); else toast(`<b>${g.name}</b>Coming soon. ${l.blocked}`, 3.5); }
   }
@@ -1113,6 +1124,12 @@ function playMeadow(dt) {
       if (g.ready) openCard(g.id);
       else toast(`<b>${g.name}</b>Coming soon. The way in is boarded up… for now.`, 3.5);
     } else if (d > 4 && nearGame === g.id) nearGame = null;
+  }
+  // By the great lantern, the Meadow's games all won: the fog has gathered up in the old stone circle.
+  if (!save.ramFreed && GAMES.every((g) => save.embers[g.id]?.finish)) {
+    const d = Math.hypot(body.pos.x - MEADOW_LANTERN.x, body.pos.z - MEADOW_LANTERN.z);
+    if (d < 2.6 && nearGame !== 'ram') { nearGame = 'ram'; openCard('ram'); }
+    else if (d > 4.5 && nearGame === 'ram') nearGame = null;
   }
 
   // The gate.
@@ -1481,6 +1498,7 @@ $('r-back').addEventListener('click', () => { $('results').hidden = true; fade(b
 function backToMeadow() {
   if (game === 'eel') return backToGreatLantern();
   if (game === 'ape') return backToJungleLantern();
+  if (BOSS[game]) return backFromBoss(game);
   if (FEN_GAMES.some((g) => g.id === game)) return backToFen();
   if (JUNGLE_GAMES.some((g) => g.id === game)) return backToJungle();
   if (FALLS_GAMES.some((g) => g.id === game)) return backToFalls();
@@ -2348,6 +2366,134 @@ function playApe(dt) {
   camera.lookAt(cam.target);
 }
 
+// --- The zones' bosses (bosses.js) ---------------------------------------------------------------
+// Like the ape: lure it into a pillar, light that pillar's bowl while it sits dazed. Out of hearts,
+// she starts again at the edge, the bowls she lit still lit.
+function startBoss(id) {
+  const { sim, view, def } = BOSS[id];
+  $('intro').hidden = $('title').hidden = true;
+  game = id;
+  if (place !== id) goTo(id);
+  state = 'run';
+  paused = false;
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: -1, hurt: 0, over: false, cutscene: false });
+  run.got.clear();
+  view.reset();
+  sim.reset();
+  bossRespawn(id);
+  $('hud').hidden = false;
+  hud();
+  toast(`<b>${def.name}</b>`, 2.5);
+}
+function bossRespawn(id) {
+  const s = BOSS[id].sim.a.start;
+  body.place(s.x, 0.05, s.z);
+  Object.assign(body.vel, { x: 0, y: 0, z: 0 });
+  wren.heading = s.heading;
+  wren.tailReady = false;
+  cam.yaw = s.heading - Math.PI;
+  cam.pitch = 0.5;
+  cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
+}
+function bossHurt(id, push) {
+  sfx.hurt();
+  flash();
+  run.hearts--;
+  if (run.hearts <= 0) {
+    state = 'panel';
+    return setTimeout(() => fade(() => {
+      run.hearts = maxHearts(save);
+      run.hurt = 0;
+      BOSS[id].sim.calm();
+      bossRespawn(id);
+      state = 'run';
+      hud();
+    }), 700);
+  }
+  hud();
+  run.hurt = 1.3;
+  body.vel.x = push.x;
+  body.vel.z = push.z;
+  body.vel.y = 4.5;
+}
+function playBoss(dt) {
+  const id = place, { sim, view } = BOSS[id], R = sim.a.R;
+  const [lx, ly] = input.takeLook();
+  cam.yaw -= lx;
+  cam.pitch = Math.min(1.15, Math.max(0.1, cam.pitch + ly));
+  const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  if (!run.started && (m.x || m.y || body.held)) run.started = true;
+  if (run.started && !run.over) run.time += dt;
+  run.hurt = Math.max(0, run.hurt - dt);
+  stepBody(dt, { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y }, sim.world);
+  const d = Math.hypot(body.pos.x, body.pos.z), max = R - 0.4;
+  if (d > max) { body.pos.x *= max / d; body.pos.z *= max / d; }
+  const away = (at, k) => { const dx = body.pos.x - at.x, dz = body.pos.z - at.z, dd = Math.hypot(dx, dz) || 1; return { x: (dx / dd) * k, z: (dz / dd) * k }; };
+  for (const e of sim.update(dt, run.started && !run.over ? body : null)) {
+    if (e.throw) sfx.swish();
+    if (e.stamp) sfx.land(8);
+    if (e.rumble) sfx.rumble();
+    if (e.shot || e.strike) {
+      view.burst(e.at, !!e.strike);
+      sfx.splash();
+    }
+    if ((e.shot || e.strike || e.wave) && e.hit && run.hurt <= 0) bossHurt(id, away(e.at, 4));
+    if (e.roar) sfx.rumble();
+    if (e.charge) sfx.gust();
+    if (e.dir !== undefined && run.hurt <= 0) {
+      const fx = Math.sin(e.dir), fz = Math.cos(e.dir), side = Math.sign((body.pos.x - e.at.x) * fz - (body.pos.z - e.at.z) * fx) || 1;
+      bossHurt(id, { x: fx * 4 + fz * side * 5, z: fz * 4 - fx * side * 5 });
+    }
+    if ('crash' in e) sfx.land(10);
+    if ('lit' in e) { sfx.checkpoint(); view.lightBowl(e.lit); }
+    if (e.free) bossFreed(id);
+  }
+  if (state !== 'run') return;
+  cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
+  const cp = Math.cos(cam.pitch);
+  let dist = 8;
+  for (; dist > 2; dist -= 0.25) if (Math.hypot(cam.target.x + Math.sin(cam.yaw) * cp * dist, cam.target.z + Math.cos(cam.yaw) * cp * dist) < R + 0.5) break;
+  camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * dist, cam.target.y + Math.sin(cam.pitch) * dist, cam.target.z + Math.cos(cam.yaw) * cp * dist);
+  camera.lookAt(cam.target);
+}
+/** The third bowl: the fog lets go, and the creature gives back something of Hazel's. */
+function bossFreed(id) {
+  const { def, view } = BOSS[id];
+  run.over = true;
+  save[def.freedKey] = true;
+  persist();
+  sfx.ember();
+  view.lightFinish();
+  setTimeout(() => toast(`<b>The fog lets go</b>${def.freed}`, 5.5), 900);
+  setTimeout(() => { sfx.swish(); toast(`<b>A gift</b>${def.gift}`, 6.5, true); }, 7000);
+  setTimeout(() => fade(() => backToMeadow()), 14500);
+}
+/** Back by the zone's great lantern, which blazes now. */
+function backFromBoss(id) {
+  const { def } = BOSS[id], l = LANDS[def.zone];
+  if (!l) {
+    goTo('meadow');
+    placeInMeadow(MEADOW_LANTERN.x + 3, MEADOW_LANTERN.z + 3, Math.atan2(-3, -3));
+  } else {
+    goTo(def.zone);
+    const x = l.O.x + l.bossAt.x + 1.6, z = l.O.z + l.bossAt.z;
+    body.place(x, l.bossAt.y + 0.6, z);
+    Object.assign(body.vel, { x: 0, y: 0, z: 0 });
+    wren.heading = -Math.PI / 2;
+    cam.yaw = Math.PI / 2;
+    cam.target.set(x, body.pos.y + 1.3, z);
+    l.view.setProgress(save);
+    Object.assign(landSafe, body.pos);
+  }
+  nearLand = id;
+  nearGame = id;
+  state = 'meadow';
+  $('hud').hidden = false;
+  showProgress();
+  hud();
+  if (save[def.freedKey]) setTimeout(() => toast(`<b>${l ? l.name + '’s' : 'The Meadow’s'} great lantern blazes</b>The last of the fog rolls away north.`, 5), 600);
+}
+
 /** The third bowl: the fog pours off the ape, it sits, warm brown again, and gives Wren something of Hazel's. */
 function apeFreed() {
   run.over = true;
@@ -2957,7 +3103,7 @@ function frame(now) {
     stepBody(dt, { x: 0, z: 0 }, meadow.world);
   } else if (!paused) {
     if (state === 'meadow') (place === 'fen' ? playFen : place === 'jungle' ? playJungle : LANDS[place] ? playLand : playMeadow)(dt);
-    else if (state === 'run') (RUNS[place] ? playDash : { grotto: playGrotto, temple: playTemple, bell: playBell, ferry: playFerry, wisp: playWisp, storm: playStorm, eel: playEel, ape: playApe, echo: playEcho, maze: playMaze, mine: playMine }[place] ?? playRun)(dt);
+    else if (state === 'run') (RUNS[place] ? playDash : { grotto: playGrotto, temple: playTemple, bell: playBell, ferry: playFerry, wisp: playWisp, storm: playStorm, eel: playEel, ape: playApe, ...Object.fromEntries(Object.keys(BOSS).map((id) => [id, playBoss])), echo: playEcho, maze: playMaze, mine: playMine }[place] ?? playRun)(dt);
   }
 
   if (HUBS[place] || state === 'title' || state === 'intro') updateHub(dt);
@@ -2968,6 +3114,7 @@ function frame(now) {
   else if (place === 'storm') stormView.update(time, dt, stormSim, body.pos);
   else if (place === 'eel') eelView.update(time, dt, eelSim);
   else if (place === 'ape') apeView.update(time, dt, apeSim);
+  else if (BOSS[place]) BOSS[place].view.update(time, dt, BOSS[place].sim);
   else if (place === 'mine') mine.update(time, dt, mineSim);
   else if (place === 'echo') echoView.update(time, dt, echoSim);
   else if (place === 'maze') mazeView.update(time, dt, mazeSim);
@@ -3021,4 +3168,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { get place() { return place; }, wren, renderer, PLAY, eelSim, eelView, apeSim, apeView, startApe, mazeSim, mazeView, fogRun, oakView, echoSim, echoView, rapids, dwellingsView, falls, badlands, canyon, forest, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, startMine, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { bossSims: Object.fromEntries(Object.entries(BOSS).map(([k, v]) => [k, v.sim])), get place() { return place; }, wren, renderer, PLAY, eelSim, eelView, apeSim, apeView, startApe, mazeSim, mazeView, fogRun, oakView, echoSim, echoView, rapids, dwellingsView, falls, badlands, canyon, forest, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, startMine, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

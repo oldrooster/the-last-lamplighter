@@ -669,3 +669,30 @@ quarter turn apart round it, each a double jump up. `test/stairs.test.js`. The H
 its pillar (a low cave, and the pillar is part of the mirror puzzle), and the Ferry Race its rock
 (reached from the moving raft). Canyon Rapids no longer has a chaser: the river is the challenge;
 the run starts again only when every heart is lost.
+
+## The zones' bosses
+
+Each zone ends with a boss: a creature the fog has taken hold of, by the zone's dark great
+lantern. It appears there once the zone's three games are won (in the Meadow, at the great lantern
+by the cottage), and the zone's lantern only lights once it's freed. The Great Eel (the swamp) and
+the Fog Ape (the jungle) have their own code; the rest share one engine, `src/bossWorld.js`, set up
+in `src/bosses.js` and drawn by `src/bossView.js` with each one's look in `src/bossArt.js`.
+
+All of them work like the ape: three pillars round a round arena, a cold fire bowl at each one's
+foot. The creature prowls after Wren and every so often winds up and charges at her: dodge, and if
+it hits a pillar it sits dazed, and lighting that pillar's bowl then burns a third of the fog off.
+Three bowls free it. Out of hearts, she starts again at the edge, the bowls she lit still lit.
+What makes each one different is what else it does:
+
+| Zone | Boss | Also | Gives back |
+|---|---|---|---|
+| Meadow | The Fog Ram | stamps: rings roll out (jump them) | Hazel's tinderbox |
+| Misty Falls | The Fog Otter | throws stones, slaps up waves | her walking stick |
+| Badlands | The Fog Scorpion | strikes up from under the sand (a crack warns), spits | her sun hat |
+| Echoing Canyon | The Fog Eagle | flies high, drops rocks, dives along the ground | a map page: *Hurry* |
+| Gloomwood | The Fog Stag | roots burst up; charges twice in a row | her lamplighter's key |
+| Mountains | The Fog Bear | throws boulders, stamps | her coat, and a note |
+| Snowfields | The Fog Wolf | howls rings of frost; charges twice | her locket |
+
+Each a little harder than the last (`level` in bosses.js: quicker, shorter dazes, attacks closer
+together). `test/bosses.test.js` checks each attack can be dodged and a bot frees every one.
