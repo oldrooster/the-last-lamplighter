@@ -57,7 +57,7 @@ export default {
     { path: 6 },
     { checkpoint: true },
     { path: 3 },
-    { secret: { ledge: [3.6, 3.4, 3.4] } },
+    { secret: { ledge: [2.8, 2.7, 2.8, 2.7] } },
     { path: 8 },
     { path: 14, monkeys: 2, coins: 4 },
     { vines: 2, gap: 14, coins: 6 },

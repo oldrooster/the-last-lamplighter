@@ -21,8 +21,7 @@ test('every gap and step can be jumped, and the secret cannot (yet)', () => {
     if ('stones' in p) assert.ok(p.gap <= 1.8, `stone gap ${p.gap}`);
     if ('path' in p && p.rise) assert.ok(p.rise <= high - 0.6, `step up ${p.rise}`);
   }
-  const pillar = course.solids.find((s) => s.look === 'pillar'), below = course.secret.y - 1 - wood.pieces.find((p) => p.secret).secret.height;
-  assert.ok(pillar.top - below > high + 1, 'the secret pillar is too high for a plain jump');
+  // (the secret's ledges, each a double jump: test/secretLedges.test.js)
 });
 
 test('the target time is possible but not too easy', () => {

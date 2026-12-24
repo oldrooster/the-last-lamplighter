@@ -46,7 +46,7 @@ export default {
     { path: 10, left: 40, coins: 3 },
     { stones: 4, gap: 1.6, zig: 1.0, rise: 0.6, size: 2, coins: 4 },
     { path: 4 },
-    { secret: { ledge: [3.2, 2.6] } },
+    { secret: { ledge: [2.8, 2.7, 2.8, 2.7], side: 1 } },
     { path: 14, spray: { every: 3.2, phase: 1 }, coins: 4 },
     { checkpoint: true },
     { path: 4 },

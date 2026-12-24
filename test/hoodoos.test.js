@@ -41,13 +41,4 @@ function reach(to, y, back, double) {
   return b.grounded && Math.abs(b.pos.y - to.max[1]) < 0.12;
 }
 
-test('the secret ember is up on the leaning hoodoos over the way: one jump never gets there, two do', () => {
-  const ledges = c.solids.filter((s) => s.look === 'ledge').sort((p, q) => p.max[1] - q.max[1]);
-  assert.equal(ledges.length, 2);
-  const path = ledges[0].max[1] - level.pieces.find((p) => p.secret).secret.ledge[0];
-  assert.equal(reach(ledges[0], path, 3.2, false), false, 'one jump reaches the first');
-  assert.equal(reach(ledges[0], path, 3.2, true), true, 'two jumps don’t reach the first');
-  assert.equal(reach(ledges[1], ledges[0].max[1], 4, false), false, 'one jump reaches the second');
-  assert.equal(reach(ledges[1], ledges[0].max[1], 4, true), true, 'two jumps don’t reach the second');
-  assert.ok(Math.abs(c.secret.y - 1 - ledges[1].max[1]) < 0.01, 'the ember is on the top one');
-});
+// (the secret's ledges: test/secretLedges.test.js)

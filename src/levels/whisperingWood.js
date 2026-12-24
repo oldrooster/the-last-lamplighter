@@ -16,7 +16,7 @@
 //   { lift: 3, rise: 2.6 }              a platform rises and falls to a higher path
 //   { fallers: 3 }                      platforms that crumble soon after you land
 //   { checkpoint: true }                a lantern: fall after this and you come back here
-//   { secret: { side: 6, height: 4.4 } } the hidden ember, on a pillar beside the path
+//   { secret: { ledge: [...], side } }  the hidden ember: little ledges off to one side, each higher (two jumps each)
 //   { finish: true }                    the great lantern at the end
 //
 // Wren can jump about 4 m across and 2.2 m up. Keep gaps under 3 and steps under 1.4.
@@ -51,7 +51,7 @@ export default {
     { path: 4 },
     { path: 20, logs: { every: 3.6, speed: 4 }, coins: 5 },
     { path: 4 },
-    { secret: { side: 6, height: 4.4 } },
+    { secret: { ledge: [2.8, 2.7, 2.8, 2.7], side: 1 } }, // (four little ledges climbing up off to the side, each two jumps)
     { path: 14, left: 50, coins: 3 },
     { fallers: 3, coins: 3 },
     { path: 6 },

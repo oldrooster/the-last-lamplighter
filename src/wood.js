@@ -33,6 +33,7 @@ export function buildWood(course) {
     if (s.look === 'path') trail(b, rand, s);
     else if (s.look === 'stone') stone(b, rand, s);
     else if (s.look === 'pillar') pillar(b, rand, s);
+    else if (s.look === 'ledge') ledge(b, rand, s);
   }
 
   // --- Trees on rock columns either side -----------------------------------
@@ -376,6 +377,17 @@ function pillar(b, rand, s) {
   b.as('moss').add(new THREE.CylinderGeometry(s.r * 0.95, s.r, 0.15, 8), '#55753f', s.x, s.top, s.z);
   // A small dead tree on top.
   b.as('bark').add(new THREE.CylinderGeometry(0.04, 0.12, 1.6, 5).translate(0, 0.8, 0).rotateZ(0.3), '#2c241f', s.x + 0.5, s.top, s.z - 0.3);
+  b.as('plain');
+}
+
+/** A mossy slab of rock up on a thin stack of stone, rising out of the mist: the secret's ledges. */
+function ledge(b, rand, s) {
+  const w = s.max[0] - s.min[0], d = s.max[2] - s.min[2], cx = (s.min[0] + s.max[0]) / 2, cz = (s.min[2] + s.max[2]) / 2;
+  const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), x = s.o[0] + cx * cy + cz * sy, z = s.o[1] - cx * sy + cz * cy;
+  b.as('stone').add(new THREE.BoxGeometry(w, s.max[1] - s.min[1], d), '#64615a', x, (s.min[1] + s.max[1]) / 2, z, s.yaw);
+  b.as('moss').add(new THREE.BoxGeometry(w * 0.96, 0.08, d * 0.96), '#55753f', x, s.max[1] + 0.03, z, s.yaw);
+  const h = s.min[1] + 14;
+  b.as('stone').add(new THREE.CylinderGeometry(0.45, 0.8, h, 7).translate(0, -h / 2, 0), '#55585c', x, s.min[1] + 0.02, z, rand() * 6);
   b.as('plain');
 }
 

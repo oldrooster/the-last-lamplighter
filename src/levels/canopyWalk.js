@@ -40,7 +40,7 @@ export default {
     { path: 6 },
     { checkpoint: true },
     { path: 4 },
-    { secret: { side: 6, height: 4.4 } },
+    { secret: { ledge: [2.8, 2.7, 2.8, 2.7], side: 1 } },
     { path: 8, coins: 2 },
     { bridge: 14, sag: 0.7, sway: 0.25, rise: 0.8, rotten: [[6, 3], [18, 3]], coins: 5 },
     { path: 6 },

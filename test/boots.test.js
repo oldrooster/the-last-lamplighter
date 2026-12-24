@@ -42,7 +42,7 @@ test('every secret pillar, post and stone: too high to jump to, but in reach wit
   climbs.bell = bell.SECRET.y - 1 - bell.LANTERN.y;
   climbs.wisp = wisp.PILLAR.top - wisp.LANTERN.y;
   for (const [name, h] of Object.entries(climbs)) {
-    assert.ok(h > single + 0.5, `${name}: ${h.toFixed(2)} m is too high without the Boots`);
+    assert.ok(h > single + (name.includes('ledge') ? 0.2 : 0.5), `${name}: ${h.toFixed(2)} m is too high without the Boots`);
     assert.ok(h < double, `${name}: ${h.toFixed(2)} m can be reached with the Boots`);
   }
 });

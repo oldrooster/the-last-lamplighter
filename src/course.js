@@ -353,7 +353,9 @@ function plantTrees(c, W, sideOn) {
     next = s.dist + 4.5;
     for (const side of sideOn ? [-1] : [-1, 1]) { // (seen from the side, none between her and the camera)
       const off = side * (W / 2 + 4.5 + ((s.dist * 7.3) % 2.5)), [x, z] = toWorld(s, off, 0);
-      if (clearOfPath(c, x, z, W / 2 + 3.2) && !(c.secret && Math.hypot(x - c.secret.x, z - c.secret.z) < 3)) {
+      // (and clear of the secret's ledges: they climb up beside the path)
+      const ledges = c.solids.filter((q) => q.look === 'ledge').map((q) => toWorld({ x: q.o[0], z: q.o[1], yaw: q.yaw }, (q.min[0] + q.max[0]) / 2, (q.min[2] + q.max[2]) / 2));
+      if (clearOfPath(c, x, z, W / 2 + 3.2) && !(c.secret && Math.hypot(x - c.secret.x, z - c.secret.z) < 3) && !ledges.some(([lx, lz]) => Math.hypot(x - lx, z - lz) < 3.6) && !c.trees.some((t) => Math.hypot(x - t.x, z - t.z) < 3.2)) {
         c.trees.push({ x, z, y: s.y - 1.5, seed: i++ });
       }
     }

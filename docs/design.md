@@ -122,7 +122,7 @@ until it's found.
    - logs rolling towards you, swinging lanterns to time your way past
    - stone lanterns as checkpoints, which light up as you pass
    - flame coins, a timer, hearts, and a great lantern at the end
-   - a hidden ember on a rock pillar too high to reach (for now)
+   - a hidden ember up four little rock ledges climbing off to the side, each a double jump (the Boots)
 4. **Game 2: The Rumbling Cave**, a three-lane run through a mine tunnel with a boulder
    rolling after Wren, about a minute long:
    - left and right step one lane (keys, the stick, or a swipe), and jump (hold for higher)
@@ -249,7 +249,7 @@ temple.
   the side**: left and right run Wren along a straight line of walkways (she can't drift towards or
   away from the camera), which makes the vines easy to judge. Monkeys patrol along the decks, to be
   jumped over; throwers, lanterns and trees stay on the far side, so nothing blocks the view; the
-  secret ember is up a stair of three little ledges hung over the path, each 3.4 to 3.6 m above
+  secret ember is up a stair of four little ledges hung over the path, each 2.7 to 2.8 m above
   the last (a double jump each), about 11 m up and out of sight from the walkway. Plank decks on
   giant trunks, a misty gorge far below, and gaps too wide to jump with vines hanging over them.
   Jump at a vine to grab it: Wren slides down to its end and swings, higher and higher by herself.
@@ -290,7 +290,8 @@ temple.
     Walking up to the edge cuts the rope, and the bridge topples across with a thud.
   - It builds up in three stretches: gentle bridges and a small rotten patch; the first snapped
     bridge and first gust; then higher, with gusts and rotten planks together and a fog-thrower.
-  - The secret ember is on a tall trunk beside the path. The great lantern at the end frees the
+  - The secret ember is up four little hanging platforms off to the side of the way, each a double
+    jump above the last (as in the Cliff Dwellings). The great lantern at the end frees the
     monkeys, as in the Vine Swing.
   - The rules are in `src/bridges.js` (course.js builds and runs them, as `bridge` and `snapped`
     pieces); `src/canopyBridges.js` draws the bridges, and the rest is drawn by `vineSwing.js`.
@@ -453,8 +454,8 @@ Pieces in `src/levels/runawayMine.js`; rules in `src/mineWorld.js`; drawn by `sr
 **The Hoodoo Hop** (seen from behind, like the Whispering Wood). Across the tops of the
 hoodoos, high over a dry wash: hoodoo tops to hop that step upwards (`stones` with `rise`),
 crumbling caps, tumbleweeds rolling along the fins of rock that join them (`logs`), and gusts of
-dusty wind (`spray`). Six lanterns. The secret ember is on two leaning hoodoo tops above the way
-ahead, each a double jump. Layout in `src/levels/hoodooHop.js`; drawn by `src/hoodoos.js`.
+dusty wind (`spray`). Six lanterns. The secret ember is up four hoodoo tops climbing off to the side
+of the way, each a double jump above the last. Layout in `src/levels/hoodooHop.js`; drawn by `src/hoodoos.js`.
 
 **The Dust Storm** (free roaming, like the Wisp Chase). Across dusty flats in a gully, deep in a
 dust storm: Wren can only see a little way. She lights five old beacons one after another (each is
@@ -645,3 +646,13 @@ Devil (Badlands), the Stone Colossus (canyon) and the Hollow Stag (Gloomwood).
 - `src/surfaces.js` paints the textures (bark, stone, earth, leaves, stone blocks, slates, planks)
   in code. A shape picks one with `batch.as('stone')` before it is added.
 - `test/` holds the tests: run `npm test`.
+
+## Secret embers: a stair of ledges
+
+The Cliff Dwellings' secret set the pattern: four little ledges climbing up off to the side of
+the way, each a double jump above the last, the ember on the top one. The Whispering Wood, the
+Canopy Walk, the Hoodoo Hop and (hung over the path, being side-on) the Vine Swing have the same
+now: `{ secret: { ledge: [2.8, 2.7, 2.8, 2.7], side } }` in the course engine. The trees keep clear
+of them. `test/secretLedges.test.js` checks, with real physics, that each ledge needs the double
+jump and the ember is on the top one. The Old Mill keeps its ember on the great shaft (ledges
+would stand outside the tower).
