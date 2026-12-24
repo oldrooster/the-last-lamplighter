@@ -704,8 +704,11 @@ A path climbs out of the Echoing Canyon's north side to **the Mountains**; from 
 world, where the fog is pouring in over the black rim. They all share one hub builder,
 `src/highWorld.js` (the shape of each: its tor, the stair up it to the great lantern, its
 archways) and `src/highland.js` (how each looks: grey crags, cairns and grass; snow drifts and
-frosted firs; black rock, steam vents and obsidian). Each opens from the last one's gate once that
-land is finished and its boss freed. The Volcano has no games yet: it is where the story ends.
+frosted firs; black rock, steam vents and obsidian). The way north goes one land at a time: the
+canyon's gate up to the Mountains opens only once the canyon is finished (its three games won and
+the Fog Eagle freed), the Snowfields' only once the Mountains are (and the Fog Bear freed), and the
+Volcano's only once the Snowfields are (and the Fog Wolf freed), however many embers Wren has. Each
+still needs its embers in the bowl too. The Volcano has no games yet: it is where the story ends.
 
 ### The Mountains' games
 

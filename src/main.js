@@ -381,9 +381,6 @@ for (const c of canyon.coins) if (save.canyonCoins.includes(c.id)) c.mesh.visibl
 for (const c of forest.coins) if (save.forestCoins.includes(c.id)) c.mesh.visible = false;
 if (save.canyonOpen) badlands.gates.canyon.unlock(true);
 if (save.forestOpen) canyon.gates.forest.unlock(true);
-if (save.mountainOpen) canyon.gates.mountain.unlock(true);
-if (save.snowOpen) mountain.gates.snow.unlock(true);
-if (save.volcanoOpen) snowfield.gates.volcano.unlock(true);
 for (const [k, v] of Object.entries(HIGH)) for (const c of v.coins) if (save[`${k}Coins`].includes(c.id)) c.mesh.visible = false;
 forest.glove.visible = !save.glove;
 if (save.fallsOpen) jungle.gates.falls.unlock(true);
@@ -860,16 +857,26 @@ const LANDS = {
     name: 'The Gloomwood', first: 'Trees older than anything, so tall their tops are lost in the fog. It is very quiet here.',
     open: 'Beyond it, a steep way climbs up out of the canyon, into dark trees and fog.', embers: FOREST_EMBERS, openKey: 'forestOpen', blocked: 'The way in is choked with thorns… for now.' },
   // (and north from the canyon, towards where the fog comes from)
-  mountain: { view: mountain, bossAt: { x: MOUNTAIN.TOR.x, z: MOUNTAIN.TOR.z, y: MOUNTAIN.TOR_TOP }, O: MOUNTAIN.O, r: MOUNTAIN.R, games: MOUNTAIN.GAMES, keepIn: MOUNTAIN.keepIn, coinsKey: 'mountainCoins', arrive: MOUNTAIN.ARRIVE, seen: 'seenMountain', parent: 'canyon', link: LINKS.mountain, onward: ['snow'],
+  mountain: { view: mountain, bossAt: { x: MOUNTAIN.TOR.x, z: MOUNTAIN.TOR.z, y: MOUNTAIN.TOR_TOP }, O: MOUNTAIN.O, r: MOUNTAIN.R, games: MOUNTAIN.GAMES, keepIn: MOUNTAIN.keepIn, coinsKey: 'mountainCoins', arrive: MOUNTAIN.ARRIVE, seen: 'seenMountain', parent: 'canyon', afterParent: true, link: LINKS.mountain, onward: ['snow'],
     name: 'The Mountains', first: 'Up out of the canyon, into thin cold air. Grey peaks stand all round, white with snow, and the wind never stops.',
     open: 'Beyond it, a long way winds up out of the canyon, and the air that comes down it is cold.', embers: MOUNTAIN_EMBERS, openKey: 'mountainOpen', blocked: 'The way up is blocked by a rockfall… for now.' },
-  snow: { view: snowfield, bossAt: { x: SNOW.TOR.x, z: SNOW.TOR.z, y: SNOW.TOR_TOP }, O: SNOW.O, r: SNOW.R, games: SNOW.GAMES, keepIn: SNOW.keepIn, coinsKey: 'snowCoins', arrive: SNOW.ARRIVE, seen: 'seenSnow', parent: 'mountain', link: LINKS.snow, onward: ['volcano'],
+  snow: { view: snowfield, bossAt: { x: SNOW.TOR.x, z: SNOW.TOR.z, y: SNOW.TOR_TOP }, O: SNOW.O, r: SNOW.R, games: SNOW.GAMES, keepIn: SNOW.keepIn, coinsKey: 'snowCoins', arrive: SNOW.ARRIVE, seen: 'seenSnow', parent: 'mountain', afterParent: true, link: LINKS.snow, onward: ['volcano'],
     name: 'The Snowfields', first: 'Snow, deep and white and still, as far as she can see. Her breath hangs in the air. Somewhere a long way off, a wolf is howling.',
     open: 'Beyond it, the way climbs on, and snow blows down it.', embers: SNOW_EMBERS, openKey: 'snowOpen', blocked: 'The way up is buried in snow… for now.' },
-  volcano: { view: volcano, O: VOLCANO.O, r: VOLCANO.R, games: VOLCANO.GAMES, keepIn: VOLCANO.keepIn, coinsKey: 'volcanoCoins', arrive: VOLCANO.ARRIVE, seen: 'seenVolcano', parent: 'snow', link: LINKS.volcano,
+  volcano: { view: volcano, O: VOLCANO.O, r: VOLCANO.R, games: VOLCANO.GAMES, keepIn: VOLCANO.keepIn, coinsKey: 'volcanoCoins', arrive: VOLCANO.ARRIVE, seen: 'seenVolcano', parent: 'snow', afterParent: true, link: LINKS.volcano,
     name: 'The Volcano', first: 'The snow ends. The ground is black, and warm under her boots. And over the rim to the north, the fog is pouring in, thick as milk, from somewhere further still.',
     open: 'Beyond it, the snow gives way to black rock, and a warm wind blows down from above.', embers: VOLCANO_EMBERS, openKey: 'volcanoOpen', blocked: 'The way on is sealed with ice… for now.' },
 };
+/** A land is finished once its three games are won and its boss (if it has one) is freed. */
+const landDone = (id) => LANDS[id].games.every((g) => save.embers[g.id]?.finish) && (!bossOf(id) || !!save[bossOf(id).freedKey]);
+/** The way north goes one land at a time: each gate there stays shut until the land before it is finished. */
+const mayOpen = (id) => !LANDS[id].afterParent || landDone(LANDS[id].parent);
+for (const id of ['mountain', 'snow', 'volcano']) {
+  const l = LANDS[id];
+  // (a save from before the way north went in order: a gate opened out of turn shuts again)
+  if (save[l.openKey] && !mayOpen(id)) { save[l.openKey] = false; persist(); }
+  if (save[l.openKey]) LANDS[l.parent].view.gates[id].unlock(true);
+}
 const openExits = () => Object.keys(LANDS).filter((id) => EXITS[id] && save[LANDS[id].openKey]).map((id) => EXITS[id]);
 /** The way on from land `l` to the next, if its gate is open. */
 const onwardOpen = (l) => (l.onward ?? []).filter((id) => save[LANDS[id].openKey]).map((id) => LANDS[id].link);
@@ -880,7 +887,9 @@ function jungleGates() {
     if ((l.parent ?? 'jungle') !== place) continue;
     const gate = (l.parent ? LANDS[l.parent].view : jungle).gates[id];
     if (gate.open || !gate.near(body.pos.x, body.pos.z)) continue;
-    if (emberCount(save) >= l.embers) {
+    if (!mayOpen(id)) {
+      if (time - gateHintAt > 6) { gateHintAt = time; toast(`<b>An iron gate</b>${l.blocked}`, 3.5); }
+    } else if (emberCount(save) >= l.embers) {
       gate.unlock();
       gateHintAt = time;
       save[l.openKey] = true;
