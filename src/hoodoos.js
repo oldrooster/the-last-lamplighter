@@ -8,10 +8,17 @@ import { toWorld } from './physics.js';
 import { LOG_RADIUS } from './course.js';
 import { greatLantern, sunLight } from './meadow.js';
 import { stoneLantern } from './wood.js';
-import { BANDS, REDS, deadTree, cactus, agave } from './badlands.js';
+import { BANDS as RED_BANDS, REDS as RED_ROCK, deadTree, cactus, agave } from './badlands.js';
+import { snowFir } from './highland.js';
 
 const frameOf = (s) => ({ x: s.o[0], z: s.o[1], yaw: s.yaw });
-const CAP = ['#7a3e24', '#6e3820', '#84462a']; // the hard dark caprock on top of a hoodoo
+// Two looks: the Badlands' red rock, and the Mountains' grey granite under snow (the Goat Path, the Windy Ridge).
+const LOOKS = {
+  hoodoos: { bands: RED_BANDS, reds: RED_ROCK, cap: ['#7a3e24', '#6e3820', '#84462a'], tuft: ['#b8a060', '#a89050', '#c4ac6c'], floor: '#c99a6a', crack: '#3a1e12', weed: '#a8884e', core: '#8a6a3a', wire: true, dust: ['rgba(226,184,130,0.85)', 'rgba(214,170,120,0)'],
+    day: { fog: '#e3c39a', density: 0.012, hemi: ['#fbe6c8', '#6a3a24', 1.3], sun: ['#ffe2b0', 1.7], exposure: 1.0 }, night: { fog: '#3a2c34', density: 0.022, hemi: ['#8a7aa0', '#2a1a18', 0.8], sun: ['#b9b0e0', 0.5], exposure: 1.15 } },
+  granite: { bands: ['#7a7e82', '#6e7276', '#868a8e', '#74787c', '#80848a'], reds: ['#7c8084', '#72767a', '#888c90', '#6a6e72'], cap: ['#eef2f4', '#e4eaee', '#f4f7f9'], tuft: ['#8a9a5a', '#9aa86a', '#7a8a4e'], floor: '#e8eef2', crack: '#3a3e42', weed: '#f2f6f8', core: '#dfe8ee', wire: false, dust: ['rgba(250,252,255,0.9)', 'rgba(240,246,250,0)'], snowy: true,
+    day: { fog: '#c4d2dc', density: 0.014, hemi: ['#eef4fa', '#4a5048', 1.3], sun: ['#fff4e0', 1.6], exposure: 1.0 }, night: { fog: '#1c2430', density: 0.024, hemi: ['#6a7aa0', '#141814', 0.75], sun: ['#b0c0e0', 0.45], exposure: 1.15 } },
+};
 const BAND = 1.3; // how tall each band of colour in the rock is
 
 /** The middle of a turned box, in the world, and its size. */
@@ -20,10 +27,11 @@ function boxAt(s) {
   return { x, z, w: s.max[0] - s.min[0], d: s.max[2] - s.min[2], top: s.max[1] };
 }
 
-export function buildHoodoos(course) {
+export function buildHoodoos(course, look = 'hoodoos') {
+  const K = LOOKS[look], BANDS = K.bands, REDS = K.reds, CAP = K.cap;
   const scene = new THREE.Scene(), rand = seeded(73), b = new Batch(), updates = [];
-  scene.fog = new THREE.FogExp2('#e3c39a', 0.012);
-  scene.background = new THREE.Color('#e3c39a');
+  scene.fog = new THREE.FogExp2(K.day.fog, K.day.density);
+  scene.background = new THREE.Color(K.day.fog);
   const hemi = new THREE.HemisphereLight('#fbe6c8', '#6a3a24', 1.3);
   scene.add(hemi);
   const sun = sunLight(scene);
@@ -46,9 +54,9 @@ export function buildHoodoos(course) {
   };
 
   // --- The fins and hoodoo tops: caprock on top, banded rock all the way down --------------------
-  for (const s of course.solids) {
-    if (s.crumble || s.motion) continue;
-    const { x, z, w, d, top } = boxAt(s);
+  course.solids.forEach((s, si) => {
+    if (s.crumble || s.motion) return;
+    const { x, z, w, d } = boxAt(s), top = boxAt(s).top + (si % 3) * 0.012; // (tops that touch never quite level with each other)
     if (s.look === 'path') {
       b.as('stone').add(new THREE.BoxGeometry(w, 0.6, d).translate(0, -0.3, 0), CAP[0], x, top, z, s.yaw);
       column(x, z, top - 0.6, w - 0.5, d, s.yaw);
@@ -56,7 +64,7 @@ export function buildHoodoos(course) {
       b.as('leaves');
       for (let k = 0; k < d / 3; k++) {
         const [px, pz] = toWorld(frameOf(s), (rand() > 0.5 ? 1 : -1) * (w / 2 - 0.3), s.min[2] + rand() * d);
-        b.add(new THREE.ConeGeometry(0.1, 0.4, 4).translate(0, 0.2, 0), ['#b8a060', '#a89050', '#c4ac6c'][k % 3], px, top, pz, rand() * 3);
+        b.add(new THREE.ConeGeometry(0.1, 0.4, 4).translate(0, 0.2, 0), K.tuft[k % 3], px, top, pz, rand() * 3);
       }
     } else if (s.look === 'stone') {
       // A hoodoo: a wide cap of dark rock, a narrow neck under it, then the pillar.
@@ -71,13 +79,13 @@ export function buildHoodoos(course) {
       b.add(new THREE.BoxGeometry(2.4, 0.9, d * 0.8).translate(-1.0, -0.55, 0), CAP[0], px, top, pz, s.yaw);
       column(px, pz, top - 1.0, 1.8, 2.0, s.yaw + 0.2);
     }
-  }
+  });
 
   // --- The wash far below, and more hoodoos all round ---------------------------------------------
   const sp = course.spine, xs = sp.map((p) => p.x), zs = sp.map((p) => p.z);
   const mid = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
   const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) + 160;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(span, span).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#c99a6a', roughness: 1 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(span, span).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: K.floor, roughness: 1 }));
   floor.position.set(mid.x, FLOOR, mid.z);
   scene.add(floor);
   const placed = []; // (the hoodoos round about, kept apart from one another)
@@ -100,7 +108,8 @@ export function buildHoodoos(course) {
     const x = mid.x + (rand() - 0.5) * span * 0.6, z = mid.z + (rand() - 0.5) * span * 0.6;
     if (near(x, z) < course.width) continue;
     const k = rand();
-    if (k < 0.4) agave(b, rand, x, FLOOR, z, 1.2);
+    if (K.snowy) { if (k < 0.6) snowFir(b, rand, x, FLOOR, z, 1.1 + rand() * 0.4, 1); else b.as('stone').add(new THREE.DodecahedronGeometry(1 + rand(), 0).scale(1.3, 0.7, 1.1), BANDS[i % 5], x, FLOOR + 0.3, z); }
+    else if (k < 0.4) agave(b, rand, x, FLOOR, z, 1.2);
     else if (k < 0.7) cactus(b, rand, x, FLOOR, z, 1.3);
     else deadTree(b, rand, x, FLOOR, z, 1.3);
   }
@@ -109,7 +118,8 @@ export function buildHoodoos(course) {
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2, r = span * 0.42, h = 14 + rand() * 16, w = 18 + rand() * 20;
     const x = mid.x + Math.cos(a) * r, z = mid.z + Math.sin(a) * r;
-    for (let k = 0; k < 4; k++) b.add(new THREE.BoxGeometry(w - k * 1.5, h / 4, w * 0.6 - k), BANDS[(i + k) % BANDS.length], x, FLOOR + (k + 0.5) * (h / 4), z, a + k * 0.01);
+    if (K.snowy) { b.add(new THREE.ConeGeometry(w * 0.7, h * 2.2, 6).translate(0, h * 1.1, 0), BANDS[i % 5], x, FLOOR - i * 0.11, z, a); b.as('plain').add(new THREE.ConeGeometry(w * 0.36, h * 0.95, 6).translate(0, h * 1.75 + 0.3, 0), '#f4f7f9', x, FLOOR - i * 0.11, z, a); b.as('stone'); }
+    else for (let k = 0; k < 4; k++) b.add(new THREE.BoxGeometry(w - k * 1.5, h / 4, w * 0.6 - k), BANDS[(i + k) % BANDS.length], x, FLOOR + (k + 0.5) * (h / 4), z, a + k * 0.01);
   }
   scene.add(b.mesh({}, 'hoodoo hop'));
 
@@ -120,7 +130,7 @@ export function buildHoodoos(course) {
     fb.add(new THREE.CylinderGeometry(w * 0.38, w * 0.18, 1.6, 6).translate(0, -1.3, 0), REDS[3]);
     // Cracks across its top.
     fb.as('plain');
-    for (let k = 0; k < 3; k++) fb.add(new THREE.BoxGeometry(w * 0.8, 0.02, 0.07), '#3a1e12', 0, 0.006 + k * 0.002, (k - 1) * d * 0.28, (k - 1) * 0.5);
+    for (let k = 0; k < 3; k++) fb.add(new THREE.BoxGeometry(w * 0.8, 0.02, 0.07), K.crack, 0, 0.006 + k * 0.002, (k - 1) * d * 0.28, (k - 1) * 0.5);
     const m = fb.mesh();
     m.rotation.y = s.yaw;
     scene.add(m);
@@ -144,8 +154,8 @@ export function buildHoodoos(course) {
 
   // --- Tumbleweeds: a row of them across the fin, bouncing as they roll ----------------------------
   const weedGeo = new THREE.IcosahedronGeometry(LOG_RADIUS * 1.15, 1);
-  const weedMat = new THREE.MeshStandardMaterial({ color: '#a8884e', roughness: 1, wireframe: true });
-  const weedCore = new THREE.MeshStandardMaterial({ color: '#8a6a3a', roughness: 1, transparent: true, opacity: 0.55 });
+  const weedMat = new THREE.MeshStandardMaterial({ color: K.weed, roughness: 1, wireframe: K.wire });
+  const weedCore = new THREE.MeshStandardMaterial({ color: K.core, roughness: 1, transparent: K.wire, opacity: K.wire ? 0.55 : 1 }); // (snowballs: solid)
   const logs = course.logs.map((log) => {
     const holder = new THREE.Group();
     holder.position.set(log.f.x, 0, log.f.z);
@@ -169,7 +179,7 @@ export function buildHoodoos(course) {
   });
 
   // --- Gusts: dust drifting along the fin first (the warning), then a cloud of it blowing --------
-  const dustMat = new THREE.SpriteMaterial({ map: softDot('rgba(226,184,130,0.85)', 'rgba(214,170,120,0)'), depthWrite: false, transparent: true });
+  const dustMat = new THREE.SpriteMaterial({ map: softDot(...K.dust), depthWrite: false, transparent: true });
   const gusts = course.sprays.map((g) => {
     const y = (course.spine.find((q) => q.dist >= g.from) ?? course.spine[course.spine.length - 1]).y;
     const drops = Array.from({ length: 18 }, (_, i) => {
@@ -256,9 +266,7 @@ export function buildHoodoos(course) {
     setCleared(c) { this.cleared = c; if (this.day !== undefined) this.setTime(this.day); },
     setTime(day) {
       this.day = day;
-      const p = day
-        ? { fog: '#e3c39a', density: 0.012, hemi: ['#fbe6c8', '#6a3a24', 1.3], sun: ['#ffe2b0', 1.7], exposure: 1.0 }
-        : { fog: '#3a2c34', density: 0.022, hemi: ['#8a7aa0', '#2a1a18', 0.8], sun: ['#b9b0e0', 0.5], exposure: 1.15 };
+      const p = day ? K.day : K.night;
       scene.fog.color.set(p.fog);
       scene.fog.density = p.density * (this.cleared ? 0.7 : 1);
       scene.background.set(p.fog);

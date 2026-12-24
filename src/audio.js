@@ -202,6 +202,15 @@ const MOODS = {
   oak: { root: 40, notes: [0, 1, 5, 7, 8, 12], wind: 0.08, bells: 3.2 },
   chase: { root: 38, notes: [0, 1, 3, 6, 7, 12], wind: 0.2, bells: 1.6 },
   maze: { root: 39, notes: [0, 1, 3, 7, 8, 11], wind: 0.06, bells: 4.0 },
+  mountain: { root: 43, notes: [0, 2, 5, 7, 9, 14], wind: 0.3, bells: 3.0 },
+  snow: { root: 46, notes: [0, 2, 4, 7, 11, 14], wind: 0.24, bells: 4.4 },
+  volcano: { root: 36, notes: [0, 1, 5, 6, 7, 12], wind: 0.14, bells: 2.0 },
+  goat: { root: 45, notes: [0, 2, 5, 7, 9, 14], wind: 0.26, bells: 2.6 },
+  rockslide: { root: 40, notes: [0, 1, 5, 7, 8, 12], wind: 0.2, bells: 1.6 },
+  ridge: { root: 44, notes: [0, 3, 5, 7, 10, 14], wind: 0.36, bells: 2.4 },
+  sled: { root: 48, notes: [0, 2, 4, 7, 9, 12], wind: 0.22, bells: 2.0 },
+  lake: { root: 47, notes: [0, 4, 7, 11, 14, 16], wind: 0.12, bells: 5.0 },
+  icefall: { root: 46, notes: [0, 2, 7, 9, 11, 14], wind: 0.18, bells: 3.6 },
 };
 
 /** Change the background sound: 'meadow', 'wood', 'cave', 'mill', 'intro', or null for quiet. */

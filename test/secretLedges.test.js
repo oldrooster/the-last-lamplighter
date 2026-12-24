@@ -7,7 +7,7 @@ import { buildCourse } from '../src/course.js';
 import { Body, MOVE, toWorld, toLocal } from '../src/physics.js';
 
 const DT = 1 / 120;
-const LEVELS = ['whisperingWood', 'vineSwing', 'canopyWalk', 'hoodooHop', 'cliffDwellings'];
+const LEVELS = ['whisperingWood', 'vineSwing', 'canopyWalk', 'hoodooHop', 'cliffDwellings', 'goatPath', 'windyRidge'];
 
 /** From the path (i = 0) or ledge i - 1, runs at ledge i and jumps. Lands on it? */
 function leap(c, ledges, i, double) {

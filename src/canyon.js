@@ -9,7 +9,7 @@ import { archway, greatLantern, groundHeight, buildGate } from './meadow.js';
 import { nearLine } from './jungleWorld.js';
 import { landGround, cliffRing, motes } from './landView.js';
 import {
-  CANYON_O, R, BASE, PATH, ONWARD, WALL, SPIRE, SPIRE_TOP, BROOCH, NEEDLE, STREAM, STREAM_HALF, WATER, DWELLINGS, CANYON_GAMES, ARRIVE, BOULDERS, CANYON_COINS, spireSolids, fromStream,
+  CANYON_O, R, BASE, PATH, ONWARD, NORTH, WALL, SPIRE, SPIRE_TOP, BROOCH, NEEDLE, STREAM, STREAM_HALF, WATER, DWELLINGS, CANYON_GAMES, ARRIVE, BOULDERS, CANYON_COINS, spireSolids, fromStream,
 } from './canyonWorld.js';
 import { smooth } from './outlands.js';
 
@@ -61,11 +61,11 @@ export function buildCanyon() {
   const rand = seeded(417), solids = [], updates = [];
   const ground = (x, z) => groundHeight(x + CANYON_O.x, z + CANYON_O.z); // (local)
   const toLocal = (pts) => pts.map(([x, z]) => [x - CANYON_O.x, z - CANYON_O.z]);
-  const pathIn = toLocal(PATH.pts), pathOn = toLocal(ONWARD.pts);
+  const pathIn = toLocal(PATH.pts), pathOn = toLocal(ONWARD.pts), pathNorth = toLocal(NORTH.pts);
   const spireFoot = [SPIRE.x + Math.cos(SPIRE.a0) * (SPIRE.r + 1.6), SPIRE.z + Math.sin(SPIRE.a0) * (SPIRE.r + 1.6)];
   const trails = [[[ARRIVE.x, ARRIVE.z], [10, -8], spireFoot], ...CANYON_GAMES.map((g) => [[SPIRE.x, SPIRE.z], [g.x * 0.6, g.z * 0.6], [g.x * 0.88, g.z * 0.88]]), [[SPIRE.x, SPIRE.z], [-14, -5], pathOn[0]]];
-  const nearPath = (x, z) => Math.min(nearLine(pathIn, x, z).d, nearLine(pathOn, x, z).d, ...trails.map((t) => nearLine(t, x, z).d));
-  const inDeg = (Math.atan2(ARRIVE.z, ARRIVE.x) * 180) / Math.PI, onDeg = ONWARD.deg;
+  const nearPath = (x, z) => Math.min(nearLine(pathIn, x, z).d, nearLine(pathOn, x, z).d, nearLine(pathNorth, x, z).d, ...trails.map((t) => nearLine(t, x, z).d));
+  const inDeg = (Math.atan2(ARRIVE.z, ARRIVE.x) * 180) / Math.PI, onDeg = ONWARD.deg, upDeg = NORTH.deg;
   const off = (deg, g) => Math.abs(((deg - g + 540) % 360) - 180);
 
   // --- Ground: pink sand, pale stones, grass by the stream, red rock on the steep -----------------
@@ -91,12 +91,12 @@ export function buildCanyon() {
   // --- The walls: sheer and banded, all round, with ways out to the Badlands and the Gloomwood ------
   const rocks = new Batch();
   const dw = DWELLINGS.deg;
-  cliffRing(rocks, rand, { r: R + 1, ground, bands: CANYON_BANDS, cap: '#b0785a', deep: 6, gaps: [[inDeg, 7], [onDeg, 7], [dw, 9]], height: () => [WALL - 5, WALL - 1] });
-  cliffRing(rocks, rand, { r: R + 6.5, ground, bands: CANYON_BANDS, cap: '#a87050', deep: 9, seg: 3, lift: 0.13, gaps: [[inDeg, 9], [onDeg + 2, 9]], height: () => [WALL - 2, WALL + 3] });
+  cliffRing(rocks, rand, { r: R + 1, ground, bands: CANYON_BANDS, cap: '#b0785a', deep: 6, gaps: [[inDeg, 7], [onDeg, 7], [upDeg, 7], [dw, 9]], height: () => [WALL - 5, WALL - 1] });
+  cliffRing(rocks, rand, { r: R + 6.5, ground, bands: CANYON_BANDS, cap: '#a87050', deep: 9, seg: 3, lift: 0.13, gaps: [[inDeg, 9], [onDeg + 2, 9], [upDeg, 9]], height: () => [WALL - 2, WALL + 3] });
   // Boulders along the foot of the walls.
   for (let i = 0; i < 40; i++) {
     const a = rand() * Math.PI * 2, d = R - 0.5 + rand() * 1.4, x = Math.cos(a) * d, z = Math.sin(a) * d, deg = (a * 180) / Math.PI;
-    if (off(deg, inDeg) < 9 || off(deg, onDeg) < 9 || off(deg, dw) < 11 || CANYON_GAMES.some((g) => Math.hypot(x - g.x, z - g.z) < 4) || fromStream(x, z) < STREAM_HALF + 1) continue;
+    if (off(deg, inDeg) < 9 || off(deg, onDeg) < 9 || off(deg, upDeg) < 9 || off(deg, dw) < 11 || CANYON_GAMES.some((g) => Math.hypot(x - g.x, z - g.z) < 4) || fromStream(x, z) < STREAM_HALF + 1) continue;
     const s = 0.6 + rand() * 1.0;
     rocks.as('stone').add(new THREE.DodecahedronGeometry(s, 0).scale(1.3, 0.75, 1.1).rotateY(rand() * 6).rotateX(tilt(x, z, i)), ROCKS[i % ROCKS.length], x, ground(x, z) + s * 0.2, z);
     solids.push({ kind: 'cyl', x, z, r: s * 1.15, bottom: -50, top: ground(x, z) + s * 0.8 });
@@ -108,7 +108,7 @@ export function buildCanyon() {
     solids.push({ kind: 'cyl', x: bo.x, z: bo.z, r: bo.s * 1.1, bottom: -50, top: y + bo.s * 0.8 + 0.1, cam: true });
   });
   // The cuts in and out: tumbled rocks along their sides.
-  for (const [line, n] of [[pathIn, 22], [pathOn, 26]]) {
+  for (const [line, n] of [[pathIn, 22], [pathOn, 26], [pathNorth, 26]]) {
     for (let i = 0; i < n; i++) {
       const k = 1 + Math.floor(rand() * (line.length - 1)), f = rand(), [ax, az] = line[k - 1], [bx, bz] = line[k];
       const px = ax + (bx - ax) * f, pz = az + (bz - az) * f, a = rand() * Math.PI * 2, o = 2.6 + rand() * 2.5, x = px + Math.cos(a) * o, z = pz + Math.sin(a) * o;
@@ -369,9 +369,8 @@ export function buildCanyon() {
   const outer = new THREE.Group();
   outer.position.set(-CANYON_O.x, 0, -CANYON_O.z);
   scene.add(outer);
-  const gates = { forest: buildGate(solids, ONWARD.gate, false, 0.6) };
-  outer.add(gates.forest.group);
-  updates.push(gates.forest.update);
+  const gates = { forest: buildGate(solids, ONWARD.gate, false, 0.6), mountain: buildGate(solids, NORTH.gate, false, 0.6) };
+  for (const g of Object.values(gates)) { outer.add(g.group); updates.push(g.update); }
 
   return {
     root: scene,

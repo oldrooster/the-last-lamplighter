@@ -19,6 +19,11 @@ export const PATH_HALF = 1.35;
 // the canyon, through another, up into the Gloomwood: a dark forest.
 export const CANYON_O = { x: -181, z: -88 }, CANYON_R = 30, CANYON_BASE = 0;
 export const FOREST_O = { x: -266, z: -119 }, FOREST_R = 30, FOREST_BASE = 6;
+// And north from the canyon, towards where the fog comes from: up into the Mountains, higher into
+// the Snowfields, and last of all the Volcano.
+export const MOUNTAIN_O = { x: -225, z: -200 }, MOUNTAIN_R = 30, MOUNTAIN_BASE = 12;
+export const SNOW_O = { x: -232, z: -300 }, SNOW_R = 30, SNOW_BASE = 20;
+export const VOLCANO_O = { x: -215, z: -402 }, VOLCANO_R = 30, VOLCANO_BASE = 26;
 
 /** The point `d` from the jungle's middle, in direction `deg` (world). */
 const fromJungle = (deg, d) => { const a = (deg * Math.PI) / 180; return [JUNGLE_O.x + Math.cos(a) * d, JUNGLE_O.z + Math.sin(a) * d]; };
@@ -75,6 +80,9 @@ export const EXITS = {
 /** The paths on from land to land: down from the Badlands into the canyon, and up out of it into the Gloomwood. */
 export const LINKS = {
   canyon: link('canyon', BAD_O, BAD_R, BAD_BASE, 128, [[-151, -124.5], [-154.5, -121], [-157.5, -116.5], [-161, -112.5], [-165.6, -107.7]], CANYON_BASE),
+  mountain: link('mountain', CANYON_O, CANYON_R, CANYON_BASE, -130, [[-205, -118], [-209, -128], [-212.5, -139], [-215.5, -150], [-218.5, -161], [-221, -170.5]], MOUNTAIN_BASE),
+  snow: link('snow', MOUNTAIN_O, MOUNTAIN_R, MOUNTAIN_BASE, -95, [[-226, -238], [-224, -248], [-227, -258], [-230.5, -270.5]], SNOW_BASE),
+  volcano: link('volcano', SNOW_O, SNOW_R, SNOW_BASE, -80, [[-226.5, -338], [-223, -348], [-221.5, -360], [-218, -372.5]], VOLCANO_BASE),
   forest: link('forest', CANYON_O, CANYON_R, CANYON_BASE, 200, [[-210, -98.5], [-215, -101.5], [-221, -102.5], [-227, -105.5], [-233, -107.5], [-238, -109], [-242.5, -110.4]], FOREST_BASE),
 };
 const ALL_PATHS = [...Object.values(EXITS), ...Object.values(LINKS)];

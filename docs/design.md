@@ -696,3 +696,37 @@ What makes each one different is what else it does:
 
 Each a little harder than the last (`level` in bosses.js: quicker, shorter dazes, attacks closer
 together). `test/bosses.test.js` checks each attack can be dodged and a bot frees every one.
+
+## North of the canyon: the Mountains, the Snowfields and the Volcano (the last three areas)
+
+A path climbs out of the Echoing Canyon's north side to **the Mountains**; from there, on up to
+**the Snowfields**; and from the snow, over the last rise, to **the Volcano**, the end of the
+world, where the fog is pouring in over the black rim. They all share one hub builder,
+`src/highWorld.js` (the shape of each: its tor, the stair up it to the great lantern, its
+archways) and `src/highland.js` (how each looks: grey crags, cairns and grass; snow drifts and
+frosted firs; black rock, steam vents and obsidian). Each opens from the last one's gate once that
+land is finished and its boss freed. The Volcano has no games yet: it is where the story ends.
+
+### The Mountains' games
+
+- **The Goat Path** (`levels/goatPath.js`): a course up granite stacks and narrow ledges, with
+  falling rocks and crumbling ledges. Drawn by `hoodoos.js` in its `granite` look.
+- **The Rockslide** (`levels/rockslide.js`): a three-lane run down a pass with the slide coming
+  down behind her (the chaser). Drawn by `trailRun.js`.
+- **The Windy Ridge** (`levels/windyRidge.js`): a course along a knife-edge ridge between two
+  peaks, gusts (`spray`) blowing across it, logs rolling down.
+
+### The Snowfields' games
+
+- **The Sled Run** (`levels/sledRun.js`): a three-lane run down a snowy slope on Hazel's old sled,
+  between firs, over drifts and patches of ice. Nothing chasing. Drawn by `trailRun.js`.
+- **The Frozen Lake** (`lakeWorld.js`, `lake.js`): a puzzle seen from above. On snow she walks;
+  on ice she slides and can't stop or turn until a rock or a bank of snow stops her. Open water
+  costs a heart and sends her back to the last bank. Three ponds, each needing more slides than
+  the last (3, 5 and 7: `test/lake.test.js` checks this with a breadth-first search, and that every
+  coin lies on some slide). The secret is up four ledges of ice in the corner of the middle bank.
+- **The Frozen Falls** (`levels/frozenFalls.js`): seen from the side, like the Misty Ascent, but
+  up a frozen waterfall: slick ice ledges, icicles, and the secret round the back of the ice.
+
+All the secrets need the Boots and sit four ledges up. `test/northGames.test.js` has bots that
+finish each course and run.

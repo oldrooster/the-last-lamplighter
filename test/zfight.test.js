@@ -76,6 +76,16 @@ test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave
       (await import('../src/canopyBridges.js')).bridgesView((await import('../src/dwellings.js')).buildDwellings(dc).scene, dc);
     }
     (await import('../src/grotto.js')).buildGrottoView((await import('../src/grottoWorld.js')).buildGrotto());
+    // The mountains and the snowfields, and their games.
+    const { buildHighland } = await import('../src/highland.js'), { MOUNTAIN, SNOW, VOLCANO } = await import('../src/highWorld.js');
+    buildHighland(MOUNTAIN, { gateTo: 'snow', freedKey: 'bearFreed' });
+    buildHighland(SNOW, { gateTo: 'volcano', freedKey: 'wolfFreed' });
+    buildHighland(VOLCANO);
+    for (const lv of ['goatPath', 'windyRidge']) (await import('../src/hoodoos.js')).buildHoodoos(buildCourse((await import(`../src/levels/${lv}.js`)).default), 'granite');
+    (await import('../src/ascent.js')).buildAscent(buildCourse((await import('../src/levels/frozenFalls.js')).default), 'ice');
+    (await import('../src/trailRun.js')).buildTrailRun(buildDash((await import('../src/levels/rockslide.js')).default), 'rockslide');
+    (await import('../src/trailRun.js')).buildTrailRun(buildDash((await import('../src/levels/sledRun.js')).default), 'sled');
+    (await import('../src/lake.js')).buildLake();
   } finally {
     Batch.prototype.mesh = mesh;
   }

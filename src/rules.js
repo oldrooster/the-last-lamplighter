@@ -9,6 +9,9 @@ export const FALLS_EMBERS = 15; // and the jungle's gate south, up to the Misty 
 export const BAD_EMBERS = 18; // and its gate north-west, out to the Badlands
 export const CANYON_EMBERS = 24; // and the Badlands' gate south-west, down into the Echoing Canyon
 export const FOREST_EMBERS = 30; // and the canyon's gate west, up into the Gloomwood
+export const MOUNTAIN_EMBERS = 36; // and the canyon's gate north, up into the Mountains
+export const SNOW_EMBERS = 42; // and the Mountains' gate, up into the Snowfields
+export const VOLCANO_EMBERS = 48; // and the Snowfields' gate, on to the Volcano
 
 /** The three embers a game shows, in order. The hidden ember is separate. */
 export const TASKS = ['finish', 'fast', 'coins'];
@@ -48,6 +51,9 @@ export const freshSave = () => ({
   forestOpen: false, // and the canyon's, up into the Gloomwood
   canyonCoins: [], // the Echoing Canyon's flame coins picked up
   forestCoins: [], // the Gloomwood's flame coins picked up
+  mountainOpen: false, snowOpen: false, volcanoOpen: false, // the gates north: into the Mountains, the Snowfields, the Volcano
+  mountainCoins: [], snowCoins: [], volcanoCoins: [], // and their flame coins picked up
+  ramFreed: false, otterFreed: false, scorpionFreed: false, eagleFreed: false, stagFreed: false, bearFreed: false, wolfFreed: false, // the zones' bosses, freed (bosses.js)
   glove: false, // Hazel's glove, found in the Gloomwood
   fenLit: [], // the Fen's lantern posts lit (by their number)
   notes: [], // Hazel's notes found
@@ -73,6 +79,9 @@ export function loadSave(storage) {
       badCoins: Array.isArray(got.badCoins) ? got.badCoins : [],
       canyonCoins: Array.isArray(got.canyonCoins) ? got.canyonCoins : [],
       forestCoins: Array.isArray(got.forestCoins) ? got.forestCoins : [],
+      mountainCoins: Array.isArray(got.mountainCoins) ? got.mountainCoins : [],
+      snowCoins: Array.isArray(got.snowCoins) ? got.snowCoins : [],
+      volcanoCoins: Array.isArray(got.volcanoCoins) ? got.volcanoCoins : [],
       fenLit: Array.isArray(got.fenLit) ? got.fenLit : [],
       notes: Array.isArray(got.notes) ? got.notes : [],
     };

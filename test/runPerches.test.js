@@ -6,14 +6,14 @@ import assert from 'node:assert/strict';
 import { buildDash, DashSim } from '../src/runner.js';
 import { MOVE } from '../src/physics.js';
 
-function climb(d, boots) {
+function climb(d, boots, lead = 3.2) {
   MOVE.airJumps = boots ? 1 : 0;
   const s = new DashSim(d), P = d.perches, dt = 1 / 120;
   s.lane = P[0].lane; s.x = P[0].x; s.z = P[0].near + 9;
   let i = 0, phase = 0, got = false;
   for (let t = 0; t < 12 && i < P.length; t += dt) {
     const target = P[i], from = P[i - 1];
-    if (phase === 0 && s.grounded && s.z <= (from ? from.far + 0.4 : target.near + 3.2)) { s.pressJump(); phase = 1; }
+    if (phase === 0 && s.grounded && s.z <= (from ? from.far + 0.4 : target.near + lead)) { s.pressJump(); phase = 1; }
     else if (phase === 1 && !s.grounded && s.vy < 2) { s.releaseJump(); s.held = true; s.pressJump(); phase = 2; }
     s.update(dt);
     // (main.js picks the ember up when she's within 1.3 of it, measured from y + 0.7)
@@ -24,15 +24,16 @@ function climb(d, boots) {
   return { perches: i, got };
 }
 
-for (const name of ['rumblingCave', 'logFlume', 'canyonRapids', 'fogChase']) {
+for (const name of ['rumblingCave', 'logFlume', 'canyonRapids', 'fogChase', 'rockslide', 'sledRun']) {
   test(`${name}: the secret is up four perches, each a double jump; one jump reaches none`, async () => {
     const d = buildDash((await import(`../src/levels/${name}.js`)).default);
     assert.equal(d.perches.length, 4);
     for (let i = 1; i < 4; i++) assert.ok(d.perches[i].top - d.perches[i - 1].top > 2.5);
     const top = d.perches.at(-1);
     assert.ok(d.secret.z < top.near && d.secret.z > top.far && Math.abs(d.secret.y - 1 - top.top) < 0.01, 'the ember is on the top perch');
-    assert.deepEqual(climb(d, true), { perches: 4, got: true });
-    assert.equal(climb(d, false).perches, 0);
+    // (taking off a little earlier on the faster runs)
+    assert.ok([3.2, 4, 4.8].some((lead) => climb(d, true, lead).got), 'with the Boots she climbs all four');
+    for (const lead of [3.2, 4, 4.8]) assert.equal(climb(d, false, lead).perches, 0);
   });
 }
 

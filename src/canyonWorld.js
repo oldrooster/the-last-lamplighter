@@ -15,9 +15,10 @@ import { CANYON_O, CANYON_R as R, CANYON_BASE as BASE, LINKS, keepInLand, landEd
 
 export { CANYON_O, R, BASE };
 /** The way in, down from the Badlands; and the way on, up into the Gloomwood. */
-export const PATH = LINKS.canyon, ONWARD = LINKS.forest;
+export const PATH = LINKS.canyon, ONWARD = LINKS.forest, NORTH = LINKS.mountain; // (and north, up into the Mountains)
 const local = ([x, z]) => [x - CANYON_O.x, z - CANYON_O.z];
 export const ONWARD_START = (() => { const [x, z] = local(ONWARD.pts[0]); return { x, z }; })();
+export const NORTH_START = (() => { const [x, z] = local(NORTH.pts[0]); return { x, z }; })();
 
 /** How high the walls stand above the floor. */
 export const WALL = 24;
@@ -74,6 +75,7 @@ export function canyonLocal(x, z) {
   for (const g of CANYON_GAMES) flat(g.x, g.z, 3, 6);
   flat(ARRIVE.x, ARRIVE.z, 3, 7);
   flat(ONWARD_START.x, ONWARD_START.z, 3, 6);
+  flat(NORTH_START.x, NORTH_START.z, 3, 6);
   // The stream's bed, below the water.
   const s = fromStream(x, z);
   h -= 0.9 * (1 - smooth(STREAM_HALF - 0.3, STREAM_HALF + 1.2, s));
