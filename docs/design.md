@@ -577,8 +577,24 @@ and rules in `src/eelWorld.js`; drawn by `src/eelBoss.js`; `test/eel.test.js` ch
 can be dodged, the lamps only count while it's dazed, there's time to reach each lamp, and a bot
 can free it without being hit.
 
-The other zones' bosses are still ideas: the Scarecrow (Meadow), the Fog Ape (jungle), the Mist
-Heron (Falls), the Dust Devil (Badlands), the Stone Colossus (canyon) and the Hollow Stag (Gloomwood).
+**The Fog Ape** (the jungle). Once the jungle's three games are won, the fog gathers round the
+great lantern on top of the temple instead of it lighting; stepping up beside it opens the boss's
+card. An old courtyard of mossy flagstones behind the temple, walled in by jungle, the temple's
+back wall stepping up on the north side with the dark great lantern on top. Three carved stone
+totems stand round it, each with a cold fire bowl at its foot. The great ape prowls after Wren,
+keeping its distance, and hurls fog-wrapped coconuts (a dark ring on the flags shows where each
+will land). Every so often it stops, roars and beats its chest, picks its line (a streak of dust
+on the flags), and charges straight at where she is. Get out of the way: if it runs into a totem,
+it's knocked dizzy (sitting slumped, stars spinning round its head). Light that totem's bowl while
+it sits there and a third of the fog burns off it. Each bowl lit, it gets quicker; with two lit,
+it throws three coconuts at once. Three bowls, and it's free: warm brown again, it sits and holds
+out Hazel's moss-green knitted scarf, then knuckle-walks off into the trees (`apeFreed` in the
+save). Layout and rules in `src/apeWorld.js`; drawn by `src/apeBoss.js`; `test/ape.test.js` checks
+the coconuts and the charge can be dodged, a charge into a totem dazes it, only that totem's bowl
+counts, and a bot can free it.
+
+The other zones' bosses are still ideas: the Scarecrow (Meadow), the Mist Heron (Falls), the Dust
+Devil (Badlands), the Stone Colossus (canyon) and the Hollow Stag (Gloomwood).
 
 ## Ideas for later
 

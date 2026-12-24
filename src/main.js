@@ -22,7 +22,7 @@ import { buildMill } from './mill.js';
 import { Follower } from './flicker.js';
 import { buildFen } from './fen.js';
 import { buildJungle } from './jungle.js';
-import { JUNGLE_O, R as JUNGLE_R, SEAM_X as JUNGLE_SEAM_X, ARRIVE as JUNGLE_ARRIVE, JUNGLE_GAMES, keepInJungle } from './jungleWorld.js';
+import { JUNGLE_O, R as JUNGLE_R, SEAM_X as JUNGLE_SEAM_X, ARRIVE as JUNGLE_ARRIVE, JUNGLE_GAMES, keepInJungle, TEMPLE as JUNGLE_TEMPLE } from './jungleWorld.js';
 import { buildFalls } from './falls.js';
 import { buildBadlands } from './badlands.js';
 import { FALLS_O, R as FALLS_R, ARRIVE as FALLS_ARRIVE, FALLS_GAMES, WATER as FALLS_WATER, DEEP as FALLS_DEEP, overPool as fallsOverPool, keepInFalls } from './fallsWorld.js';
@@ -37,6 +37,8 @@ import { buildFerry } from './ferry.js';
 import { buildWisp } from './wisp.js';
 import { buildStorm } from './storm.js';
 import { buildEelBoss } from './eelBoss.js';
+import { buildApeBoss } from './apeBoss.js';
+import { ApeSim, START as APE_START, R as APE_R } from './apeWorld.js';
 import { EelSim, START as EEL_START, RING as EEL_RING, WATER as EEL_WATER } from './eelWorld.js';
 import { buildEcho } from './echo.js';
 import { buildMaze } from './maze.js';
@@ -164,6 +166,8 @@ const wispSim = new WispSim();
 const stormView = buildStorm(), stormSim = new StormSim();
 const stormLevel = { id: 'storm', name: 'The Dust Storm', blurb: 'A dust storm has come down on the flats east of the mesa. Somewhere across them, old beacons stand in the haze, one after another, and past the last of them the badlands’ far lantern. The wind comes in gusts.', parTime: STORM_PAR };
 const eelView = buildEelBoss(), eelSim = new EelSim();
+const apeView = buildApeBoss(), apeSim = new ApeSim();
+const apeLevel = { id: 'ape', name: 'The Fog Ape', blurb: 'The fog that lay over the jungle has drawn back, and gathered round the dark great lantern on the temple. Down behind the temple, in the old courtyard, something huge is beating its chest. Three carved totems stand among the flagstones, their fire bowls cold.' };
 const eelLevel = { id: 'eel', name: 'The Great Eel', blurb: 'The fog that lay over the swamp has drawn back, and gathered here, round the dark great lantern, over the black pool where the old eel lives. Something long moves under the water. Three old bells hang round the boardwalk, wrapped in fog.' };
 const mazeView = buildMaze(), mazeSim = new MazeSim();
 const mazeLevel = { id: 'maze', name: 'The Thorn Maze', blurb: 'Behind the stump, a wall of thorns far taller than Wren, with a gap in it. Inside, passages of thorn wind away in every direction. Somewhere in the middle, a lantern waits, dark. Things move in there that are not quite fog.', parTime: MAZE_PAR };
@@ -192,7 +196,7 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [eelView.scene, meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, rapids.scene, fogRun.scene, wispView.scene, flume.scene, ascentView.scene, oakView.scene, dwellingsView.scene, grottoView.scene, mine.scene, hoodooView.scene, stormView.scene, echoView.scene, mazeView.scene];
+graphics.scenes = [eelView.scene, apeView.scene, meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, rapids.scene, fogRun.scene, wispView.scene, flume.scene, ascentView.scene, oakView.scene, dwellingsView.scene, grottoView.scene, mine.scene, hoodooView.scene, stormView.scene, echoView.scene, mazeView.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -218,6 +222,7 @@ function setTime(time) {
   wispView.setTime(day);
   stormView.setTime(day);
   eelView.setTime(day);
+  apeView.setTime(day);
   echoView.setTime(day);
   mazeView.setTime(day);
   cave.setTime(day);
@@ -240,10 +245,10 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, canyon, forest, wood, cave, flume, mine, rapids, chase: fogRun, mill, vines: vineView, canopy: canopyView, ascent: ascentView, oak: oakView, hoodoos: hoodooView, dwellings: dwellingsView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView, echo: echoView, maze: mazeView, eel: eelView };
+const PLACES = { meadow, canyon, forest, wood, cave, flume, mine, rapids, chase: fogRun, mill, vines: vineView, canopy: canopyView, ascent: ascentView, oak: oakView, hoodoos: hoodooView, dwellings: dwellingsView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView, echo: echoView, maze: mazeView, eel: eelView, ape: apeView };
 const HUBS = { meadow, fen, jungle, falls, badlands, canyon, forest }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
-const world = () => (place === 'bell' ? bellSim.world : place === 'temple' ? templeSim.world : place === 'grotto' ? grottoSim.world : place === 'wisp' ? wispSim.world : place === 'storm' ? stormSim.world : place === 'eel' ? eelSim.world : place === 'echo' ? echoSim.world : place === 'maze' ? mazeSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
+const world = () => (place === 'bell' ? bellSim.world : place === 'temple' ? templeSim.world : place === 'grotto' ? grottoSim.world : place === 'wisp' ? wispSim.world : place === 'storm' ? stormSim.world : place === 'eel' ? eelSim.world : place === 'ape' ? apeSim.world : place === 'echo' ? echoSim.world : place === 'maze' ? mazeSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
 
 /** What each game needs: its level, how many coins it has, and how to start it. */
 const PLAY = {
@@ -256,6 +261,7 @@ const PLAY = {
   cave: { go: 'Enter the cave', level: caveLevel, coins: () => dash.coins.length, start: () => startDash('cave'), finish: ['Reach the light at the end', 'And light the lantern there'], none: 'Three embers wait in the cave.' },
   ferry: { go: 'Push off', level: FERRY, coins: () => river.coins.length, start: () => startFerry(), finish: ['Reach the landing', 'And light the lantern there'], none: 'Three embers wait down the channel.' },
   eel: { go: 'Step onto the boardwalk', level: eelLevel, coins: () => 0, start: () => startEel(), boss: true },
+  ape: { go: 'Climb down into the courtyard', level: apeLevel, coins: () => 0, start: () => startApe(), boss: true },
   storm: { go: 'Into the storm', level: stormLevel, coins: () => STORM_COINS.length, start: () => startStorm(), finish: ['Light the beacons, one after another', 'And the lantern past them'], none: 'Three embers wait out in the dust.' },
   echo: { go: 'Into the cliff', level: echoLevel, coins: () => ECHO_COINS.length, start: () => startEcho(), finish: ['Find the way through the chambers', 'And light the lantern past them'], none: 'Three embers wait in the cliff.' },
   maze: { go: 'Into the maze', level: mazeLevel, coins: () => MAZE_COINS.length, start: () => startMaze(), finish: ['Find the three old lamp stones, and light them', 'Then the lantern in the middle'], none: 'Three embers wait in the thorns.' },
@@ -372,7 +378,7 @@ placeInMeadow(START.x, START.z, START.heading);
 // --- Input -----------------------------------------------------------------
 const input = new Input($('game'), {
   active: () => (state === 'meadow' || state === 'run') && !paused,
-  steers: () => (state === 'meadow' || (state === 'run' && (place === 'bell' || place === 'wisp' || place === 'storm' || place === 'eel' || place === 'echo' || place === 'maze' || place === 'temple' || place === 'grotto' || place === 'mine'))) && !paused,
+  steers: () => (state === 'meadow' || (state === 'run' && (place === 'bell' || place === 'wisp' || place === 'storm' || place === 'eel' || place === 'ape' || place === 'echo' || place === 'maze' || place === 'temple' || place === 'grotto' || place === 'mine'))) && !paused,
   lanes: () => !!RUNS[place] && state === 'run',
   onLane: (dir) => { if (!paused && run.intro <= 0) rn.sim.move(dir); },
   onJump: () => (RUNS[place] ? rn.sim.pressJump() : place === 'mine' ? mineSim.pressJump() : place === 'ferry' ? ferrySim.pressJump() && sfx.jump() : jumpOrLetGo()),
@@ -410,8 +416,8 @@ function hud() {
   $('embers').textContent = emberCount(save);
   const inRun = !HUBS[place];
   $('hearts').hidden = $('timer').hidden = !inRun;
-  $('coin-chip').hidden = place === 'eel';
-  if (place === 'eel') $('timer').hidden = true;
+  $('coin-chip').hidden = !!PLAY[place]?.boss;
+  if (PLAY[place]?.boss) $('timer').hidden = true;
   $('rumble').hidden = !RUNS[place] || !RUNS[place].sim.cfg.chase;
   if (RUNS[place]) { $('rumble').querySelector('span').textContent = rn.chaser; $('rumble').title = `The ${rn.chaser.toLowerCase()}`; }
   if (inRun) {
@@ -764,8 +770,11 @@ function playJungle(dt) {
   // The games' archways: overgrown, for now.
   let here = null;
   for (const g of JUNGLE_GAMES) if (Math.hypot(lp.x - g.x, lp.z - g.z) < 2.2) here = g.id;
+  // Up on the temple, by the great lantern, with the fog gathered round it: the courtyard behind.
+  if (!save.apeFreed && JUNGLE_GAMES.every((g) => save.embers[g.id]?.finish) && Math.hypot(lp.x - JUNGLE_TEMPLE.x, lp.z - JUNGLE_TEMPLE.z) < 2.4) here = 'ape';
   if (here !== nearJungle) {
     nearJungle = here;
+    if (here === 'ape') return openCard('ape');
     const g = JUNGLE_GAMES.find((x) => x.id === here);
     if (g) { if (g.ready) openCard(g.id); else toast(`<b>${g.name}</b>Coming soon. The way in is choked with vines… for now.`, 3.5); }
   }
@@ -1471,6 +1480,7 @@ $('r-back').addEventListener('click', () => { $('results').hidden = true; fade(b
 
 function backToMeadow() {
   if (game === 'eel') return backToGreatLantern();
+  if (game === 'ape') return backToJungleLantern();
   if (FEN_GAMES.some((g) => g.id === game)) return backToFen();
   if (JUNGLE_GAMES.some((g) => g.id === game)) return backToJungle();
   if (FALLS_GAMES.some((g) => g.id === game)) return backToFalls();
@@ -1532,7 +1542,7 @@ function backToJungle() {
     sfx.ember();
     const all = JUNGLE_GAMES.every((x) => save.embers[x.id]?.finish);
     setTimeout(() => toast(all
-      ? `<b>The jungle is lit!</b>The lantern by ${g.name} blazes into life, and up on the temple, the jungle’s great lantern flares into light.`
+      ? `<b>The jungle is lit!</b>The lantern by ${g.name} blazes into life. But up on the temple, round the great lantern, the fog is gathering.`
       : `<b>A lantern is lit!</b>The lantern by ${g.name} blazes into life.`, 5), 600);
   }
 }
@@ -2244,6 +2254,132 @@ function playEel(dt) {
   camera.lookAt(cam.target);
 }
 
+// --- The Fog Ape: the jungle's boss, in the courtyard behind the temple ---------------------------------
+function startApe() {
+  $('intro').hidden = $('title').hidden = true;
+  game = 'ape';
+  if (place !== 'ape') goTo('ape');
+  state = 'run';
+  paused = false;
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: -1, hurt: 0, over: false, cutscene: false });
+  run.got.clear();
+  apeView.reset();
+  apeSim.reset();
+  apeRespawn();
+  $('hud').hidden = false;
+  hud();
+  toast(`<b>${apeLevel.name}</b>`, 2.5);
+}
+
+/** At the south edge of the courtyard, facing the temple. */
+function apeRespawn() {
+  body.place(APE_START.x, 0.05, APE_START.z);
+  Object.assign(body.vel, { x: 0, y: 0, z: 0 });
+  wren.heading = APE_START.heading;
+  wren.tailReady = false;
+  cam.yaw = APE_START.heading - Math.PI;
+  cam.pitch = 0.5;
+  cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
+}
+
+/** A charge or a coconut: a heart, and a shove. Out of hearts: back to the start, the bowls she lit still lit. */
+function apeHurt(push) {
+  sfx.hurt();
+  flash();
+  run.hearts--;
+  if (run.hearts <= 0) {
+    state = 'panel';
+    return setTimeout(() => fade(() => {
+      run.hearts = maxHearts(save);
+      run.hurt = 0;
+      apeSim.calm();
+      apeRespawn();
+      state = 'run';
+      hud();
+    }), 700);
+  }
+  hud();
+  run.hurt = 1.3;
+  body.vel.x = push.x;
+  body.vel.z = push.z;
+  body.vel.y = 4.5;
+}
+
+function playApe(dt) {
+  const [lx, ly] = input.takeLook();
+  cam.yaw -= lx;
+  cam.pitch = Math.min(1.15, Math.max(0.1, cam.pitch + ly));
+  const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  if (!run.started && (m.x || m.y || body.held)) run.started = true;
+  if (run.started && !run.over) run.time += dt;
+  run.hurt = Math.max(0, run.hurt - dt);
+  stepBody(dt, { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y }, apeSim.world);
+  // (the jungle walls the courtyard in)
+  const d = Math.hypot(body.pos.x, body.pos.z), max = APE_R - 0.4;
+  if (d > max) { body.pos.x *= max / d; body.pos.z *= max / d; }
+
+  for (const e of apeSim.update(dt, run.started && !run.over ? body : null)) {
+    if (e.throw) sfx.swish();
+    if (e.nut) {
+      apeView.burst(e.at);
+      sfx.splash();
+      if (e.hit && run.hurt <= 0) { const dx = body.pos.x - e.at.x, dz = body.pos.z - e.at.z, dd = Math.hypot(dx, dz) || 1; apeHurt({ x: (dx / dd) * 4, z: (dz / dd) * 4 }); }
+    }
+    if (e.roar) sfx.rumble();
+    if (e.charge) sfx.gust();
+    if (e.dir !== undefined && run.hurt <= 0) {
+      // (knocked aside, off its line)
+      const fx = Math.sin(e.dir), fz = Math.cos(e.dir), side = Math.sign((body.pos.x - e.at.x) * fz - (body.pos.z - e.at.z) * fx) || 1;
+      apeHurt({ x: fx * 4 + fz * side * 5, z: fz * 4 - fx * side * 5 });
+    }
+    if ('crash' in e) { sfx.land(10); }
+    if ('lit' in e) { sfx.checkpoint(); apeView.lightBowl(e.lit); }
+    if (e.free) apeFreed();
+  }
+  if (state !== 'run') return;
+
+  // Camera: orbits behind her.
+  cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
+  const cp = Math.cos(cam.pitch);
+  // (never out among the trees: pulled in to stay over the courtyard)
+  let dist = 8;
+  for (; dist > 2; dist -= 0.25) if (Math.hypot(cam.target.x + Math.sin(cam.yaw) * cp * dist, cam.target.z + Math.cos(cam.yaw) * cp * dist) < APE_R + 0.5) break;
+  camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * dist, cam.target.y + Math.sin(cam.pitch) * dist, cam.target.z + Math.cos(cam.yaw) * cp * dist);
+  camera.lookAt(cam.target);
+}
+
+/** The third bowl: the fog pours off the ape, it sits, warm brown again, and gives Wren something of Hazel's. */
+function apeFreed() {
+  run.over = true;
+  save.apeFreed = true;
+  persist();
+  sfx.ember();
+  apeView.lightFinish();
+  setTimeout(() => toast('<b>The fog lets go</b>It pours off the great ape in rags and is gone. The ape blinks, sits back on the flagstones, and looks at Wren with soft brown eyes.', 5.5), 900);
+  setTimeout(() => {
+    sfx.swish();
+    toast('<b>A gift</b>The ape reaches into the ferns and holds something out to her: a long scarf, knitted in moss green, snagged with twigs. Grandma Hazel’s. She came this way.', 6.5, true);
+  }, 7000);
+  setTimeout(() => fade(() => backToMeadow()), 14500);
+}
+
+/** Back on top of the jungle's temple, by the great lantern, which blazes now if the ape is free. */
+function backToJungleLantern() {
+  enterJungle();
+  jungle.setProgress(save);
+  const x = JUNGLE_O.x + JUNGLE_TEMPLE.x + 1.8, z = JUNGLE_O.z + JUNGLE_TEMPLE.z;
+  body.place(x, groundHeight(x, z) + JUNGLE_TEMPLE.tiers.length * JUNGLE_TEMPLE.rise + 0.6, z); // (on the temple's top: she drops onto it)
+  wren.heading = -Math.PI / 2; // (facing the lantern, west)
+  cam.yaw = Math.PI / 2;
+  cam.target.set(x, body.pos.y + 1.3, z);
+  nearJungle = save.apeFreed ? null : 'ape';
+  state = 'meadow';
+  $('hud').hidden = false;
+  showProgress();
+  hud();
+  if (save.apeFreed) setTimeout(() => toast('<b>The jungle’s great lantern is lit!</b>It blazes up over the treetops, and the last of the fog rolls away north.', 5), 600);
+}
+
 /** The third lamp: the fog bursts off it, the eel shines silver and slips away, the great lantern lights, and something of Hazel's comes up out of the water. */
 function eelFreed() {
   run.over = true;
@@ -2819,7 +2955,7 @@ function frame(now) {
     stepBody(dt, { x: 0, z: 0 }, meadow.world);
   } else if (!paused) {
     if (state === 'meadow') (place === 'fen' ? playFen : place === 'jungle' ? playJungle : LANDS[place] ? playLand : playMeadow)(dt);
-    else if (state === 'run') (RUNS[place] ? playDash : { grotto: playGrotto, temple: playTemple, bell: playBell, ferry: playFerry, wisp: playWisp, storm: playStorm, eel: playEel, echo: playEcho, maze: playMaze, mine: playMine }[place] ?? playRun)(dt);
+    else if (state === 'run') (RUNS[place] ? playDash : { grotto: playGrotto, temple: playTemple, bell: playBell, ferry: playFerry, wisp: playWisp, storm: playStorm, eel: playEel, ape: playApe, echo: playEcho, maze: playMaze, mine: playMine }[place] ?? playRun)(dt);
   }
 
   if (HUBS[place] || state === 'title' || state === 'intro') updateHub(dt);
@@ -2829,6 +2965,7 @@ function frame(now) {
   else if (place === 'wisp') wispView.update(time, dt, wispSim, guide);
   else if (place === 'storm') stormView.update(time, dt, stormSim, body.pos);
   else if (place === 'eel') eelView.update(time, dt, eelSim);
+  else if (place === 'ape') apeView.update(time, dt, apeSim);
   else if (place === 'mine') mine.update(time, dt, mineSim);
   else if (place === 'echo') echoView.update(time, dt, echoSim);
   else if (place === 'maze') mazeView.update(time, dt, mazeSim);
@@ -2882,4 +3019,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { get place() { return place; }, PLAY, eelSim, eelView, mazeSim, mazeView, fogRun, oakView, echoSim, echoView, rapids, dwellingsView, falls, badlands, canyon, forest, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, startMine, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { get place() { return place; }, PLAY, eelSim, eelView, apeSim, apeView, startApe, mazeSim, mazeView, fogRun, oakView, echoSim, echoView, rapids, dwellingsView, falls, badlands, canyon, forest, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, startMine, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

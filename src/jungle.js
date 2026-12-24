@@ -222,6 +222,22 @@ export function buildJungle() {
   greatGlow.position.set(TEMPLE.x, topY + 6.4, TEMPLE.z);
   scene.add(greatGlow);
   updates.push((t) => { if (greatLit.visible) greatLit.userData.flicker(t); });
+  // (fog gathered round the great lantern, once the jungle's games are won, until the ape is freed)
+  const gather = Array.from({ length: 16 }, (_, i) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(200,214,200,0.7)', 'rgba(200,214,200,0)'), depthWrite: false, transparent: true }));
+    s.userData = { a: (i / 16) * Math.PI * 2, r: 1.6 + (i % 4) * 0.6, y: 0.6 + (i % 5) * 1.1 };
+    s.scale.setScalar(2.4 + (i % 3));
+    s.visible = false;
+    scene.add(s);
+    return s;
+  });
+  updates.push((t, dt) => {
+    for (const s of gather) {
+      if (!s.visible) continue;
+      s.userData.a += dt * (0.5 + s.userData.r * 0.1);
+      s.position.set(TEMPLE.x + Math.cos(s.userData.a) * s.userData.r, topY + s.userData.y + Math.sin(t + s.userData.a) * 0.3, TEMPLE.z + Math.sin(s.userData.a) * s.userData.r);
+    }
+  });
   solids.push({ kind: 'cyl', x: TEMPLE.x, z: TEMPLE.z, r: 0.6, bottom: topY - 1, top: topY + 8 });
 
   // --- The games' archways, overgrown ----------------------------------------------------------
@@ -463,10 +479,12 @@ export function buildJungle() {
     /** The games' archways show the embers earned. */
     setProgress(save) {
       for (const en of entrances) en.set(save.embers[en.game.id] ?? {}, !!save.embers[en.game.id]?.finish);
-      const all = JUNGLE_GAMES.every((g) => save.embers[g.id]?.finish);
-      greatLit.visible = all;
-      great.visible = !all;
-      greatGlow.intensity = all ? 60 : 0;
+      // (the games all won, the fog gathers round the great lantern: it lights once the ape is free)
+      const all = JUNGLE_GAMES.every((g) => save.embers[g.id]?.finish), on = all && !!save.apeFreed;
+      greatLit.visible = on;
+      great.visible = !on;
+      greatGlow.intensity = on ? 60 : 0;
+      for (const s of gather) s.visible = all && !on;
     },
   };
 }
