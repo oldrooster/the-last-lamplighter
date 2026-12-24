@@ -3,9 +3,45 @@
 import * as THREE from 'three';
 import { mat, glow, softDot } from './build.js';
 
-const CRIMSON = '#a31f2b', LINING = '#5e1018', SKIN = '#f1c9a5', HAIR = '#6a2c1c', SCARF = '#d9a23a';
+const CRIMSON = '#a31f2b', LINING = '#5e1018', SKIN = '#f1c9a5', HAIR = '#6b4326', HAIR_DARK = '#553419', SCARF = '#d9a23a';
+const GOLD = '#c99a3c', EYES = '#6a3e1e';
 const BOOT = '#4d3220', TUNIC = '#3a3f52', BRASS = '#b8873a';
 const TAIL = 6, LINK = 0.13; // scarf pieces
+
+/** An open cone of cloth, its surface rippling in soft folds that deepen towards the hem. */
+function folded(top, bottom, height, from, span, folds, depth) {
+  const g = new THREE.CylinderGeometry(top, bottom, height, 48, 6, true, from, span).translate(0, -height / 2, 0);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(x, z), down = -y / height; // 0 at the top, 1 at the hem
+    const k = 1 + Math.sin(a * folds) * depth * down * down;
+    p.setX(i, x * k); p.setZ(i, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A wavy lock of hair along the given points (x, y, z), thinning to a soft point. */
+function lock(pts, r, waves = 3, phase = 0) {
+  const base = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)));
+  const wavy = [];
+  for (let i = 0; i <= 16; i++) {
+    const k = i / 16, q = base.getPoint(k), out = new THREE.Vector3(q.x, 0, q.z).normalize();
+    wavy.push(q.addScaledVector(out, Math.sin(k * Math.PI * waves + phase) * 0.032 * Math.min(1, k * 2.5)));
+  }
+  const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wavy), 32, r, 7);
+  const p = g.attributes.position, c = new THREE.Vector3(), ring = 8; // (TubeGeometry: radial + 1 vertices a ring)
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.floor(i / ring) / 32, mid = g.parameters.path.getPoint(t);
+    c.set(p.getX(i), p.getY(i), p.getZ(i)).sub(mid).multiplyScalar(1 - t * t * 0.75).add(mid);
+    p.setXYZ(i, c.x, c.y, c.z);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A thin tube along points, for stitched trim. */
+const trimTube = (pts, r = 0.008) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 3, r, 5);
 
 export class Wren {
   constructor() {
@@ -20,10 +56,19 @@ export class Wren {
       const hip = new THREE.Group();
       hip.position.set(side * 0.1, 0.6, 0);
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.06, 0.42, 8).translate(0, -0.21, 0), mat('#2d2626'));
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.24).translate(0, -0.5, 0.03), mat(BOOT));
-      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.06, 10).translate(0, -0.4, 0), mat('#6b4a2e'));
-      hip.add(leg, boot, cuff);
-      this.bootParts.push(boot, cuff);
+      // A proper boot: a leather shaft, a rounded toe, a dark sole and heel, a turned-down cuff,
+      // laces up the front and a buckled strap round the ankle.
+      const leather = mat(BOOT, { roughness: 0.65 }), trim = mat('#6b4a2e', { roughness: 0.7 }), brass = mat(BRASS, { metalness: 0.7, roughness: 0.35 });
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.085, 0.2, 12).translate(0, -0.5, 0), leather);
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.092, 0.07, 12).translate(0, -0.41, 0), trim);
+      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8).scale(1, 0.62, 1.45).translate(0, -0.56, 0.07), leather);
+      const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.09, 0.03, 12).translate(0, -0.54, 0), trim);
+      const sole = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.035, 0.27).translate(0, -0.61, 0.05), mat('#2a1c14', { roughness: 0.9 }));
+      const heel = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.07).translate(0, -0.6, -0.06), mat('#2a1c14', { roughness: 0.9 }));
+      const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.032, 0.012).translate(side * 0.05, -0.54, 0.075), brass);
+      hip.add(leg, shaft, cuff, toe, strap, sole, heel, buckle);
+      for (let k = 0; k < 3; k++) hip.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.008, 0.008).rotateZ((k % 2 ? 1 : -1) * 0.35).translate(0, -0.44 - k * 0.04, 0.086), mat('#d8c8a8')));
+      this.bootParts.push(shaft, cuff, toe, strap, toe, buckle); // (in pairs, leather then trim, for setBoots)
       body.add(hip);
       return hip;
     });
@@ -45,12 +90,27 @@ export class Wren {
     // The cloak: a flared cone, open at the front, that billows when she runs.
     this.cloak = new THREE.Group();
     this.cloak.position.y = 1.18;
-    const cone = new THREE.CylinderGeometry(0.19, 0.4, 0.78, 20, 3, true, Math.PI * 0.62, Math.PI * 1.76).translate(0, -0.39, 0);
+    const OPEN = 0.16 * Math.PI, FOLDS = 11, DEPTH = 0.09; // (open down the front, so her tunic shows)
+    const cone = folded(0.19, 0.4, 0.78, OPEN, Math.PI * 2 - 2 * OPEN, FOLDS, DEPTH);
     this.cloak.add(new THREE.Mesh(cone, cloth));
     const lining = new THREE.Mesh(cone.clone().scale(0.97, 1, 0.97), mat(LINING, { side: THREE.BackSide }));
     this.cloak.add(lining);
+    // (a band of gold stitching round the hem, and down the open front edges)
+    const hem = folded(0.395, 0.405, 0.05, OPEN, Math.PI * 2 - 2 * OPEN, FOLDS, DEPTH * 0.9).translate(0, -0.73, 0);
+    this.cloak.add(new THREE.Mesh(hem.scale(1.006, 1, 1.006), mat(GOLD, { side: THREE.DoubleSide, metalness: 0.3, roughness: 0.55 })));
+    for (const a of [OPEN, -OPEN]) {
+      const pts = [];
+      for (let i = 0; i <= 6; i++) {
+        const t = i / 6, rr = (0.19 + 0.21 * t) * (1 + Math.sin(a * FOLDS) * DEPTH * t * t) + 0.004;
+        pts.push(new THREE.Vector3(Math.sin(a) * rr, -0.78 * t, Math.cos(a) * rr));
+      }
+      this.cloak.add(new THREE.Mesh(trimTube(pts), mat(GOLD, { metalness: 0.3, roughness: 0.55 })));
+    }
     body.add(this.cloak);
     body.add(new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10).scale(1.05, 0.62, 0.9).translate(0, 1.15, 0), cloth)); // shoulders
+    // The clasp at her throat: a round brass brooch with a red stone.
+    body.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.015, 14).rotateX(Math.PI / 2).translate(0, 1.13, 0.165), mat(BRASS, { metalness: 0.75, roughness: 0.3 })));
+    body.add(new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8).translate(0, 1.13, 0.175), glow('#d8303a', 0.6)));
 
     // Arms, swinging from the shoulders.
     this.arms = [-1, 1].map((side) => {
@@ -67,15 +127,59 @@ export class Wren {
     const head = (this.head = new THREE.Group());
     head.position.y = 1.31;
     head.add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), mat(SKIN, { roughness: 0.7 })));
-    head.add(new THREE.Mesh(new THREE.SphereGeometry(0.158, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.42).translate(0, 0.012, -0.01), mat(HAIR)));
+    const hair = mat(HAIR, { roughness: 0.55 }), hairDark = mat(HAIR_DARK, { roughness: 0.6 });
+    head.add(new THREE.Mesh(new THREE.SphereGeometry(0.158, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.42).translate(0, 0.012, -0.01), hair));
+    // Her face: big brown eyes with a glint in them, brows, a small nose, a smile, freckles.
+    const white = mat('#fbf6ee', { roughness: 0.3 }), iris = mat(EYES, { roughness: 0.25 }), pupil = mat('#1a100a', { roughness: 0.2 }), shine = mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 });
     for (const side of [-1, 1]) {
-      head.add(new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6).translate(side * 0.055, 0.0, 0.138), mat('#1d1616', { roughness: 0.3 })));
-      head.add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6).scale(1, 0.6, 0.4).translate(side * 0.085, -0.05, 0.125), mat('#e9a08c'))); // cheeks
-      head.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.26, 6).translate(side * 0.13, -0.08, 0.02), mat(HAIR))); // locks of hair
+      const eye = new THREE.Group();
+      eye.position.set(side * 0.056, 0.002, 0.128);
+      eye.rotation.y = side * 0.32;
+      eye.add(new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10).scale(1, 1.12, 0.55), white));
+      eye.add(new THREE.Mesh(new THREE.SphereGeometry(0.021, 12, 10).scale(1, 1.1, 0.5).translate(0, -0.002, 0.012), iris));
+      eye.add(new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 8).scale(1, 1.1, 0.5).translate(0, -0.002, 0.019), pupil));
+      eye.add(new THREE.Mesh(new THREE.SphereGeometry(0.0055, 6, 5).translate(-side * 0.007, 0.009, 0.023), shine));
+      head.add(eye);
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.008, 0.01), hairDark);
+      brow.position.set(side * 0.057, 0.048, 0.137);
+      brow.rotation.set(-0.2, side * 0.3, side * -0.12);
+      head.add(brow);
+      head.add(new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 6).scale(1, 0.55, 0.22).translate(side * 0.084, -0.045, 0.124), mat('#f2ad9a', { roughness: 0.8 }))); // rosy cheeks
+      for (let k = 0; k < 3; k++) head.add(new THREE.Mesh(new THREE.SphereGeometry(0.0035, 5, 4), mat('#c68866')).translateX(side * (0.024 + k * 0.012)).translateY(-0.022 - (k % 2) * 0.008).translateZ(0.146 - k * 0.006)); // freckles
+    }
+    head.add(new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6).scale(1, 0.9, 1.1).translate(0, -0.03, 0.148), mat('#eab695'))); // nose
+    head.add(new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0045, 5, 12, Math.PI * 0.8).rotateZ(Math.PI * 1.1).translate(0, -0.066, 0.138), mat('#b85a52'))); // a small smile
+    // Hair: a soft fringe across her forehead, and long wavy brown hair spilling out of the hood
+    // over her shoulders and down her back.
+    // (the fringe: swept across from a parting on her left)
+    for (let k = 0; k < 5; k++) {
+      const a = -0.75 + k * 0.38;
+      const strand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 6).scale(1.2, 0.42, 0.5), k % 2 ? hairDark : hair);
+      strand.position.set(Math.sin(a) * 0.128, 0.083 - Math.abs(a) * 0.02, Math.cos(a) * 0.128);
+      strand.rotation.set(-0.35, a, -0.35);
+      head.add(strand);
+    }
+    for (const side of [-1, 1]) {
+      // In front: out from under the hood, over her shoulders and down the front of the cloak.
+      head.add(new THREE.Mesh(lock([[side * 0.12, 0.0, 0.07], [side * 0.18, -0.13, 0.15], [side * 0.22, -0.28, 0.22], [side * 0.23, -0.45, 0.26], [side * 0.235, -0.6, 0.29]], 0.027, 3, 0), hair));
+      head.add(new THREE.Mesh(lock([[side * 0.11, 0.01, 0.09], [side * 0.15, -0.12, 0.2], [side * 0.18, -0.27, 0.26], [side * 0.19, -0.42, 0.3], [side * 0.19, -0.52, 0.32]], 0.021, 4, 2.6), hairDark));
+      head.add(new THREE.Mesh(lock([[side * 0.135, -0.02, 0.02], [side * 0.21, -0.14, 0.08], [side * 0.26, -0.3, 0.13], [side * 0.28, -0.46, 0.15], [side * 0.29, -0.56, 0.16]], 0.026, 3.5, 1.4), hair));
+      // Behind: spilling down her back either side of the lantern.
+      head.add(new THREE.Mesh(lock([[side * 0.12, 0.0, -0.1], [side * 0.2, -0.14, -0.17], [side * 0.24, -0.32, -0.21], [side * 0.25, -0.52, -0.22], [side * 0.25, -0.68, -0.22]], 0.04, 3, 0.7), hair));
+      head.add(new THREE.Mesh(lock([[side * 0.07, 0.0, -0.14], [side * 0.15, -0.16, -0.24], [side * 0.18, -0.34, -0.3], [side * 0.19, -0.5, -0.33], [side * 0.2, -0.62, -0.34]], 0.034, 2.5, 2.2), hairDark));
     }
     // Hood: a shell around the head, open at the front, with a soft point at the back.
     const hood = new THREE.SphereGeometry(0.2, 18, 12, Math.PI * 0.5 + 0.95, Math.PI * 2 - 1.9, 0, Math.PI * 0.68);
     head.add(new THREE.Mesh(hood, cloth));
+    // (a gold-stitched edge round the hood's opening)
+    const rimPts = [];
+    for (const [phi, from, to] of [[Math.PI * 0.5 + 0.95, 0.68, 0.02], [Math.PI * 0.5 - 0.95, 0.02, 0.68]]) {
+      for (let i = 0; i <= 8; i++) {
+        const th = (from + (to - from) * (i / 8)) * Math.PI;
+        rimPts.push(new THREE.Vector3(-0.203 * Math.cos(phi) * Math.sin(th), 0.203 * Math.cos(th), 0.203 * Math.sin(phi) * Math.sin(th)));
+      }
+    }
+    head.add(new THREE.Mesh(trimTube(rimPts, 0.007), mat(GOLD, { metalness: 0.3, roughness: 0.55 })));
     head.add(new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 8).rotateX(-2.1).translate(0, 0.08, -0.2), cloth));
     body.add(head);
 
