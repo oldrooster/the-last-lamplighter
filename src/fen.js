@@ -91,6 +91,22 @@ export function buildFen() {
   const greatGlow = new THREE.PointLight('#ffb062', 0, 34, 1.3);
   greatGlow.position.set(great.position.x, great.position.y + 6.4, great.position.z);
   scene.add(greatGlow);
+  // (fog gathered round the great lantern, once the swamp's games are won, until the eel is freed)
+  const gather = Array.from({ length: 16 }, (_, i) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(196,210,200,0.7)', 'rgba(196,210,200,0)'), depthWrite: false, transparent: true }));
+    s.userData = { a: (i / 16) * Math.PI * 2, r: 1.6 + (i % 4) * 0.6, y: 0.6 + (i % 5) * 1.1 };
+    s.scale.setScalar(2.4 + (i % 3));
+    s.visible = false;
+    scene.add(s);
+    return s;
+  });
+  updates.push((t, dt) => {
+    for (const s of gather) {
+      if (!s.visible) continue;
+      s.userData.a += dt * (0.5 + s.userData.r * 0.1);
+      s.position.set(great.position.x + Math.cos(s.userData.a) * s.userData.r, great.position.y + s.userData.y + Math.sin(t + s.userData.a) * 0.3, great.position.z + Math.sin(s.userData.a) * s.userData.r);
+    }
+  });
 
   // --- The bell tower, leaning, its bell still hanging in the top ---------------------
   const tower = new THREE.Group();
@@ -262,11 +278,16 @@ export function buildFen() {
     lightPost(i) { const p = posts[i]; p.lit = true; p.halo.visible = true; p.fire.material.emissiveIntensity = 3.2; },
     isLit: (i) => posts[i].lit,
     /** The swamp's three games are done: every lantern post and the great lantern blaze into light. */
-    lightAll() {
+    lightAll(greatToo = true) {
       posts.forEach((p, i) => { if (!p.lit) this.lightPost(i); });
-      great.visible = false;
-      greatLit.visible = true;
-      greatGlow.intensity = 60;
+      this.setGreat(greatToo);
+    },
+    /** The great lantern: lit (the eel is free), or dark with the fog gathered round it. */
+    setGreat(on) {
+      great.visible = !on;
+      greatLit.visible = on;
+      greatGlow.intensity = on ? 60 : 0;
+      for (const s of gather) s.visible = !on;
     },
     /** Opens Hazel's boathouse: the chains fall and the doors swing wide (at once, if `now`). `waiting`: the Boots are still inside. */
     openBoathouse(now, waiting) {

@@ -35,6 +35,8 @@ import { buildBellTower } from './bellTower.js';
 import { buildFerry } from './ferry.js';
 import { buildWisp } from './wisp.js';
 import { buildStorm } from './storm.js';
+import { buildEelBoss } from './eelBoss.js';
+import { EelSim, START as EEL_START, RING as EEL_RING, WATER as EEL_WATER } from './eelWorld.js';
 import { buildEcho } from './echo.js';
 import { buildMaze } from './maze.js';
 import { MazeSim, START as MAZE_START, COINS as MAZE_COINS, LANTERN as MAZE_LANTERN, SECRET as MAZE_SECRET, PAR_TIME as MAZE_PAR, keepInMaze } from './mazeWorld.js';
@@ -43,7 +45,7 @@ import { StormSim, START as STORM_START, BEACONS as STORM_BEACONS, COINS as STOR
 import { WispSim, Guide, ISLANDS as WISP_ISLANDS, COINS as WISP_COINS, START as WISP_START, LANTERN as WISP_LANTERN, SECRET as WISP_SECRET, PAR_TIME as WISP_PAR, WATER as WISP_WATER, DEEP as WISP_DEEP, groundAt as wispGround } from './wispWorld.js';
 import { buildRiver, FerrySim, FERRY, RAFT } from './ferryWorld.js';
 import { BellSim, Eel, BELLS, COINS as BELL_COINS, START as BELL_START, LANTERN as BELL_LANTERN, SECRET as BELL_SECRET, PAR_TIME as BELL_PAR, FALL_HURT, TOWER } from './bellWorld.js';
-import { FEN_ARRIVE, FEN_GAMES, PLACES as FEN_PLACES, DEEP, keepInFen, groundAt as fenGround, FEN_O, SEAM } from './fenWorld.js';
+import { FEN_ARRIVE, FEN_GAMES, PLACES as FEN_PLACES, DEEP, keepInFen, groundAt as fenGround, FEN_O, SEAM, ISLANDS as FEN_ISLANDS } from './fenWorld.js';
 import { Wren } from './wren.js';
 import { Input } from './input.js';
 import { Graphics } from './graphics.js';
@@ -160,6 +162,8 @@ const wispView = buildWisp();
 const wispSim = new WispSim();
 const stormView = buildStorm(), stormSim = new StormSim();
 const stormLevel = { id: 'storm', name: 'The Dust Storm', blurb: 'A dust storm has come down on the flats east of the mesa. Somewhere across them, old beacons stand in the haze, one after another, and past the last of them the badlands’ far lantern. The wind comes in gusts.', parTime: STORM_PAR };
+const eelView = buildEelBoss(), eelSim = new EelSim();
+const eelLevel = { id: 'eel', name: 'The Great Eel', blurb: 'The fog that lay over the swamp has drawn back, and gathered here, round the dark great lantern, over the black pool where the old eel lives. Something long moves under the water. Three old bells hang round the boardwalk, wrapped in fog.' };
 const mazeView = buildMaze(), mazeSim = new MazeSim();
 const mazeLevel = { id: 'maze', name: 'The Thorn Maze', blurb: 'Behind the stump, a wall of thorns far taller than Wren, with a gap in it. Inside, passages of thorn wind away in every direction. Somewhere in the middle, a lantern waits, dark. Things move in there that are not quite fog.', parTime: MAZE_PAR };
 const echoView = buildEcho(), echoSim = new EchoSim();
@@ -188,7 +192,7 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, rapids.scene, fogRun.scene, wispView.scene, flume.scene, ascentView.scene, oakView.scene, dwellingsView.scene, grottoView.scene, mine.scene, hoodooView.scene, stormView.scene, echoView.scene, mazeView.scene];
+graphics.scenes = [eelView.scene, meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, rapids.scene, fogRun.scene, wispView.scene, flume.scene, ascentView.scene, oakView.scene, dwellingsView.scene, grottoView.scene, mine.scene, hoodooView.scene, stormView.scene, echoView.scene, mazeView.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -213,6 +217,7 @@ function setTime(time) {
   ferry.setTime(day);
   wispView.setTime(day);
   stormView.setTime(day);
+  eelView.setTime(day);
   echoView.setTime(day);
   mazeView.setTime(day);
   cave.setTime(day);
@@ -235,10 +240,10 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, canyon, forest, wood, cave, flume, mine, rapids, chase: fogRun, mill, vines: vineView, canopy: canopyView, ascent: ascentView, oak: oakView, hoodoos: hoodooView, dwellings: dwellingsView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView, echo: echoView, maze: mazeView };
+const PLACES = { meadow, canyon, forest, wood, cave, flume, mine, rapids, chase: fogRun, mill, vines: vineView, canopy: canopyView, ascent: ascentView, oak: oakView, hoodoos: hoodooView, dwellings: dwellingsView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView, echo: echoView, maze: mazeView, eel: eelView };
 const HUBS = { meadow, fen, jungle, falls, badlands, canyon, forest }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
-const world = () => (place === 'bell' ? bellSim.world : place === 'temple' ? templeSim.world : place === 'grotto' ? grottoSim.world : place === 'wisp' ? wispSim.world : place === 'storm' ? stormSim.world : place === 'echo' ? echoSim.world : place === 'maze' ? mazeSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
+const world = () => (place === 'bell' ? bellSim.world : place === 'temple' ? templeSim.world : place === 'grotto' ? grottoSim.world : place === 'wisp' ? wispSim.world : place === 'storm' ? stormSim.world : place === 'eel' ? eelSim.world : place === 'echo' ? echoSim.world : place === 'maze' ? mazeSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
 
 /** What each game needs: its level, how many coins it has, and how to start it. */
 const PLAY = {
@@ -250,6 +255,7 @@ const PLAY = {
   flume: { go: 'Climb onto the log', level: flumeLevel, coins: () => flumeDash.coins.length, start: () => startDash('flume'), finish: ['Ride the river to the landing', 'And light the lantern there'], none: 'Three embers wait downstream.' },
   cave: { go: 'Enter the cave', level: caveLevel, coins: () => dash.coins.length, start: () => startDash('cave'), finish: ['Reach the light at the end', 'And light the lantern there'], none: 'Three embers wait in the cave.' },
   ferry: { go: 'Push off', level: FERRY, coins: () => river.coins.length, start: () => startFerry(), finish: ['Reach the landing', 'And light the lantern there'], none: 'Three embers wait down the channel.' },
+  eel: { go: 'Step onto the boardwalk', level: eelLevel, coins: () => 0, start: () => startEel(), boss: true },
   storm: { go: 'Into the storm', level: stormLevel, coins: () => STORM_COINS.length, start: () => startStorm(), finish: ['Light the beacons, one after another', 'And the lantern past them'], none: 'Three embers wait out in the dust.' },
   echo: { go: 'Into the cliff', level: echoLevel, coins: () => ECHO_COINS.length, start: () => startEcho(), finish: ['Find the way through the chambers', 'And light the lantern past them'], none: 'Three embers wait in the cliff.' },
   maze: { go: 'Into the maze', level: mazeLevel, coins: () => MAZE_COINS.length, start: () => startMaze(), finish: ['Find the three old lamp stones, and light them', 'Then the lantern in the middle'], none: 'Three embers wait in the thorns.' },
@@ -334,7 +340,7 @@ if (save.westOpen) meadow.west.unlock(true);
 // Hazel's Boots: her boathouse opens once the swamp's three games are done; inside, a second jump in mid-air.
 const swampDone = () => FEN_GAMES.every((g) => save.embers[g.id]?.finish);
 let boathouseOpen = swampDone();
-if (boathouseOpen) { fen.openBoathouse(true, !save.boots); fen.lightAll(); }
+if (boathouseOpen) { fen.openBoathouse(true, !save.boots); fen.lightAll(!!save.eelFreed); }
 MOVE.airJumps = save.boots ? 1 : 0;
 MOVE.glide = save.glide ? 1 : 0;
 let bootsFx = null; // the Boots flying onto her feet, just after she picks them up
@@ -366,7 +372,7 @@ placeInMeadow(START.x, START.z, START.heading);
 // --- Input -----------------------------------------------------------------
 const input = new Input($('game'), {
   active: () => (state === 'meadow' || state === 'run') && !paused,
-  steers: () => (state === 'meadow' || (state === 'run' && (place === 'bell' || place === 'wisp' || place === 'storm' || place === 'echo' || place === 'maze' || place === 'temple' || place === 'grotto'))) && !paused,
+  steers: () => (state === 'meadow' || (state === 'run' && (place === 'bell' || place === 'wisp' || place === 'storm' || place === 'eel' || place === 'echo' || place === 'maze' || place === 'temple' || place === 'grotto'))) && !paused,
   lanes: () => !!RUNS[place] && state === 'run',
   onLane: (dir) => { if (!paused && run.intro <= 0) rn.sim.move(dir); },
   onJump: () => (RUNS[place] ? rn.sim.pressJump() : place === 'ferry' ? ferrySim.pressJump() && sfx.jump() : jumpOrLetGo()),
@@ -404,6 +410,8 @@ function hud() {
   $('embers').textContent = emberCount(save);
   const inRun = !HUBS[place];
   $('hearts').hidden = $('timer').hidden = !inRun;
+  $('coin-chip').hidden = place === 'eel';
+  if (place === 'eel') $('timer').hidden = true;
   $('rumble').hidden = !RUNS[place] || !RUNS[place].sim.cfg.chase;
   if (RUNS[place]) { $('rumble').querySelector('span').textContent = rn.chaser; $('rumble').title = `The ${rn.chaser.toLowerCase()}`; }
   if (inRun) {
@@ -636,9 +644,9 @@ function playFen(dt) {
   if (!boathouseOpen && swampDone()) {
     boathouseOpen = true;
     fen.openBoathouse(false, !save.boots);
-    fen.lightAll();
+    fen.lightAll(!!save.eelFreed);
     sfx.gate();
-    toast('<b>The swamp is lit!</b>Every lantern in the swamp blazes into light. Somewhere out in the reeds, chains clatter to the ground.', 5, true);
+    toast('<b>The swamp is lit!</b>Every lantern post in the swamp blazes into light. Somewhere out in the reeds, chains clatter to the ground. But round the great lantern, the fog is gathering.', 6, true);
     hud();
   }
   if (boathouseOpen && !save.boots && Math.hypot(lp.x - FEN_PLACES.boathouse.door.x, lp.z - FEN_PLACES.boathouse.door.z) < 2.6) {
@@ -667,12 +675,14 @@ function playFen(dt) {
   else if (at(FEN_PLACES.boathouse.door, 2.6)) here = 'boathouse';
   else if (lp.z < -41) here = 'causeway';
   for (const g of FEN_GAMES) if (at(g, 2.2)) here = g.id;
+  if (boathouseOpen && !save.eelFreed && at(FEN_ISLANDS.village, 3.2)) here = 'eel'; // (the fog gathered at the great lantern)
   if (here !== nearFen) {
     nearFen = here;
     if (here === 'hut') return showNote();
     if (here === 'boathouse' && !boathouseOpen) toast('<b>Hazel’s boathouse</b>Chained shut, with a heavy padlock.', 4);
     if (here === 'boathouse' && boathouseOpen && save.boots) toast('<b>Hazel’s boathouse</b>Just her old boat inside now, and the smell of lamp oil.', 3);
     if (here === 'causeway') toast('The old causeway north has fallen into the swamp. It’s far too far to jump… for now.', 4);
+    if (here === 'eel') return openCard('eel');
     const g = FEN_GAMES.find((x) => x.id === here);
     if (g) { if (g.ready) openCard(g.id); else toast(`<b>${g.name}</b>Coming soon. The way in is boarded up… for now.`, 3.5); }
   }
@@ -1190,9 +1200,11 @@ function openCard(id) {
     : !RUNS[id] ? '' : input.touch
     ? ' Swipe left or right, or tap either side of the screen, to change lanes. Swipe up or tap Jump to jump.'
     : ' Left and right (A, D or the arrows) change lanes. Space to jump.');
-  emberList($('c-embers'), save.embers[id] ?? {});
+  if (!PLAY[id].boss) emberList($('c-embers'), save.embers[id] ?? {});
   const best = save.best[id];
   $('c-best').textContent = best ? `Best time ${formatTime(best.time)} · most coins ${best.coins} / ${coins()}` : none;
+  if (PLAY[id].boss) { $('c-embers').innerHTML = ''; $('c-best').textContent = ''; }
+  $('card').querySelector('.kicker').textContent = PLAY[id].boss ? 'At the great lantern' : 'Game 1';
   $('toast').hidden = true;
   $('card').hidden = false;
   $('c-go').focus();
@@ -1455,6 +1467,7 @@ $('r-again').addEventListener('click', () => { $('results').hidden = true; fade(
 $('r-back').addEventListener('click', () => { $('results').hidden = true; fade(backToMeadow); });
 
 function backToMeadow() {
+  if (game === 'eel') return backToGreatLantern();
   if (FEN_GAMES.some((g) => g.id === game)) return backToFen();
   if (JUNGLE_GAMES.some((g) => g.id === game)) return backToJungle();
   if (FALLS_GAMES.some((g) => g.id === game)) return backToFalls();
@@ -2134,6 +2147,133 @@ function playStorm(dt) {
   camera.lookAt(cam.target);
 }
 
+// --- The Great Eel (the swamp's boss: freeing the eel in the black pool with light) ----------------
+function startEel() {
+  $('intro').hidden = $('title').hidden = true;
+  game = 'eel';
+  if (place !== 'eel') goTo('eel');
+  state = 'run';
+  paused = false;
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: -1, hurt: 0, over: false, cutscene: false });
+  run.got.clear();
+  eelView.reset();
+  eelSim.reset();
+  eelRespawn();
+  $('hud').hidden = false;
+  hud();
+  toast(`<b>${eelLevel.name}</b>`, 2.5);
+}
+
+/** On the boardwalk in the south, facing the rock. */
+function eelRespawn() {
+  body.place(EEL_START.x, EEL_RING.top + 0.05, EEL_START.z);
+  Object.assign(body.vel, { x: 0, y: 0, z: 0 });
+  Object.assign(eelSafe, body.pos);
+  wren.heading = EEL_START.heading;
+  wren.tailReady = false;
+  cam.yaw = EEL_START.heading - Math.PI;
+  cam.pitch = 0.45;
+  cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
+}
+const eelSafe = { x: 0, y: 0, z: 0 }; // the last place she stood on the boardwalk
+
+/** A strike or a wave: a heart, and a push away. Out of hearts: back to the start, the lamps she lit still lit. */
+function eelHurt(from) {
+  sfx.hurt();
+  flash();
+  run.hearts--;
+  if (run.hearts <= 0) {
+    state = 'panel';
+    return setTimeout(() => fade(() => {
+      run.hearts = maxHearts(save);
+      run.hurt = 0;
+      eelSim.calm();
+      eelRespawn();
+      state = 'run';
+      hud();
+    }), 700);
+  }
+  hud();
+  run.hurt = 1.3;
+  const dx = body.pos.x - from.x, dz = body.pos.z - from.z, d = Math.hypot(dx, dz) || 1;
+  // (along the boardwalk, not off it: the push follows the ring)
+  const r = Math.hypot(body.pos.x, body.pos.z) || 1, tx = -body.pos.z / r, tz = body.pos.x / r, along = Math.sign(dx * tx + dz * tz) || 1;
+  body.vel.x = tx * along * 6;
+  body.vel.z = tz * along * 6;
+  body.vel.y = 4.5;
+  void d;
+}
+
+function playEel(dt) {
+  const [lx, ly] = input.takeLook();
+  cam.yaw -= lx;
+  cam.pitch = Math.min(1.15, Math.max(0.05, cam.pitch + ly));
+  const m = input.move(), sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
+  if (!run.started && (m.x || m.y || body.held)) run.started = true;
+  if (run.started && !run.over) run.time += dt;
+  run.hurt = Math.max(0, run.hurt - dt);
+  stepBody(dt, { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y }, eelSim.world);
+  if (body.grounded) Object.assign(eelSafe, body.pos);
+  // Into the black water: straight back out onto the boardwalk.
+  if (body.pos.y < EEL_WATER - 0.6) {
+    sfx.splash();
+    body.place(eelSafe.x, eelSafe.y + 0.05, eelSafe.z);
+    Object.assign(body.vel, { x: 0, y: 0, z: 0 });
+  }
+
+  for (const e of eelSim.update(dt, run.started && !run.over ? body : null)) {
+    if ('rang' in e) { sfx.bell(e.rang, false); eelView.ring(e.rang); }
+    if (e.warn) sfx.slide();
+    if (e.strike) { sfx.splash(); if (e.hit && run.hurt <= 0) eelHurt(e.at); }
+    if (e.wave && e.hit && run.hurt <= 0) eelHurt({ x: 0, z: 0 });
+    if (e.wave && !e.hit) sfx.splash();
+    if ('lit' in e) { sfx.checkpoint(); eelView.lightLamp(e.lit); }
+    if (e.dive) sfx.splash();
+    if (e.free) eelFreed();
+  }
+  if (state !== 'run') return;
+
+  // Camera: orbits behind her.
+  cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
+  const cp = Math.cos(cam.pitch), d = 7;
+  camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * d, cam.target.y + Math.sin(cam.pitch) * d, cam.target.z + Math.cos(cam.yaw) * cp * d);
+  camera.position.y = Math.max(camera.position.y, EEL_WATER + 0.6);
+  camera.lookAt(cam.target);
+}
+
+/** The third lamp: the fog bursts off it, the eel shines silver and slips away, the great lantern lights, and something of Hazel's comes up out of the water. */
+function eelFreed() {
+  run.over = true;
+  save.eelFreed = true;
+  persist();
+  sfx.ember();
+  eelView.lightFinish();
+  setTimeout(() => toast('<b>The fog breaks</b>It streams off the eel in rags and is gone. Silver now, the old eel turns once round the pool, slow and calm, and slips away into the deep.', 5.5), 900);
+  setTimeout(() => {
+    sfx.swish();
+    toast('<b>Something in the water</b>Floating up where the eel went down: a pair of round spectacles, wire-rimmed, one lens cracked. Grandma Hazel’s. She was here.', 6, true);
+  }, 7000);
+  setTimeout(() => fade(() => backToMeadow()), 13500);
+}
+
+/** Back in the swamp, out from the great lantern, which blazes now if the eel is free. */
+function backToGreatLantern() {
+  enterFen();
+  fen.setGreat(!!save.eelFreed);
+  const v = FEN_ISLANDS.village, lx = v.x, lz = v.z + 5, { x, z } = fenToWorld({ x: lx, z: lz });
+  body.place(x, fenGround(lx, lz) + 0.05, z);
+  wren.heading = Math.PI; // (facing the lantern, north)
+  cam.yaw = 0;
+  cam.target.set(x, body.pos.y + 1.3, z);
+  Object.assign(fenSafe, body.pos);
+  nearFen = save.eelFreed ? null : 'eel';
+  state = 'meadow';
+  $('hud').hidden = false;
+  showProgress();
+  hud();
+  if (save.eelFreed) setTimeout(() => toast('<b>The swamp’s great lantern is lit!</b>It blazes up over the swamp, and the last of the fog rolls away north.', 5), 600);
+}
+
 // --- The Echo Stones (chambers of ringing stones in a slot canyon) ------------------------------
 function startEcho() {
   $('intro').hidden = $('title').hidden = true;
@@ -2589,7 +2729,7 @@ function frame(now) {
     stepBody(dt, { x: 0, z: 0 }, meadow.world);
   } else if (!paused) {
     if (state === 'meadow') (place === 'fen' ? playFen : place === 'jungle' ? playJungle : LANDS[place] ? playLand : playMeadow)(dt);
-    else if (state === 'run') (RUNS[place] ? playDash : { grotto: playGrotto, temple: playTemple, bell: playBell, ferry: playFerry, wisp: playWisp, storm: playStorm, echo: playEcho, maze: playMaze }[place] ?? playRun)(dt);
+    else if (state === 'run') (RUNS[place] ? playDash : { grotto: playGrotto, temple: playTemple, bell: playBell, ferry: playFerry, wisp: playWisp, storm: playStorm, eel: playEel, echo: playEcho, maze: playMaze }[place] ?? playRun)(dt);
   }
 
   if (HUBS[place] || state === 'title' || state === 'intro') updateHub(dt);
@@ -2598,6 +2738,7 @@ function frame(now) {
   else if (place === 'grotto') grottoView.update(time, dt, grottoSim, body);
   else if (place === 'wisp') wispView.update(time, dt, wispSim, guide);
   else if (place === 'storm') stormView.update(time, dt, stormSim, body.pos);
+  else if (place === 'eel') eelView.update(time, dt, eelSim);
   else if (place === 'echo') echoView.update(time, dt, echoSim);
   else if (place === 'maze') mazeView.update(time, dt, mazeSim);
   else if (place === 'ferry') ferry.update(time, dt, ferrySim, state === 'run' && !paused ? run.push : 0);
@@ -2649,4 +2790,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { get place() { return place; }, PLAY, mazeSim, mazeView, fogRun, oakView, echoSim, echoView, rapids, dwellingsView, falls, badlands, canyon, forest, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { get place() { return place; }, PLAY, eelSim, eelView, mazeSim, mazeView, fogRun, oakView, echoSim, echoView, rapids, dwellingsView, falls, badlands, canyon, forest, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

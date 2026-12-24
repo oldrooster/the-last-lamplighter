@@ -184,6 +184,7 @@ const MOODS = {
   grotto: { root: 42, notes: [0, 3, 5, 7, 10, 15], wind: 0.04, bells: 3.4 },
   mine: { root: 43, notes: [0, 1, 4, 5, 7, 10], wind: 0.13, bells: 1.7 },
   hoodoos: { root: 47, notes: [0, 2, 4, 7, 9, 14], wind: 0.2, bells: 2.6 },
+  eel: { root: 41, notes: [0, 1, 5, 6, 10, 12], wind: 0.12, bells: 3.4 },
   storm: { root: 40, notes: [0, 1, 5, 7, 8, 12], wind: 0.32, bells: 4.4 },
   canyon: { root: 43, notes: [0, 3, 5, 7, 10, 12, 15], wind: 0.1, bells: 2.6 },
   forest: { root: 39, notes: [0, 1, 3, 7, 8, 12], wind: 0.07, bells: 4.6 },

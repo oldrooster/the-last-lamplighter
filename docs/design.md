@@ -546,6 +546,32 @@ careful rider's run, every coin and the double-jump secret (`test/rapids.test.js
 tune (`test/echo.test.js`); and that the hedges stop her, the wraiths thin long enough, and a bot
 lights every lamp stone without a touch (`test/maze.test.js`).
 
+## Bosses: the end of each zone
+
+When a zone's three games are won, the fog draws back off it and gathers at its great lantern, and
+takes hold of the biggest creature there. Wren doesn't fight it: she frees it, with light. Freed,
+the creature slips away unharmed, the great lantern lights, and something of Grandma Hazel's is
+left behind: a trail of clues that she came this way. Hearts as usual; losing them all starts the
+fight again from where she began, but whatever she has lit stays lit. No embers, no timer.
+
+**The Great Eel** (the swamp). Once the swamp's three games are won, its lantern posts light, but
+the great lantern stays dark, fog swirling round it; walking up to it opens the boss's card. A
+ring of boardwalk on stilts round a black pool, the great lantern on a rock in the middle. Three
+bells hang round the ring, wrapped in fog at first (muffled: they won't ring), and three short
+piers run in towards the rock, a dark lamp at the end of each. The eel circles under the water;
+every few seconds the water swells under Wren (a pale ring on the boards) and a moment later it
+strikes there. Once the fog leaves a bell, ringing it calls the eel to that bell's pier, where it
+lies dazed at the surface for a few seconds: light that pier's lamp in time and a third of the fog
+burns off it. Each lamp lit, it gets quicker and the bells stay muffled longer; with two lit, it
+sends waves rolling out across the pool to jump. Three lamps, and it's free: it turns silver and
+swims away, and Hazel's spectacles float up where it went down (`eelFreed` in the save). Layout
+and rules in `src/eelWorld.js`; drawn by `src/eelBoss.js`; `test/eel.test.js` checks the strikes
+can be dodged, the lamps only count while it's dazed, there's time to reach each lamp, and a bot
+can free it without being hit.
+
+The other zones' bosses are still ideas: the Scarecrow (Meadow), the Fog Ape (jungle), the Mist
+Heron (Falls), the Dust Devil (Badlands), the Stone Colossus (canyon) and the Hollow Stag (Gloomwood).
+
 ## Ideas for later
 
 - Flicker's hints along the way.
