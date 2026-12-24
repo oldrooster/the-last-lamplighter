@@ -434,12 +434,18 @@ and the runes reset only their own chamber (`test/grotto.test.js`).
 
 A little harder again, the last of this part of the world.
 
-**The Runaway Mine** (a three-lane run, like the Rumbling Cave, in a mine cart). Down an old
-mine line through a winding canyon: lots of bends, a trestle over a drop, and three places where
-the line splits into side tracks for a stretch (she can't change lane until they join again:
-`splits` in the level). Low beams to duck (`U`), rocks to jump, boost drops. No chaser. The secret
-is in an old ore bucket swinging over the trestle. Rows in `src/levels/runawayMine.js`; drawn by
-`src/mine.js`.
+**The Runaway Mine** (seen from the side, in a mine cart that won't stop: something different).
+The cart rolls on by itself, left to right; left and right only slow it a little or speed it on,
+and Jump makes it leap (held for higher; with the Boots, once more in mid-air). Out of the daylight,
+in through the mouth of the old mine, along its dark galleries and out the far side into the
+canyon to the end of the line. Chasms where the rails break off, crystal spikes at the bottom (a
+fall costs a heart and she's back at the last lantern); boulders on the rails to leap; spiky
+stalactites hanging low over some rails, which a leap runs into (stay down!); steep drops where
+the cart races. In four places a second line of rails runs overhead on timber scaffolds: leap up
+for the coins and to miss the chasms and boulders below, or stay low. Four lanterns on posts. The
+secret ember is on a short rail high in the roof of the old workings, a double jump up from the
+upper rails, behind a lip of rock that fades when she's up there. About a minute (target 62 s).
+Pieces in `src/levels/runawayMine.js`; rules in `src/mineWorld.js`; drawn by `src/mineSide.js`.
 
 **The Hoodoo Hop** (seen from behind, like the Whispering Wood). Across the tops of the
 hoodoos, high over a dry wash: hoodoo tops to hop that step upwards (`stones` with `rise`),
@@ -455,8 +461,9 @@ cactus (a prick costs a heart). In a rock's lee she's out of it; leaning hard in
 just about holds on. The secret ember is on a tall stack of rock out in the dust beside a low
 step (the Boots). Layout and rules in `src/stormWorld.js`; drawn by `src/storm.js`.
 
-The tests check the mine's side tracks lock the lanes, its bends, the bot's run and every coin
-(`test/mine.test.js`); the hop's hazards, fair gaps and the double-jump secret, and that the bot
+The tests check that the mine's chasms can be leapt even slowed right down, its upper rails reached
+with one leap and the secret only with two, that boulders and spikes and chasms hurt, and that a bot
+rides it all, with the Boots reaching the secret (`test/mine.test.js`); the hop's hazards, fair gaps and the double-jump secret, and that the bot
 can hop it all (`test/hoodoos.test.js`, `test/bot.test.js`); and that each gust is warned of, a
 rock's lee is out of the wind, a gust blows her off the way, there's always shelter near, the
 secret needs two jumps, and a bot can cross the whole storm without a prick (`test/storm.test.js`).
@@ -596,7 +603,7 @@ Heron (Falls), the Dust Devil (Badlands), the Stone Colossus (canyon) and the Ho
 - `src/upperRiver.js` is the river from the Falls' gorge to the Meadow's waterfall, drawn by both.
 - `src/flume.js` draws the Log Flume; `src/ascent.js` the Misty Ascent; `src/grottoWorld.js` and
   `src/grotto.js` are the Hidden Grotto.
-- `src/mine.js` draws the Runaway Mine; `src/hoodoos.js` the Hoodoo Hop; `src/stormWorld.js` and
+- `src/mineWorld.js` and `src/mineSide.js` are the Runaway Mine; `src/hoodoos.js` the Hoodoo Hop; `src/stormWorld.js` and
   `src/storm.js` are the Dust Storm.
 - `src/canyonWorld.js` and `src/canyon.js` are the Echoing Canyon; `src/forestWorld.js` and
   `src/forest.js` the Gloomwood.

@@ -1,103 +1,100 @@
-import test from 'node:test';
+// The Runaway Mine, seen from the side: the cart rolls on, leaps chasms and boulders, reaches the
+// rails above with one leap, can't leap into the low spikes, and a bot can ride it all.
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import mine from '../src/levels/runawayMine.js';
-import cave from '../src/levels/rumblingCave.js';
-import flume from '../src/levels/logFlume.js';
-import { buildDash, DashSim, LANES, DUCK } from '../src/runner.js';
-import { MOVE } from '../src/physics.js';
-import { botDash } from './runner.test.js';
+import level from '../src/levels/runawayMine.js';
+import { MineSim, buildMine, JUMP, SPEED, SPIKES, CART, yOn } from '../src/mineWorld.js';
 
-const quiet = (rows) => ({ ...mine, rows: rows.map(() => '...'), splits: [] });
+const DT = 1 / 60;
+const L = buildMine(level);
+const height = (v) => (v * v) / (2 * JUMP.gravity);
 
-test('the mine is a little faster again than the flume, and no row blocks all three tracks', () => {
-  const sim = new DashSim(buildDash(mine));
-  assert.ok(sim.cfg.speed > new DashSim(buildDash(flume)).cfg.speed);
-  assert.equal(sim.cfg.chase, false);
-  for (const r of mine.rows) {
-    assert.equal(r.length, 3, r);
-    assert.ok(/^[.oLTBPU]{3}$/.test(r), r);
-    assert.ok(r.includes('.') || r.includes('o') || r.includes('B') || r.includes('L') || r.includes('P') || r.includes('U'), r);
-    assert.ok(r.split('').filter((c) => c === 'T').length < 3, r);
-    assert.ok(r.split('').filter((c) => c === 'o').length <= 1, r);
+test('the rails: every chasm can be leapt even slowed right down, every upper rail reached with one leap, the secret only with two', () => {
+  const flight = (2 * JUMP.v) / JUMP.gravity;
+  for (const c of L.chasms) assert.ok(c.x1 - c.x0 + CART.half < SPEED.slow * flight * 0.9, `chasm at ${c.x0.toFixed(0)}: ${(c.x1 - c.x0).toFixed(1)} m`);
+  for (const t of L.tracks.filter((t) => t.upper && !t.high)) {
+    const below = L.tracks.find((b) => !b.upper && t.x0 >= b.x0 && t.x0 <= b.x1);
+    const up = t.y0 - yOn(below, t.x0);
+    assert.ok(up < height(JUMP.v) - 0.25, `upper rail at ${t.x0.toFixed(0)}: ${up.toFixed(1)} m up`);
   }
+  const hi = L.tracks.find((t) => t.high), under = L.tracks.find((t) => t.upper && !t.high && hi.x0 >= t.x0 && hi.x0 <= t.x1);
+  const up = hi.y0 - under.y0;
+  assert.ok(up > height(JUMP.v) + 0.3 && up < height(JUMP.v) + height(JUMP.v2) - 0.6, `${up}`);
+  for (const sp of L.spikes) assert.ok(!L.tracks.some((t) => t.upper && sp.x > t.x0 - 2 && sp.x < t.x1 + 2 && t.y0 > sp.y + 0.5 && t.y0 < sp.y + 5), `spikes at ${sp.x.toFixed(0)} under rails`);
+  assert.equal(L.checkpoints.length, 5);
+  assert.ok(L.finish.x > 400);
 });
 
-test('a low beam knocks her only if she jumps into it', () => {
-  const run = (jump) => {
-    const sim = new DashSim(buildDash({ ...quiet(mine.rows), rows: ['.U.'], lead: 20, tail: 20 }));
-    let hurt = 0;
-    for (let k = 0; k < 120 * 6 && !sim.done; k++) {
-      if (jump && Math.abs(sim.z + 20) < 3.5 && sim.grounded) sim.pressJump();
-      if (sim.update(1 / 120).hurt) hurt++;
+test('the cart rolls on by itself, a little slower or faster as she leans', () => {
+  const speed = (steer) => { const s = new MineSim(level); for (let t = 0; t < 2; t += DT) s.update(DT, steer); return s.v; };
+  assert.ok(Math.abs(speed(0) - SPEED.base) < 0.01);
+  assert.ok(speed(-1) < SPEED.base - 1.5 && speed(1) > SPEED.base + 1.5);
+});
+
+test('a boulder hurts unless leapt; low spikes hurt if leapt into; a chasm is a fall', () => {
+  const ride = (sim, until, jumpAt = null) => {
+    const ev = [];
+    for (let t = 0; t < 30 && sim.x < until; t += DT) {
+      if (jumpAt !== null && sim.x >= jumpAt && sim.grounded) { sim.pressJump(); jumpAt = null; }
+      ev.push(...sim.update(DT, 0));
+      if (ev.some((e) => e.fell)) break;
     }
-    return hurt;
+    return ev;
   };
-  assert.equal(run(false), 0);
-  assert.ok(run(true) > 0);
-  assert.ok(DUCK > 0 && DUCK < 0.5);
+  const at = (x) => { const s = new MineSim(level); s.x = x; s.track = L.tracks.find((t) => !t.upper && x >= t.x0 && x <= t.x1); s.y = yOn(s.track, x); return s; };
+  const rock = L.rocks[0], sp = L.spikes[0], gap = L.chasms[0];
+  assert.ok(ride(at(rock.x - 8), rock.x + 2).some((e) => e.hit === 'rock'));
+  assert.ok(!ride(at(rock.x - 8), rock.x + 2, rock.x - 2.6).some((e) => e.hit));
+  assert.ok(!ride(at(sp.x - 8), sp.x + 2).some((e) => e.hit), 'riding under them is fine');
+  assert.ok(ride(at(sp.x - 8), sp.x + 2, sp.x - 2.2).some((e) => e.hit === 'spikes'), 'leaping into them hurts');
+  assert.ok(ride(at(gap.x0 - 8), gap.x1 + 3).some((e) => e.fell));
 });
 
-test('on side tracks she can’t change track until they come back together, and none is blocked', () => {
-  const dash = buildDash(mine), sim = new DashSim(dash);
-  assert.ok(dash.splits.length >= 3, 'lots of side tracks');
-  for (const [a, b] of mine.splits) {
-    for (let i = a; i <= b; i++) assert.ok(!mine.rows[i].includes('T'), `row ${i} on a side track has a rock`);
+/** A copy of the sim to try a choice on. */
+const copy = (s) => Object.assign(Object.create(MineSim.prototype), s, { got: new Set(s.got) });
+/** Tries a choice ('stay', 'jump', 'double') for a while: dead, or how good. */
+function trial(sim, choice, secs = 4) {
+  const s = copy(sim);
+  let score = 0, pressed = false, again = false;
+  if (choice !== 'stay') { s.pressJump(); pressed = true; }
+  for (let t = 0; t < secs && !s.done; t += DT) {
+    if (choice === 'double' && pressed && !again && s.vy < 1 && !s.grounded) { s.releaseJump(); s.pressJump(); again = true; }
+    for (const e of s.update(DT, 0)) {
+      if (e.fell || e.hit) return -1e9;
+      if ('coin' in e) score += 1;
+      if (e.secret) score += 50;
+    }
+    if (t > (choice === 'stay' ? 1.8 : 0.3) && s.grounded) break; // (safely down again)
   }
-  const p = dash.splits[0];
-  sim.z = p.from - 1;
-  assert.ok(sim.locked);
-  assert.equal(sim.move(1), false);
-  assert.equal(sim.lane, 1);
-  sim.z = p.to - 1;
-  assert.ok(!sim.locked);
-  assert.equal(sim.move(1), true);
-});
+  if (!s.grounded && !s.done) return -1e9; // (still in the air: who knows)
+  return score + (s.track?.upper ? 0.5 : 0) - (choice === 'stay' ? 0 : 0.2);
+}
 
-test('the rails wind, and the side tracks swing apart', async () => {
-  const { mineBend } = await import('../src/mine.js');
-  const dash = buildDash(mine), bend = mineBend(dash);
-  const xs = []; for (let z = -60; z > -dash.length; z -= 5) xs.push(bend(0, z)[0]);
-  let turns = 0; for (let i = 2; i < xs.length; i++) if (Math.sign(xs[i] - xs[i - 1]) !== Math.sign(xs[i - 1] - xs[i - 2])) turns++;
-  assert.ok(turns >= 6, `bends: ${turns}`);
-  assert.ok(Math.max(...xs) - Math.min(...xs) > 10);
-  const p = dash.splits[1], mid = (p.from + p.to) / 2;
-  assert.ok(bend(LANES[2], mid)[0] - bend(LANES[0], mid)[0] > 2 * LANES[2] + 5);
-});
-
-test('a careful rider gets down the mine without a knock, and beats the target only on the steep drops', () => {
-  const r = botDash(mine);
-  assert.ok(r.done && r.hurt + r.fell + r.caught === 0, JSON.stringify(r));
-  assert.ok(r.time <= mine.parTime, JSON.stringify(r));
-  const slow = botDash({ ...mine, rows: mine.rows.map((x) => x.replaceAll('B', '.')) }, { boosts: false });
-  assert.ok(slow.done && slow.time > mine.parTime, JSON.stringify(slow));
-});
-
-test('a careful rider can collect every coin in the mine in one run', () => {
-  const r = botDash(mine, { boosts: false, coins: true });
-  assert.ok(r.done && r.hurt + r.fell + r.caught === 0, JSON.stringify(r));
-  assert.equal(r.coins, r.total);
-});
-
-test('the mine’s secret ember takes the Boots: one jump falls short, two reach it', () => {
-  const reach = (airJumps) => {
-    const keep = MOVE.airJumps;
-    MOVE.airJumps = airJumps;
-    const sim = new DashSim(buildDash(quiet(mine.rows))), s = sim.dash.secret;
-    sim.lane = LANES.indexOf(s.x);
-    sim.x = s.x;
-    sim.z = s.z + 4;
-    let top = 0, pressed = 0;
-    for (let t = 0; t < 1.5; t += 1 / 120) {
-      if (pressed === 0) { sim.pressJump(); pressed = 1; }
-      if (pressed === 1 && sim.vy < 1 && !sim.grounded) { sim.pressJump(); pressed = 2; }
-      sim.update(1 / 120);
-      top = Math.max(top, sim.y);
+function bot({ boots }) {
+  const sim = new MineSim(level);
+  sim.airJumps = boots ? 1 : 0;
+  let hits = 0, falls = 0, t = 0, plan = null;
+  for (; t < 200 && !sim.done; t += DT) {
+    if (sim.grounded) {
+      const opts = ['stay', 'jump', ...(boots ? ['double'] : [])].map((c) => [c, trial(sim, c)]);
+      const [best, score] = opts.reduce((a, b) => (b[1] > a[1] ? b : a));
+      if (best !== 'stay' && score > -1e9) { sim.pressJump(); plan = best; }
+    } else if (plan === 'double' && sim.vy < 1 && sim.airLeft > 0) { sim.releaseJump(); sim.pressJump(); plan = null; }
+    for (const e of sim.update(DT, 0)) {
+      if (e.hit) hits++;
+      if (e.fell) { falls++; sim.place(sim.cp); }
     }
-    MOVE.airJumps = keep;
-    return top + 0.7 + 1 > s.y;
-  };
-  assert.equal(reach(0), false);
-  assert.equal(reach(1), true);
-  // (the cave still has its boulder)
-  assert.ok(new DashSim(buildDash(cave)).cfg.chase);
+    if (sim.grounded) sim.releaseJump();
+  }
+  return { t, hits, falls, done: sim.done, coins: sim.got.size, secret: sim.secretGot, x: sim.x };
+}
+
+test('a bot can ride the whole mine, leaping everything, and with the Boots reach the secret', () => {
+  const r = bot({ boots: true });
+  assert.ok(r.done && r.hits === 0 && r.falls === 0, JSON.stringify(r));
+  assert.ok(r.secret, JSON.stringify(r));
+  assert.ok(r.t < level.parTime, `${r.t.toFixed(1)} s, target ${level.parTime} s`);
+  console.log(`  bot rode the mine in ${r.t.toFixed(1)} s, ${r.coins}/${L.coins.length} coins, secret: ${r.secret}`);
+  const no = bot({ boots: false });
+  assert.ok(no.done && no.falls === 0 && !no.secret, JSON.stringify(no));
 });

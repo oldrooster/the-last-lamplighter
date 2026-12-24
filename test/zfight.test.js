@@ -60,7 +60,7 @@ test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave
     (await import('../src/canyon.js')).buildCanyon();
     (await import('../src/forest.js')).buildForest();
     (await import('../src/flume.js')).buildFlume(buildDash((await import('../src/levels/logFlume.js')).default));
-    (await import('../src/mine.js')).buildMine(buildDash((await import('../src/levels/runawayMine.js')).default));
+    (await import('../src/mineSide.js')).buildMineSide((await import('../src/mineWorld.js')).buildMine((await import('../src/levels/runawayMine.js')).default));
     (await import('../src/ascent.js')).buildAscent(buildCourse((await import('../src/levels/mistyAscent.js')).default));
     (await import('../src/hoodoos.js')).buildHoodoos(buildCourse((await import('../src/levels/hoodooHop.js')).default));
     (await import('../src/storm.js')).buildStorm();

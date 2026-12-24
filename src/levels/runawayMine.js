@@ -1,45 +1,72 @@
-// The Badlands' game: The Runaway Mine. Wren rides an old ore cart out of the mine and down the
-// rails, three tracks wide, through a red canyon and over a rickety trestle. Nothing chases her:
-// the cart can't stop, and getting down in one piece is the challenge. Losing all her hearts starts
-// it again. The same rows as the other runs (see runner.js), faster again, read for the mine:
-//   .  open track           o  a line of three coins (only one per row, so all can be collected)
-//   L  a timber fallen across the rails: jump it
-//   T  a boulder or a stack of crates on the rails: change track (never all three in a row)
-//   B  a steep drop: the cart runs faster for a few seconds
-//   P  a broken stretch of track, over a drop: jump it, or change track
-//   U  a low beam hanging over the rails: stay down! (jump into it and it knocks her)
-// A low beam never comes straight after a timber or a gap on the same track, so there is always
-// time to land first.
+// The Badlands' game: The Runaway Mine. Seen from the side: Wren rides an old ore cart that can't
+// stop, out of the mine, down its old tunnels and galleries, and out into the canyon. The cart rolls
+// on by itself; she can slow it a little or speed it up, and make it leap. (Rules in mineWorld.js.)
+//
+// The rails are built piece by piece, from left to right:
+//   { run: 20 }                    a stretch of rails, 20 m long (rise: up or down, in metres)
+//   { run: 14, rocks: [6] }        a boulder on the rails, 6 m along: leap it
+//   { run: 14, spikes: [5] }       spiky stalactites hanging low over the rails, 5 m along: stay down!
+//   { run: 12, boost: true }       a steep drop: the cart races for a few seconds
+//   { run: 12, coins: 4 }          a line of coins along it
+//   { run: 30, gaps: [[14, 3.4]] } a break in the rails 14 m along, 3.4 m wide, over a spiky chasm
+//   { gap: 4 }                     the rails break off over a spiky chasm: leap it (drop: land lower)
+//   { run: 20, upper: { at, len, up, coins, rocks, spikes } }
+//                                  a second line of rails overhead, `up` m higher, from `at` for `len`
+//   secret: { at, up }             (with an upper) a very high rail with the ember on it, `up` m over the upper rails
+//   { checkpoint: true }           a lantern on a post: where she comes back to after a fall
+//   { finish: true }               the end of the line: buffers, and the lantern
+
 export default {
   id: 'mine',
   name: 'The Runaway Mine',
-  blurb: 'An old ore cart stands on the rails at the mouth of the mine. The rails run on, down the canyon and out over the drop on a rickety trestle. The brake lever has rusted clean through.',
-  parTime: 58, // seconds; only possible taking the steep drops
-  spacing: 9,
-  lead: 24, // metres of clear track before the first row
-  tail: 22, // and after the last
-  dash: { speed: 10, boost: 15, chase: false },
-  secret: { row: 16, lane: 0, height: 4.6 }, // in an ore bucket hanging over the trestle: two jumps reach it
-  trestle: [14, 21], // the rows out over the drop, on the rickety trestle
-  // Side tracks: over these rows (first, last) the three tracks part round spurs of rock, and she is
-  // stuck with the one she picked until they come back together. Never a T on a side track.
-  splits: [[9, 13], [33, 38], [50, 55]],
-  rows: [
-    // Out of the mine: the old timber frames.
-    '.o.', '...', '.U.', 'o..', 'U.U', '..o', '.L.', 'UoU', '...',
-    // Side tracks: coins under the beams, timbers, or a steep drop.
-    'oL.', 'U.B', 'oL.', 'U..', 'oL.',
-    // Out over the trestle: broken track.
-    '...', '.P.', '..o', 'P.P', '.o.', 'PTP', 'oU.', 'TPT',
-    // Down the canyon: fallen rock and timbers.
-    '.o.', 'TT.', 'L.o', '.TT', 'U.L', 'o..', 'TLT', 'U.U', '..o', '.B.', '...',
-    // Side tracks: broken track, a steep drop, or coins under the beams.
-    'P.o', '.BU', 'P.o', '..U', 'PBo', '...',
-    // The steep drops.
-    'B.T', '.o.', 'TBT', 'U.U', 'o.B', 'LTL', '.o.', 'BUB', 'T.T', '.o.', '...',
-    // Side tracks: timbers and a drop, coins under beams, or beams and timbers.
-    'LoU', '.U.', 'LoU', 'B.L', '.o.', 'L.U',
-    // The last run down: everything at once.
-    '...', 'TPL', 'U.T', '.o.', 'LUL', 'T.o', 'PTP', '.o.', 'ULU', '.T.', 'o..', 'T.T', '.B.', '..o',
+  blurb: 'An old ore cart stands on the rails at the mouth of the mine. The rails run on, deep into the dark, over old galleries and chasms, and out the far side into the canyon. The brake lever has rusted clean through.',
+  parTime: 62,
+  pieces: [
+    // The mouth of the mine: learning to leap.
+    { run: 22, coins: 3 },
+    { run: 10, rocks: [5] },
+    { run: 10 },
+    { gap: 3.2 },
+    { run: 14, coins: 3 },
+    { run: 12, spikes: [5] },
+    { run: 10 },
+    { gap: 3.6, coins: 3 },
+    { run: 12, rise: -1.5 },
+    { checkpoint: true },
+
+    // The first gallery: rails above, and the first choice.
+    { run: 34, rocks: [12, 26], upper: { at: 6, len: 24, up: 2.2, coins: 6 } },
+    { run: 10, boost: true, rise: -2.5 },
+    { run: 12, coins: 3 },
+    { gap: 3.8 },
+    { run: 22, spikes: [13, 18] },
+    { checkpoint: true },
+
+    // The deep galleries: chasms under the upper rails; spikes over the low ones.
+    { run: 10 },
+    { run: 36, upper: { at: 4, len: 30, up: 2.3, coins: 5, rocks: [16] }, rocks: [10], gaps: [[19, 3.4]] },
+    { run: 12, spikes: [5], rise: -1 },
+    { gap: 3.8, drop: 1.2, coins: 3 },
+    { run: 12, boost: true, rise: -2 },
+    { run: 14, rocks: [5, 11] },
+    { checkpoint: true },
+
+    // The old workings: up and over, the high road and the secret.
+    { run: 12, rise: 1.5 },
+    { run: 40, upper: { at: 6, len: 28, up: 2.3, coins: 4, spikes: [26] }, rocks: [9, 21, 31], secret: { at: 16, up: 3.4 } },
+    { run: 8 },
+    { gap: 4.0, coins: 3 },
+    { run: 12, spikes: [5] },
+    { checkpoint: true },
+
+    // Out into the canyon, everything at once, faster.
+    { run: 10, boost: true, rise: -2.5 },
+    { run: 30, upper: { at: 3, len: 22, up: 2.2, coins: 5 }, rocks: [8], gaps: [[18, 3.6]] },
+    { run: 12, spikes: [3, 8] },
+    { gap: 4.0, coins: 3 },
+    { run: 10, rocks: [5] },
+    { gap: 3.8 },
+    { run: 18, coins: 4 },
+    { finish: true },
   ],
 };
