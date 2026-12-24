@@ -524,7 +524,7 @@ The hardest yet.
 vast dead oak, zig-zagging between shelves of pale fungus: rotten wood that crumbles, acorns rolling
 down the shelves, draughts through the knotholes, glow-worms, and daylight far above. The secret ember is down in the dark below the very start: off
 the back edge, a stair of four ledges goes down (`below` on the `start` piece), and only the Boots
-climb back. The fast ember is a real speed run: 40 s. Layout in
+climb back. The fast ember is a real speed run: 45 s. Layout in
 `src/levels/hollowOak.js`; drawn by `src/oak.js`.
 
 **The Fog Chase** (a three-lane run, like the Rumbling Cave, with a chaser). Down an old path

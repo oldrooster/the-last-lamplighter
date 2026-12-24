@@ -12,7 +12,7 @@ export default {
   width: 4,
   side: true,
   floor: 0.8,
-  parTime: 40,
+  parTime: 45,
   pieces: [
     // 1. The roots: good shelves, the first columns.
     { start: 8, below: [3.2, 3.2, 3.2, 3.2] }, // (the secret: off the back edge, down into the roots)
