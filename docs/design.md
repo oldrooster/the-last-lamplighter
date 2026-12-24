@@ -718,8 +718,17 @@ land is finished and its boss freed. The Volcano has no games yet: it is where t
 
 ### The Snowfields' games
 
-- **The Sled Run** (`levels/sledRun.js`): a three-lane run down a snowy slope on Hazel's old sled,
-  between firs, over drifts and patches of ice. Nothing chasing. Drawn by `trailRun.js`.
+- **The Sled Run** (`slopeWorld.js`, `slope.js`): not a three-lane run but a whole open
+  mountainside, ridden freely on Hazel's old sled. Steer left and right (the sled carves round, it
+  doesn't step sideways), push forward to tuck and go faster, pull back to brake, Jump to hop.
+  Kickers of packed snow throw her into the air (coins hang along their flights); three crevasses
+  cut right across the slope: jump them (from about 8 m/s), fly them off their kicker (alone from
+  about 14 m/s, or with a jump off the lip from slow), or creep over the narrow snow bridge. Groves
+  of firs to weave through and rocks to jump; a fir or a rock is a heart, a crevasse a heart and
+  back to the last lantern post. Halfway down, a level shelf with four great steps of ice along
+  it, each 2.7 m above the last: the secret is on the top one, Boots only. `test/slope.test.js`
+  has a rider (`test/slopeBot.js`) that gets down by the kickers, by the bridges and with no
+  jumps, and checks the crevasse speeds, the steps and every coin.
 - **The Frozen Lake** (`lakeWorld.js`, `lake.js`): a puzzle seen from above. On snow she walks;
   on ice she slides and can't stop or turn until a rock or a bank of snow stops her. Open water
   costs a heart and sends her back to the last bank. Three ponds, each needing more slides than

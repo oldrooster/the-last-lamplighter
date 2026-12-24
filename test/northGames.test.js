@@ -12,7 +12,6 @@ import goat from '../src/levels/goatPath.js';
 import ridge from '../src/levels/windyRidge.js';
 import icefall from '../src/levels/frozenFalls.js';
 import rockslide from '../src/levels/rockslide.js';
-import sled from '../src/levels/sledRun.js';
 import chase from '../src/levels/fogChase.js';
 
 for (const [lvl, boots] of [[goat, false], [ridge, false], [icefall, true]]) {
@@ -35,7 +34,7 @@ test('the Windy Ridge has gusts all along it, and the Frozen Falls snow blowing 
   assert.ok(buildCourse(icefall).sprays.length >= 3, `${buildCourse(icefall).sprays.length}`);
 });
 
-for (const lvl of [rockslide, sled]) {
+for (const lvl of [rockslide]) {
   test(`${lvl.name}: every row is three lanes, one line of coins at most, never all blocked`, () => {
     for (const row of lvl.rows) {
       assert.match(row, /^[.oLTBPU]{3}$/);
@@ -56,8 +55,7 @@ for (const lvl of [rockslide, sled]) {
     assert.equal(r.coins, r.total);
   });
 }
-test('the Rockslide is faster and longer than the Fog Chase, and the rocks do chase; the sled is faster still, and nothing chases it', () => {
-  const r = new DashSim(buildDash(rockslide)), c = new DashSim(buildDash(chase)), s = new DashSim(buildDash(sled));
+test('the Rockslide is faster and longer than the Fog Chase, and the rocks do chase', () => {
+  const r = new DashSim(buildDash(rockslide)), c = new DashSim(buildDash(chase));
   assert.ok(r.cfg.speed > c.cfg.speed && r.dash.length > c.dash.length && r.cfg.chase);
-  assert.ok(s.cfg.speed > r.cfg.speed && !s.cfg.chase);
 });

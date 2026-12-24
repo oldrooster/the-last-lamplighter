@@ -269,6 +269,13 @@ export class Wren {
       this.body.position.y = 0;
     }
     this.body.rotation.x = run * 0.12 * (grounded ? 1 : 0.4);
+    if (this.seated) {
+      // Sitting on the sled: legs out in front, hands forward on the rope, leaning back a little.
+      this.legs[0].rotation.x = this.legs[1].rotation.x = -1.45;
+      this.arms[0].rotation.x = this.arms[1].rotation.x = -1.15;
+      this.body.position.y = -0.5;
+      this.body.rotation.x = grounded ? -0.12 : -0.25;
+    }
 
     this.squash = Math.max(0, this.squash - dt * 1.6);
     const stretch = grounded ? 1 - this.squash : 1 + Math.min(0.12, Math.abs(vel.y) * 0.008);
