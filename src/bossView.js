@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { Batch, seeded, mat, glow, softDot } from './build.js';
 import { greatLantern, sunLight } from './meadow.js';
-import { BOWL, LOCK, WAVE, STRIKE } from './bossWorld.js';
+import { BOWL, LOCK, WAVE, STRIKE, KINDLE, REST } from './bossWorld.js';
 import { ART } from './bossArt.js';
 
 export function buildBossView(def, sim) {
@@ -53,7 +53,17 @@ export function buildBossView(def, sim) {
     scene.add(g);
     return { g, flame, light };
   });
-  const marks = a.pillars.map((p) => art.mark?.(scene, p, a)); // (eyes in a totem, a rune on a stone: they glow when its bowl is lit)
+  const marks = a.pillars.map((p) => art.mark?.(scene, p, a));
+  // Glowing coals: on the ground (carry), in her hands, and in the warm bowl (flare).
+  const dot = (c0, c1, sc) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(c0, c1), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending })); sp.scale.setScalar(sc); sp.visible = false; scene.add(sp); return sp; };
+  const coalGeo = new THREE.DodecahedronGeometry(0.22, 0), coalMat = glow('#ff7a28', 2.6);
+  const coals = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(coalGeo, coalMat); m.visible = false; const h = dot('rgba(255,170,80,0.9)', 'rgba(255,90,20,0)', 1.6); scene.add(m); return { m, h }; });
+  const held = new THREE.Mesh(coalGeo, coalMat), heldGlow = dot('rgba(255,170,80,0.9)', 'rgba(255,90,20,0)', 1.4);
+  held.visible = false; scene.add(held);
+  const warmGlow = dot('rgba(255,190,100,0.95)', 'rgba(255,100,30,0)', 2.2), warmLight = new THREE.PointLight('#ff9040', 0, 8, 1.6);
+  scene.add(warmLight);
+  const eyes = dot('rgba(220,255,240,1)', 'rgba(160,230,255,0)', 1.3); // (it's looking round)
+  const backGlow = dot('rgba(255,236,150,0.9)', 'rgba(255,200,80,0)', 1.8); // (worn out: its back, to land on) // (eyes in a totem, a rune on a stone: they glow when its bowl is lit)
 
   const fogMat = new THREE.SpriteMaterial({ map: softDot('rgba(210,222,210,0.55)', 'rgba(210,222,210,0)'), depthWrite: false, transparent: true });
   const drift = Array.from({ length: 34 }, () => {
@@ -112,7 +122,7 @@ export function buildBossView(def, sim) {
     sun,
     coins: [],
     reset() {
-      fires.forEach((f, k) => { f.g.visible = false; if (marks[k]) marks[k].emissiveIntensity = 0; });
+      fires.forEach((f, k) => { f.g.visible = false; f.g.scale.setScalar(1); if (marks[k]) marks[k].emissiveIntensity = 0; });
       lit.visible = false; dark.visible = true; finishLight.intensity = 0;
       beast.fogged(true);
       beast.g.visible = true; freedAt = -1;
@@ -136,18 +146,41 @@ export function buildBossView(def, sim) {
     },
     update(t, dt, s) {
       if (lit.visible) { lit.userData.flicker(t); finishLight.intensity = Math.min(60, finishLight.intensity + dt * 60); }
-      for (const [k, f] of fires.entries()) if (f.g.visible) { f.flame.scale.set(1, 0.85 + Math.sin(t * 13 + k) * 0.15, 1); f.light.intensity = 16 * (0.9 + Math.sin(t * 9 + k) * 0.1); }
+      for (const [k, f] of fires.entries()) {
+        // (sneak: a bowl being kindled flickers up, a little at a time, and dies back if she leaves it)
+        if (!s.lit[k] && s.kindle) { const q = s.kindle[k] / KINDLE; f.g.visible = q > 0.02; f.g.scale.setScalar(0.25 + q * 0.6); }
+        else if (s.lit[k]) f.g.scale.setScalar(1);
+        if (f.g.visible) { f.flame.scale.set(1, 0.85 + Math.sin(t * 13 + k) * 0.15, 1); f.light.intensity = 16 * (0.9 + Math.sin(t * 9 + k) * 0.1) * f.g.scale.x; }
+      }
+      coals.forEach((c, i) => {
+        const o = s.coals[i];
+        c.m.visible = c.h.visible = !!o;
+        if (!o) return;
+        const fade = Math.min(1, (7 - o.t) / 2); // (cooling: dimmer at the end)
+        c.m.position.set(o.x, 0.2 + Math.abs(Math.sin(t * 3 + i)) * 0.05, o.z); c.m.rotation.y = t;
+        c.h.position.set(o.x, 0.4, o.z); c.h.material.opacity = 0.9 * fade * (0.8 + Math.sin(t * 8 + i) * 0.2);
+      });
+      held.visible = heldGlow.visible = !!s.carrying && !!s.at;
+      if (held.visible) { held.position.set(s.at.x, s.at.y + 1.0, s.at.z); held.rotation.y = t * 2; heldGlow.position.copy(held.position); }
+      const wb = s.a.ways.includes('flare') && s.warm >= 0 && !s.lit[s.warm] ? a.pillars[s.warm] : null;
+      warmGlow.visible = !!wb;
+      warmLight.intensity = wb ? 10 * (0.8 + Math.sin(t * 6) * 0.2) : 0;
+      if (wb) { warmGlow.position.set(wb.bowl.x, BOWL.top + 0.25, wb.bowl.z); warmGlow.material.opacity = 0.75 + Math.sin(t * 6) * 0.25; warmLight.position.set(wb.bowl.x, BOWL.top + 0.6, wb.bowl.z); }
       for (const d of drift) {
         d.userData.a += d.userData.sp * dt;
         d.position.set(Math.cos(d.userData.a) * d.userData.r, d.userData.y, Math.sin(d.userData.a) * d.userData.r);
         d.material.opacity = s.free ? Math.max(0, d.material.opacity - dt * 0.3) : 0.24;
       }
 
-      const st = s.state;
+      const st = s.state === 'watch' ? 'windup' : s.state === 'rest' ? 'dazed' : s.state; // (looking round: head up; worn out: slumped)
       beast.g.position.set(s.x, s.y, s.z);
       beast.g.rotation.y = s.heading + Math.PI; // (its model faces -z)
       beast.pose(st, t, dt, s, freedAt < 0 ? 0 : t - freedAt);
-      stars.visible = st === 'dazed';
+      stars.visible = s.state === 'dazed';
+      eyes.visible = s.state === 'watch';
+      if (eyes.visible) { const hp = beast.head.getWorldPosition(new THREE.Vector3()); eyes.position.set(hp.x, hp.y + 0.15, hp.z); eyes.material.opacity = 0.7 + Math.sin(t * 10) * 0.3; }
+      backGlow.visible = s.state === 'rest';
+      if (backGlow.visible) { backGlow.position.set(s.x, REST.high + 0.25, s.z); backGlow.material.opacity = 0.55 + Math.sin(t * 5) * 0.3; }
       if (stars.visible) {
         const hp = beast.head.getWorldPosition(new THREE.Vector3());
         stars.position.set(hp.x, hp.y + 0.85, hp.z);
@@ -157,13 +190,13 @@ export function buildBossView(def, sim) {
           c.rotation.set(0, -q + t * 3, Math.sin(t * 4 + i) * 0.3);
         });
       }
-      const fogK = s.free ? 0 : (1 - s.lamps / 3.5) * (st === 'hurt' ? 1.6 : 1);
+      const fogK = s.free ? 0 : (1 - s.lamps / (s.bowls + 0.5)) * (st === 'hurt' ? 1.6 : 1);
       wisps.forEach((w, i) => {
         const up = (t * (st === 'hurt' ? 2.4 : 0.8) + i * 0.3) % 1.6;
         w.position.set(s.x + Math.sin(t * 2 + i) * 0.9, s.y + a.body.high * 0.55 + up * 1.4, s.z + Math.cos(t * 2 + i * 1.7) * 0.9);
         w.material.opacity = 0.6 * Math.min(1, fogK) * (1 - up / 1.6);
       });
-      if (st === 'windup') {
+      if (s.state === 'windup') {
         const ph = s.phase, kk = Math.max(0, (s.t - (ph.windup - LOCK - 0.5)) / (LOCK + 0.5));
         streak.visible = true;
         streak.material.opacity = 0.35 * Math.min(1, kk);

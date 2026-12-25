@@ -2463,7 +2463,7 @@ function eelRespawn() {
 }
 const eelSafe = { x: 0, y: 0, z: 0 }; // the last place she stood on the boardwalk
 
-/** A strike or a wave: a heart, and a push away. Out of hearts: back to the start, the lamps she lit still lit. */
+/** A strike or a wave: a heart, and a push away. Out of hearts: the whole fight again from the start. */
 function eelHurt(from) {
   sfx.hurt();
   flash();
@@ -2473,7 +2473,7 @@ function eelHurt(from) {
     return setTimeout(() => fade(() => {
       run.hearts = maxHearts(save);
       run.hurt = 0;
-      eelSim.calm();
+      eelView.reset(); eelSim.reset(); // (the whole fight again, every lamp dark)
       eelRespawn();
       state = 'run';
       hud();
@@ -2555,7 +2555,7 @@ function apeRespawn() {
   cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
 }
 
-/** A charge or a coconut: a heart, and a shove. Out of hearts: back to the start, the bowls she lit still lit. */
+/** A charge or a coconut: a heart, and a shove. Out of hearts: the whole fight again from the start. */
 function apeHurt(push) {
   sfx.hurt();
   flash();
@@ -2565,7 +2565,7 @@ function apeHurt(push) {
     return setTimeout(() => fade(() => {
       run.hearts = maxHearts(save);
       run.hurt = 0;
-      apeSim.calm();
+      apeView.reset(); apeSim.reset(); // (the whole fight again, every bowl cold)
       apeRespawn();
       state = 'run';
       hud();
@@ -2623,7 +2623,7 @@ function playApe(dt) {
 
 // --- The zones' bosses (bosses.js) ---------------------------------------------------------------
 // Like the ape: lure it into a pillar, light that pillar's bowl while it sits dazed. Out of hearts,
-// she starts again at the edge, the bowls she lit still lit.
+// the whole fight starts again, every bowl cold.
 function startBoss(id) {
   const { sim, view, def } = BOSS[id];
   $('intro').hidden = $('title').hidden = true;
@@ -2653,13 +2653,14 @@ function bossRespawn(id) {
 function bossHurt(id, push) {
   sfx.hurt();
   flash();
+  BOSS[id].sim.drop(); // (a coal she was carrying: dropped, and out)
   run.hearts--;
   if (run.hearts <= 0) {
     state = 'panel';
     return setTimeout(() => fade(() => {
       run.hearts = maxHearts(save);
       run.hurt = 0;
-      BOSS[id].sim.calm();
+      BOSS[id].view.reset(); BOSS[id].sim.reset(); // (the whole fight again, every bowl cold)
       bossRespawn(id);
       state = 'run';
       hud();
@@ -2700,7 +2701,10 @@ function playBoss(dt) {
       bossHurt(id, { x: fx * 4 + fz * side * 5, z: fz * 4 - fx * side * 5 });
     }
     if ('crash' in e) sfx.land(10);
+    if (e.pick) sfx.coin();
+    if (e.look) sfx.swish();
     if ('lit' in e) { sfx.checkpoint(); view.lightBowl(e.lit); }
+    if (e.stomp) { body.vel.y = 9; sfx.jump(); } // (a bounce off its back)
     if (e.free) bossFreed(id);
   }
   if (state !== 'run') return;

@@ -29,8 +29,8 @@ export default {
     { path: 12, logs: { every: 3.6, speed: 4.2 }, coins: 3 },
     { ledges: 3, rise: 1.1, gap: 0.7, coins: 3 },
     { path: 4 },
-    { secret: { ledge: [2.8, 2.7, 2.8, 2.7], side: -1 } },
     { path: 6, left: 30, coins: 2 },
+    { secret: { ledge: [3.1, 2.7, 2.8, 2.7], side: -1, out: 4.4 } }, // (up off to the left, past the bend, well clear of the way on)
     { checkpoint: true },
     // The crags: stones to hop, a long gap, scree again.
     { stones: 4, gap: 1.6, zig: 1.0, rise: 0.6, size: 2, coins: 4 },

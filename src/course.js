@@ -321,7 +321,7 @@ export function buildCourse(level) {
       // Little platforms hung high over the path ahead, each higher than the last, like steps:
       // one jump goes under each, two land on it. The ember is on the top one.
       // With `side` (-1 left, 1 right), they climb up off to that side of the way instead, clear of it.
-      const LEN = 3, GAP = 2.2, lx = (p.secret.side ?? 0) * (W / 2 + 2.6);
+      const LEN = 3, GAP = 2.2, lx = (p.secret.side ?? 0) * (W / 2 + (p.secret.out ?? 2.6)); // (`out`: how far off the edge of the way)
       let top = y, z0 = 0, spot;
       for (const rise of [].concat(p.secret.ledge)) {
         top += rise;

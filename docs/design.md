@@ -678,24 +678,37 @@ by the cottage), and the zone's lantern only lights once it's freed. The Great E
 the Fog Ape (the jungle) have their own code; the rest share one engine, `src/bossWorld.js`, set up
 in `src/bosses.js` and drawn by `src/bossView.js` with each one's look in `src/bossArt.js`.
 
-All of them work like the ape: three pillars round a round arena, a cold fire bowl at each one's
-foot. The creature prowls after Wren and every so often winds up and charges at her: dodge, and if
-it hits a pillar it sits dazed, and lighting that pillar's bowl then burns a third of the fog off.
-Three bowls free it. Out of hearts, she starts again at the edge, the bowls she lit still lit.
-What makes each one different is what else it does:
+Each fight is in a round arena with pillars round it and a cold fire bowl at each one's foot; light
+every bowl and the creature is free. The creature prowls after Wren, throws, stamps or strikes, and
+every so often winds up and charges at her. Out of hearts, the whole fight starts again, every bowl
+cold. So no two fights in a row are won the same way, each has its own way (or ways) to light a
+bowl (`ways` in bosses.js), and the later ones have more bowls (`bowls`):
 
-| Zone | Boss | Also | Gives back |
-|---|---|---|---|
-| Meadow | The Fog Ram | stamps: rings roll out (jump them) | Hazel's tinderbox |
-| Misty Falls | The Fog Otter | throws stones, slaps up waves | her walking stick |
-| Badlands | The Fog Scorpion | strikes up from under the sand (a crack warns), spits | her sun hat |
-| Echoing Canyon | The Fog Eagle | flies high, drops rocks, dives along the ground | a map page: *Hurry* |
-| Gloomwood | The Fog Stag | roots burst up; charges twice in a row | her lamplighter's key |
-| Mountains | The Fog Bear | throws boulders, stamps | her coat, and a note |
-| Snowfields | The Fog Wolf | howls rings of frost; charges twice | her locket |
+- **crash**: dodge its charge so it runs into a pillar; while it sits dazed (stars round its head),
+  light that pillar's bowl. (The first, simplest way.)
+- **carry**: now and then a throw falls short, a few steps to one side: an old coal, still glowing.
+  Pick it up before it goes out and take it to any cold bowl. A knock makes her drop it. It throws
+  less while she carries one.
+- **stomp**: after a charge (or running into a pillar) it slumps, worn out, a soft glow on its back:
+  jump on it. Then it's dazed, and any cold bowl counts.
+- **sneak**: it wanders round the middle, nose down, and keeps stopping to look round (its eyes
+  glow). Standing at a bowl kindles it, a little at a time, but only while it isn't looking. Move
+  while it looks, or go near it, and it comes for her.
+- **flare**: only one bowl at a time is warm, glowing, and the warm one moves on every few seconds:
+  get to it and light it.
+
+| Zone | Boss | Way to win | Bowls | Also | Gives back |
+|---|---|---|---|---|---|
+| Meadow | The Fog Ram | crash | 3 | stamps: rings roll out (jump them) | Hazel's tinderbox |
+| Misty Falls | The Fog Otter | carry | 3 | throws stones, slaps up waves | her walking stick |
+| Badlands | The Fog Scorpion | stomp | 3 | strikes up from under the sand (a crack warns), spits | her sun hat |
+| Echoing Canyon | The Fog Eagle | crash | 4 | flies high, drops rocks, dives along the ground | a map page: *Hurry* |
+| Gloomwood | The Fog Stag | sneak | 4 | roots burst up; charges twice in a row | her lamplighter's key |
+| Mountains | The Fog Bear | stomp or carry | 5 | throws boulders, stamps | her coat, and a note |
+| Snowfields | The Fog Wolf | flare or crash | 5 | howls rings of frost; charges twice | her locket |
 
 Each a little harder than the last (`level` in bosses.js: quicker, shorter dazes, attacks closer
-together). `test/bosses.test.js` checks each attack can be dodged and a bot frees every one.
+together). `test/bosses.test.js` checks each attack can be dodged, each way to win works, and a bot frees every one.
 
 ## North of the canyon: the Mountains, the Snowfields and the Volcano (the last three areas)
 
