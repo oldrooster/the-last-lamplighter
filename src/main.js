@@ -131,7 +131,7 @@ const ridgeCourse = buildCourse(ridgeLevel), ridgeView = buildHoodoos(ridgeCours
 const rockslideCourse = buildCourse(rockslideLevel), rockslideView = buildAscent(rockslideCourse, 'granite'), rockslideSim = new CourseSim(rockslideCourse);
 const icefallCourse = buildCourse(icefallLevel), icefallView = buildAscent(icefallCourse, 'ice'), icefallSim = new CourseSim(icefallCourse);
 const lakeView = buildLake(), lakeSim = new LakeSim();
-const lakeLevel = { id: 'lake', name: 'The Frozen Lake', blurb: 'A lake frozen hard, in three ponds one after another, rocks of ice standing up out of it. Step out on the ice and there is no stopping until something stops you. The great lantern is on the far bank.', parTime: 75 };
+const lakeLevel = { id: 'lake', name: 'The Frozen Lake', blurb: 'A lake frozen hard, in five ponds one after another, rocks of ice standing up out of it. Step out on the ice and there is no stopping until something stops you. The great lantern is on the far bank.', parTime: 150 };
 {
   // The Canopy Walk is drawn like the Vine Swing (treetops, decks, monkeys), plus its rope bridges.
   const bridges = bridgesView(canopyView.scene, canopyCourse), up = canopyView.update;
@@ -2070,8 +2070,8 @@ function startLake() {
   Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: -1, hurt: 0, over: false, cutscene: false });
   run.got.clear();
   lakeView.reset();
-  cam.yaw = 0;
-  cam.pitch = 0.95;
+  cam.yaw = MAZE_CAM.yaw;
+  cam.pitch = MAZE_CAM.pitch;
   lakeRespawn();
   $('hud').hidden = false;
   $('timer').classList.remove('fast');
@@ -2091,8 +2091,9 @@ function lakeRespawn() {
   cam.target.set(cp.x, 1.3, cp.z);
 }
 function playLake(dt) {
-  const [, ly] = input.takeLook(); // (the camera keeps facing up the lake, so the stick's directions are the ice's)
-  cam.pitch = Math.min(1.3, Math.max(0.55, cam.pitch + ly));
+  input.takeLook(); // (the camera is fixed, looking down on her as in the Thorn Maze: the stick's directions are the ice's)
+  cam.yaw = MAZE_CAM.yaw;
+  cam.pitch = MAZE_CAM.pitch;
   const m = input.move(), wish = { x: m.x, z: -m.y };
   if (!run.started && (m.x || m.y || body.held)) run.started = true;
   if (run.started && !run.over) run.time += dt;
@@ -2144,10 +2145,10 @@ function playLake(dt) {
   }
   if (!run.over && !lakeSim.on && Math.hypot(body.pos.x - LAKE_FINISH.x, body.pos.z - LAKE_FINISH.z) < 2.2) return finishRun();
 
-  // Camera: high and behind, always facing up the lake.
-  cam.target.lerp(new THREE.Vector3(body.pos.x * 0.6, body.pos.y + 1.0, body.pos.z - 2), 1 - Math.exp(-dt * 6));
-  const d = 14, t = cam.target;
-  camera.position.set(t.x, t.y + Math.sin(cam.pitch) * d, t.z + Math.cos(cam.pitch) * d);
+  // Camera: as in the Thorn Maze, high above her, looking almost straight down, always the same way up.
+  cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
+  const cp = Math.cos(cam.pitch), d = MAZE_CAM.dist, t = cam.target;
+  camera.position.set(t.x, t.y + Math.sin(cam.pitch) * d, t.z + cp * d);
   camera.lookAt(t);
 }
 

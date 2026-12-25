@@ -16,7 +16,7 @@ test('the far bank and every coin can be reached', () => {
 test('each pond needs more slides than the one before', () => {
   const pts = [START, ...BANKS, FINISH], counts = [];
   for (let i = 0; i < pts.length - 1; i++) counts.push(fewestSlides(pts[i], pts[i + 1]));
-  assert.equal(counts.length, 3);
+  assert.equal(counts.length, 5);
   for (let i = 0; i < counts.length; i++) assert.ok(Number.isFinite(counts[i]) && counts[i] >= 3, `pond ${i + 1}: ${counts[i]}`);
   for (let i = 1; i < counts.length; i++) assert.ok(counts[i] > counts[i - 1], `pond ${i + 1} is harder: ${counts}`);
 });

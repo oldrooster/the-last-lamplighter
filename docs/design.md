@@ -754,11 +754,13 @@ still needs its embers in the bowl too. The Volcano has no games yet: it is wher
   it, each 2.7 m above the last: the secret is on the top one, Boots only. `test/slope.test.js`
   has a rider (`test/slopeBot.js`) that gets down by the kickers, by the bridges and with no
   jumps, and checks the crevasse speeds, the steps and every coin.
-- **The Frozen Lake** (`lakeWorld.js`, `lake.js`): a puzzle seen from above. On snow she walks;
-  on ice she slides and can't stop or turn until a rock or a bank of snow stops her. Open water
-  costs a heart and sends her back to the last bank. Three ponds, each needing more slides than
-  the last (3, 5 and 7: `test/lake.test.js` checks this with a breadth-first search, and that every
-  coin lies on some slide). The secret is up four ledges of ice in the corner of the middle bank.
+- **The Frozen Lake** (`lakeWorld.js`, `lake.js`): a puzzle seen from straight above, the camera
+  fixed and centred on her as in the Thorn Maze. On snow she walks; on ice she slides and can't
+  stop or turn until a rock or a bank of snow stops her. Open water costs a heart and sends her
+  back to the last bank. Five ponds, each needing more slides than the last (3, 5, 7, 9 and 11:
+  `test/lake.test.js` checks this with a breadth-first search, and that every coin lies on some
+  slide). The cliffs between ponds are only a little taller than the rocks, so the camera sees past
+  them. The secret is up four ledges of ice in the corner of the second bank.
 - **The Frozen Falls** (`levels/frozenFalls.js`): seen from the side, like the Misty Ascent, but
   up a frozen waterfall: slick ice ledges, icicles, and the secret round the back of the ice.
 

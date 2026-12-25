@@ -1,5 +1,5 @@
 // The Snowfields' second game: The Frozen Lake. Seen from above and behind. A lake frozen hard, in
-// three ponds one after another, rocks of ice standing up out of it. On snow, Wren walks; step out
+// five ponds one after another, rocks of ice standing up out of it. On snow, Wren walks; step out
 // onto the ice and she slides, and can't stop or turn until something stops her: a rock, the bank,
 // a bank of snow. Open water, where the ice has broken, is a cold splash and a heart lost, and back
 // to the last snowy bank. Each pond's far bank is shut off by rocks but for one gap: find the way
@@ -23,6 +23,28 @@ export const LOW = 1.4; // (but low at the near end, where she comes in, so the 
 export const MAP = [
   '=============',
   '=,,,,,E,,,,,=',
+  '=,,,,,,,,,,,=',
+  '===,=========',
+  '=.o.#O#.#...=',
+  '=...#..#....=',
+  '=......o.#.#=',
+  '=oO#O..###..=',
+  '=...####....=',
+  '=...#..#..#.=',
+  '=o.#........=',
+  '=#.#...#....=',
+  '=,,,,,k,,,,,=',
+  '=,,,,,,,,,,,=',
+  '====,========',
+  '=#.#o.#...#.=',
+  '=#....#.#...=',
+  '=...........=',
+  '=.o.#o..Oo..=',
+  '=#..........=',
+  '=..#.....#..=',
+  '=.O......#..=',
+  '=....O...O..=',
+  '=,,,,,k,,,,,=',
   '=,,,,,,,,,,,=',
   '====,========',
   '=.....O.#...=',
@@ -62,6 +84,8 @@ export const at = (c, r) => (c < 0 || r < 0 || c >= W || r >= H ? '=' : MAP[r][c
 export const isRock = (ch) => ch === '#' || ch === '=';
 export const isSnow = (ch) => SNOW.has(ch);
 export const isIce = (ch) => ch === '.' || ch === 'o';
+/** How tall the cliff in square (c, r) is: tall round the outside, low at the near end (so the camera sees over), and between ponds only a little over the rocks, so the camera, looking down, sees past them. */
+export const wallHigh = (c, r) => (r === H - 1 ? LOW : c === 0 || c === W - 1 || r === 0 ? WALL : ROCK.high + 0.6);
 /** The middle of square (c, r), in the world. */
 export const centre = (c, r) => ({ x: (c - (W - 1) / 2) * CELL, z: (r - (H - 2)) * CELL });
 /** Which square (x, z) is in. */
@@ -223,7 +247,7 @@ export function lakeSolids() {
   MAP.forEach((row, r) => [...row].forEach((ch, c) => {
     if (!isRock(ch)) return;
     const m = centre(c, r), edge = ch === '=';
-    s.push({ kind: 'box', min: [m.x - CELL / 2, -3, m.z - CELL / 2], max: [m.x + CELL / 2, edge ? (r === H - 1 ? LOW : WALL) : ROCK.high, m.z + CELL / 2], look: edge ? 'wall' : 'rock' });
+    s.push({ kind: 'box', min: [m.x - CELL / 2, -3, m.z - CELL / 2], max: [m.x + CELL / 2, edge ? wallHigh(c, r) : ROCK.high, m.z + CELL / 2], look: edge ? 'wall' : 'rock' });
   }));
   return s;
 }

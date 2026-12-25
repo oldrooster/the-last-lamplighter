@@ -9,7 +9,7 @@ import { greatLantern, sunLight } from './meadow.js';
 import { stoneLantern } from './wood.js';
 import { drawStair } from './stair.js';
 import { snowFir } from './highland.js';
-import { MAP, W, H, CELL, ROCK, WALL, LOW, at, isSnow, isRock, centre, COINS, START, FINISH, BANKS, STAIR } from './lakeWorld.js';
+import { MAP, W, H, CELL, ROCK, WALL, LOW, wallHigh, at, isSnow, isRock, centre, COINS, START, FINISH, BANKS, STAIR } from './lakeWorld.js';
 
 export function buildLake() {
   const scene = new THREE.Scene(), rand = seeded(97), b = new Batch(), updates = [];
@@ -59,7 +59,7 @@ export function buildLake() {
       b.as('plain').add(new THREE.BoxGeometry(CELL * 0.9, 0.3, CELL * 0.9).translate(0, h + 0.1, 0).rotateY(lean), '#f6f9fb', m.x, 0, m.z);
     } else if (ch === '=') {
       // The cliffs: tall blocks of grey rock, snow on top, each a different height.
-      const h = r === H - 1 ? LOW + k * 0.05 : WALL + k * 0.35 + (r % 2) * 0.17;
+      const h = wallHigh(c, r) + (wallHigh(c, r) === WALL ? k * 0.35 + (r % 2) * 0.17 : k * 0.05);
       b.as('stone').add(new THREE.BoxGeometry(CELL, h + 3, CELL).translate(0, (h - 3) / 2, 0), '#7e8890', m.x, 0, m.z);
       b.as('plain').add(new THREE.BoxGeometry(CELL + 0.06, 0.5, CELL + 0.06).translate(0, h, 0), '#f4f7f9', m.x, 0, m.z);
     } else if (ch === 'O') {
