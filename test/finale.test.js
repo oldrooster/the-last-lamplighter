@@ -26,3 +26,34 @@ test('the last boss is the Volcano’s, the last of all', () => {
   assert.ok(heart.last);
   assert.ok(Object.values(BOSSES).every((b) => b === heart || b.level < heart.level));
 });
+
+// Every game in the world has a secret ember, or there would be no reaching the third ending.
+import fs from 'node:fs';
+import { buildCourse } from '../src/course.js';
+import { buildDash } from '../src/runner.js';
+import { GAMES } from '../src/zone.js';
+import { FEN_GAMES } from '../src/fenWorld.js';
+import { JUNGLE_GAMES } from '../src/jungleWorld.js';
+import { FALLS_GAMES } from '../src/fallsWorld.js';
+import { BAD_GAMES } from '../src/badlandsWorld.js';
+import { CANYON_GAMES } from '../src/canyonWorld.js';
+import { FOREST_GAMES } from '../src/forestWorld.js';
+import { MOUNTAIN, SNOW, VOLCANO } from '../src/highWorld.js';
+
+// (the games that aren't courses or lane runs keep their secret embers in their own rules)
+const OWN_SECRET = ['bell', 'temple', 'sled', 'lake', 'grotto', 'wisp', 'storm', 'fogwind', 'echo', 'maze', 'ferry'];
+const LANES = ['cave', 'flume', 'rapids', 'chase'];
+
+test('every game in the world has a secret ember to find', async () => {
+  const all = [GAMES, FEN_GAMES, JUNGLE_GAMES, FALLS_GAMES, BAD_GAMES, CANYON_GAMES, FOREST_GAMES, MOUNTAIN.GAMES, SNOW.GAMES, VOLCANO.GAMES].flat().map((g) => g.id);
+  assert.equal(all.length, 30);
+  const found = new Set(OWN_SECRET);
+  const dir = new URL('../src/levels/', import.meta.url);
+  for (const f of fs.readdirSync(dir)) {
+    const m = await import(new URL(f, dir));
+    const level = m.default ?? Object.values(m).find((v) => v?.id);
+    const secret = LANES.includes(level.id) ? buildDash(level).secret : buildCourse(level).secret;
+    if (secret && Number.isFinite(secret.y)) found.add(level.id);
+  }
+  for (const id of all) assert.ok(found.has(id), `${id} has no secret ember`);
+});

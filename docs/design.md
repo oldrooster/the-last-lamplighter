@@ -790,7 +790,18 @@ into one great shape round the First Flame, which is almost out. It isn't a crea
 no villain): a heap of boiling fog taller than a house, with a cold light at its heart
 (`fogHeart` in `bossArt.js`). The arena is the crater's edge: black rock, glowing cracks, six
 columns of basalt with their fire bowls, and at the north the First Flame's old hearth, with
-Hazel kneeling by it, wrapped in fog.
+Hazel kneeling by it, wrapped in fog. The shape is many-layered: a column of boiling lumps over a skirt of
+fog rolling out across the ground, streams spiralling up round it, two arms trailing into wisps,
+and its heart a cold crystal in a shell of mist with splinters of light circling. It slumps and its
+heart dims when dazed, and grows a little smaller and thinner with every bowl lit.
+
+Hazel (`hazel()` in `finale.js`) is built like Wren and a little taller: a long moss-green skirt
+in folds with a brown apron, a cream blouse, a heather-purple knitted shawl with a fringe, round
+wire spectacles, brown eyes, rosy cheeks, silver hair in a bun with a wooden pin, the brass
+lantern key on a cord round her neck, and her own lantern, cold, set down beside her.
+
+`test/finale.test.js` checks that every one of the thirty games has a secret ember, so the third
+ending can always be reached.
 
 It fights in three `rounds` (in `bossWorld.js`, the round goes by how many bowls are lit, and
 `way()` and `has()` follow it): first crash it into the columns, with rings to jump; then carry

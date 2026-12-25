@@ -2,7 +2,7 @@
 // flat-shaded like Wren, dark and fog-wrapped with pale eyes while the fog has hold of it, its own
 // colours once it's free; its arena's floor and what walls it in; its three pillars; what it throws.
 import * as THREE from 'three';
-import { mat, glow } from './build.js';
+import { mat, glow, softDot } from './build.js';
 import { fern } from './jungle.js';
 import { firTree, spookyTree } from './build.js';
 import { cactus, deadTree } from './badlands.js';
@@ -331,31 +331,64 @@ export const ART = {
 
 /**
  * The Heart of the Fog: no creature at all, but the fog itself, gathered into a heap taller than a
- * house, lumps of it boiling over one another, two long arms of it reaching out, and in the top a
- * cold pale light, its heart. No face. Rearing, it swells up; charging, it leans; worn out or dazed,
- * it slumps into a low mound. Freed, it tears apart and streams away, and the light goes out.
+ * house. A great column of lumps boiling over one another, rolling out into a wide skirt of fog
+ * across the ground; streams of it spiralling up round the column; two long arms of it, trailing
+ * into wisps; and up in the top, its heart, a cold pale crystal in a shell of mist with splinters of
+ * cold light circling it. No face. Rearing, it swells up and its arms lift; charging, it leans;
+ * worn out or dazed it slumps into a low mound and its heart dims. Each bowl lit, it's a little
+ * smaller and thinner. Freed, it tears apart and streams away into the sky, and the light goes out.
  */
 function fogHeart() {
   const g = new THREE.Group(), body = new THREE.Group(), lumps = [], mats = [];
   g.add(body);
-  const lump = (r, x, y, z, parent = body) => {
-    const m = new THREE.MeshStandardMaterial({ color: '#8e949c', roughness: 1, flatShading: true, transparent: true, opacity: 0.92, emissive: '#1a1e24' });
-    const k = mesh(new THREE.IcosahedronGeometry(r, 1), m, x, y, z);
-    k.userData = { x, y, z, r, ph: lumps.length * 1.7 };
-    parent.add(k); lumps.push(k); mats.push(m);
+  const shades = ['#9aa0a8', '#8a9098', '#a8aeb6', '#7e848e'];
+  const fogMat = (i, o = 0.9) => { const m = new THREE.MeshStandardMaterial({ color: shades[i % 4], roughness: 1, flatShading: true, transparent: true, opacity: o, emissive: '#1c2228', depthWrite: o > 0.6 }); m.userData.o = o; mats.push(m); return m; };
+  const lump = (r, x, y, z, parent = body, o = 0.9, detail = 1) => {
+    const k = mesh(new THREE.IcosahedronGeometry(r, detail), fogMat(lumps.length, o), x, y, z);
+    k.userData = { x, y, z, r, ph: lumps.length * 1.7, sp: 0.8 + (lumps.length % 5) * 0.15 };
+    parent.add(k); lumps.push(k);
     return k;
   };
-  for (let i = 0; i < 9; i++) { const y = 0.5 + i * 0.45, r = 1.55 - i * 0.09; lump(r, Math.sin(i * 2.1) * 0.25, y, Math.cos(i * 1.7) * 0.25); }
-  const arms = [-1, 1].map((s) => { const a = new THREE.Group(); a.position.set(s * 1.1, 3.0, -0.2); body.add(a); for (let j = 0; j < 4; j++) lump(0.55 - j * 0.07, s * j * 0.45, -j * 0.35, -j * 0.35, a); return a; });
+  // The column: rings of lumps, wide at the bottom, narrowing up to the heart.
+  for (let i = 0; i < 8; i++) {
+    const y = 0.5 + i * 0.5, ring = 1.15 - i * 0.1, n = 5 - Math.floor(i / 3);
+    for (let j = 0; j < n; j++) { const a = (j / n) * Math.PI * 2 + i * 0.7; lump(0.75 - i * 0.04, Math.cos(a) * ring * 0.6, y, Math.sin(a) * ring * 0.6); }
+    lump(1.05 - i * 0.08, Math.sin(i * 2.1) * 0.15, y + 0.15, Math.cos(i * 1.7) * 0.15);
+  }
+  // Its skirt: low lumps rolling out over the ground all round.
+  const skirt = new THREE.Group(); g.add(skirt);
+  for (let j = 0; j < 12; j++) { const a = (j / 12) * Math.PI * 2, r = 1.7 + (j % 3) * 0.35; lump(0.55 + (j % 2) * 0.2, Math.cos(a) * r, 0.2, Math.sin(a) * r, skirt, 0.7); }
+  // Streams spiralling up round the column.
+  const streams = new THREE.Group(); body.add(streams);
+  for (let s = 0; s < 3; s++) for (let j = 0; j < 9; j++) {
+    const a = (s / 3) * Math.PI * 2 + j * 0.55, y = 0.4 + j * 0.45, r = 1.45 - j * 0.07;
+    lump(0.24 - j * 0.012, Math.cos(a) * r, y, Math.sin(a) * r, streams, 0.6, 0);
+  }
+  // Arms, reaching out and down, trailing into wisps.
+  const arms = [-1, 1].map((s) => {
+    const a = new THREE.Group(); a.position.set(s * 1.0, 3.2, -0.2); body.add(a);
+    for (let j = 0; j < 7; j++) lump(0.55 - j * 0.06, s * j * 0.38, -j * 0.3 + Math.sin(j) * 0.1, -j * 0.28, a, 0.9 - j * 0.07);
+    return a;
+  });
+  // The heart: a cold crystal, in a shell of pale mist, splinters of light circling.
   const head = new THREE.Group();
-  head.position.set(0, 4.0, -0.6);
+  head.position.set(0, 4.3, -0.55);
   body.add(head);
-  const heartMat = new THREE.MeshStandardMaterial({ color: FOG_EYE, emissive: FOG_EYE, emissiveIntensity: 2.6, roughness: 0.4 });
-  const core = mesh(new THREE.IcosahedronGeometry(0.42, 1), heartMat);
-  head.add(core);
-  const coldLight = new THREE.PointLight('#c8f0ff', 8, 12, 1.6);
+  const heartMat = new THREE.MeshStandardMaterial({ color: FOG_EYE, emissive: FOG_EYE, emissiveIntensity: 2.6, roughness: 0.3, flatShading: true });
+  const core = mesh(new THREE.OctahedronGeometry(0.36, 0).scale(1, 1.35, 1), heartMat);
+  const inner = mesh(new THREE.IcosahedronGeometry(0.2, 0), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+  const shell = mesh(new THREE.IcosahedronGeometry(0.62, 1), new THREE.MeshStandardMaterial({ color: '#c8e8f0', emissive: '#6a9aa8', emissiveIntensity: 0.6, transparent: true, opacity: 0.28, roughness: 0.2, flatShading: true, depthWrite: false }));
+  head.add(core, inner, shell);
+  const shards = Array.from({ length: 7 }, (_, i) => { const m = mesh(new THREE.OctahedronGeometry(0.07, 0).scale(0.6, 1.6, 0.6), heartMat); m.userData = { a: (i / 7) * Math.PI * 2, tilt: (i % 3) * 0.5 - 0.5, r: 0.85 + (i % 2) * 0.2 }; head.add(m); return m; });
+  const glowSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(220,255,250,0.9)', 'rgba(160,220,240,0)'), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
+  glowSp.scale.setScalar(2.6); head.add(glowSp);
+  const coldLight = new THREE.PointLight('#c8f0ff', 8, 14, 1.6);
   head.add(coldLight);
-  let swell = 0, lean = 0, slump = 0;
+  // Soft haze about it, so its edges never look hard.
+  const hazeMat = new THREE.SpriteMaterial({ map: softDot('rgba(200,208,216,0.55)', 'rgba(200,208,216,0)'), depthWrite: false, transparent: true });
+  const haze = Array.from({ length: 14 }, (_, i) => { const sp = new THREE.Sprite(hazeMat.clone()); sp.userData = { a: (i / 14) * Math.PI * 2, y: 0.4 + (i % 7) * 0.65, r: 1.4 + (i % 3) * 0.5 }; sp.scale.setScalar(2.4 + (i % 3)); g.add(sp); return sp; });
+
+  let swell = 0, lean = 0, slump = 0, small = 1;
   return {
     g, head,
     fogged() {},
@@ -364,23 +397,36 @@ function fogHeart() {
       swell += ((st === 'windup' ? 1 : 0) - swell) * k;
       lean += ((st === 'charge' ? 1 : 0) - lean) * k;
       slump += ((st === 'dazed' || st === 'hurt' ? 1 : 0) - slump) * Math.min(1, dt * 4);
-      body.scale.set(1 + swell * 0.12 + slump * 0.25, 1 + swell * 0.15 - slump * 0.62, 1 + swell * 0.12 + slump * 0.25);
+      small += ((1 - (s ? (s.lamps / s.bowls) * 0.28 : 0)) - small) * Math.min(1, dt * 2); // (each bowl lit, a little less of it)
+      const sx = small * (1 + swell * 0.12 + slump * 0.3), sy = small * (1 + swell * 0.16 - slump * 0.6);
+      body.scale.set(sx, sy, sx);
+      skirt.scale.setScalar(small * (1 + slump * 0.35));
       body.rotation.x = -lean * 0.35;
-      arms.forEach((a, i) => { a.rotation.x = -swell * 1.0 - lean * 0.6 + Math.sin(t * 1.6 + i) * 0.15; a.rotation.z = (i ? -1 : 1) * (0.3 + swell * 0.5); });
-      for (const l of lumps) { const u = l.userData; l.position.set(u.x + Math.sin(t * 1.3 + u.ph) * 0.12, u.y + Math.sin(t * 1.7 + u.ph) * 0.1, u.z + Math.cos(t * 1.1 + u.ph) * 0.12); l.rotation.set(t * 0.3 + u.ph, t * 0.2, 0); }
-      core.scale.setScalar(1 + Math.sin(t * 3) * 0.08 + swell * 0.3);
+      arms.forEach((a, i) => { a.rotation.x = -swell * 1.1 - lean * 0.7 + Math.sin(t * 1.6 + i) * 0.15 + slump * 0.6; a.rotation.z = (i ? -1 : 1) * (0.3 + swell * 0.6 - slump * 0.3); });
+      for (const l of lumps) { const u = l.userData; l.position.set(u.x + Math.sin(t * 1.3 * u.sp + u.ph) * 0.12, u.y + Math.sin(t * 1.7 * u.sp + u.ph) * 0.1, u.z + Math.cos(t * 1.1 * u.sp + u.ph) * 0.12); l.rotation.set(t * 0.3 + u.ph, t * 0.2 * u.sp, 0); }
+      streams.rotation.y = t * 0.45;
+      skirt.rotation.y = -t * 0.12;
+      const dim = 1 - slump * 0.6, beat = 1 + Math.sin(t * 3) * 0.08 + swell * 0.3;
+      core.scale.setScalar(beat); core.rotation.y = t * 0.8;
+      shell.rotation.set(t * 0.2, -t * 0.3, 0); shell.scale.setScalar(1 + Math.sin(t * 2.1) * 0.05);
+      for (const m of shards) { const u = m.userData, q = u.a + t * (1.2 + swell * 2); m.position.set(Math.cos(q) * u.r, Math.sin(q * 2) * 0.15 + Math.sin(q) * u.tilt * 0.5, Math.sin(q) * u.r); m.rotation.set(t, q, 0); }
+      for (const h of haze) { const u = h.userData, q = u.a + t * 0.25; h.position.set(Math.cos(q) * u.r * small, u.y * small * (1 - slump * 0.5), Math.sin(q) * u.r * small); }
       if (st === 'free') {
-        // (torn apart: every lump drifts out and up, thinning to nothing; the cold light goes out)
+        // (torn apart: every lump drifts up and away, thinning to nothing; the cold light goes out)
         const q = Math.min(1, freed / 3.5);
         for (const [i, l] of lumps.entries()) { const u = l.userData, a = u.ph * 2.3; l.position.set(u.x + Math.cos(a) * q * 2.5, u.y + q * (9 + (i % 4) * 2), u.z + Math.sin(a) * q * 2.5); }
-        for (const m of mats) m.opacity = 0.92 * (1 - q);
+        for (const m of mats) m.opacity = m.userData.o * (1 - q);
+        for (const h of haze) h.material.opacity = 0.55 * (1 - q);
         heartMat.emissiveIntensity = 2.6 * (1 - q);
         coldLight.intensity = 8 * (1 - q);
-        core.visible = q < 1;
+        glowSp.material.opacity = 1 - q;
+        head.visible = q < 1;
         g.visible = q < 1;
       } else {
-        for (const m of mats) m.opacity = 0.92;
-        heartMat.emissiveIntensity = 2.6; coldLight.intensity = 8; core.visible = true;
+        for (const m of mats) m.opacity = m.userData.o * (0.75 + small * 0.25);
+        for (const h of haze) h.material.opacity = 0.55;
+        heartMat.emissiveIntensity = 2.6 * dim * (slump > 0.5 ? 0.7 + Math.random() * 0.3 : 1);
+        coldLight.intensity = 8 * dim; glowSp.material.opacity = dim; head.visible = true; g.visible = true;
       }
     },
   };
