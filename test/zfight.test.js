@@ -81,7 +81,8 @@ test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave
     buildHighland(MOUNTAIN, { gateTo: 'snow', freedKey: 'bearFreed' });
     buildHighland(SNOW, { gateTo: 'volcano', freedKey: 'wolfFreed' });
     buildHighland(VOLCANO);
-    for (const lv of ['goatPath', 'windyRidge']) (await import('../src/hoodoos.js')).buildHoodoos(buildCourse((await import(`../src/levels/${lv}.js`)).default), 'granite');
+    for (const lv of ['windyRidge']) (await import('../src/hoodoos.js')).buildHoodoos(buildCourse((await import(`../src/levels/${lv}.js`)).default), 'granite');
+    (await import('../src/ascent.js')).buildAscent(buildCourse((await import('../src/levels/goatPath.js')).default), 'granite');
     (await import('../src/ascent.js')).buildAscent(buildCourse((await import('../src/levels/frozenFalls.js')).default), 'ice');
     (await import('../src/trailRun.js')).buildTrailRun(buildDash((await import('../src/levels/rockslide.js')).default), 'rockslide');
     (await import('../src/slope.js')).buildSlope();

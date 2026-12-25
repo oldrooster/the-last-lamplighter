@@ -126,7 +126,7 @@ const oakCourse = buildCourse(oakLevel), oakView = buildOak(oakCourse), oakSim =
 const hoodooCourse = buildCourse(hoodooLevel), hoodooView = buildHoodoos(hoodooCourse), hoodooSim = new CourseSim(hoodooCourse);
 const dwellingsCourse = buildCourse(dwellingsLevel), dwellingsView = buildDwellings(dwellingsCourse), dwellingsSim = new CourseSim(dwellingsCourse);
 // (the Mountains' climbs, drawn like the Hoodoo Hop but in granite and snow; the Frozen Falls, like the Misty Ascent but all ice)
-const goatCourse = buildCourse(goatLevel), goatView = buildHoodoos(goatCourse, 'granite'), goatSim = new CourseSim(goatCourse);
+const goatCourse = buildCourse(goatLevel), goatView = buildAscent(goatCourse, 'granite'), goatSim = new CourseSim(goatCourse);
 const ridgeCourse = buildCourse(ridgeLevel), ridgeView = buildHoodoos(ridgeCourse, 'granite'), ridgeSim = new CourseSim(ridgeCourse);
 const icefallCourse = buildCourse(icefallLevel), icefallView = buildAscent(icefallCourse, 'ice'), icefallSim = new CourseSim(icefallCourse);
 const lakeView = buildLake(), lakeSim = new LakeSim();
@@ -151,7 +151,7 @@ const PATHS = {
   oak: { level: oakLevel, course: oakCourse, view: oakView, sim: oakSim, cam: { up: 3.6, back: 15 }, start: 'Up the hollow oak, to the light!' },
   hoodoos: { level: hoodooLevel, course: hoodooCourse, view: hoodooView, sim: hoodooSim, cam: { up: 4.6, back: 8.4 }, start: 'Across the hoodoos!' },
   dwellings: { level: dwellingsLevel, course: dwellingsCourse, view: dwellingsView, sim: dwellingsSim, cam: { up: 4.4, back: 8.2 }, start: 'Up to the top of the cliff!' },
-  goat: { level: goatLevel, course: goatCourse, view: goatView, sim: goatSim, cam: { up: 4.4, back: 8.2 }, start: 'Up the goat path!' },
+  goat: { level: goatLevel, course: goatCourse, view: goatView, sim: goatSim, cam: { up: 3.6, back: 15 }, start: 'Up the goat path!' },
   ridge: { level: ridgeLevel, course: ridgeCourse, view: ridgeView, sim: ridgeSim, cam: { up: 4.6, back: 8.4 }, start: 'Along the ridge!' },
   icefall: { level: icefallLevel, course: icefallCourse, view: icefallView, sim: icefallSim, cam: { up: 3.6, back: 15 }, start: 'Up the frozen falls!' },
 };
@@ -1281,7 +1281,7 @@ function openCard(id) {
   input.reset();
   $('c-title').textContent = level.name;
   $('c-go').textContent = PLAY[id].go;
-  $('c-blurb').textContent = level.blurb + (id === 'ascent' || id === 'oak' ? (input.touch ? ' Move left and right to run along the ledges.' : ' Left and right (A, D or the arrows) run her along the ledges.')
+  $('c-blurb').textContent = level.blurb + (id === 'ascent' || id === 'oak' || id === 'goat' || id === 'icefall' ? (input.touch ? ' Move left and right to run along the ledges.' : ' Left and right (A, D or the arrows) run her along the ledges.')
     : id === 'vines' ? (input.touch
     ? ' Move left and right to run. Tap Jump at a vine to grab it, and again to let go.'
     : ' Left and right (A, D or the arrows) to run. Space at a vine to grab it, and again to let go.')
@@ -1514,6 +1514,12 @@ function finishRun() {
     // The light floods the canopy, and the fog leaves the monkeys.
     PATHS[game].sim.free();
     setTimeout(() => { sfx.chatter(); toast('<b>The fog lifts</b>The light floods the canopy. Fog streams out of the monkeys… and they blink, shake themselves, and chatter happily. Just monkeys again!', 4.5); }, 900);
+    return setTimeout(() => showResults(result), 5200);
+  }
+  if (game === 'goat') {
+    // The shepherds' lantern lit: and the fog leaves the goats.
+    PATHS[game].sim.free();
+    setTimeout(() => toast('<b>The fog lifts</b>Fog streams off the goats… they shake their beards, and go back to nibbling the moss on the ledges.', 4.5), 900);
     return setTimeout(() => showResults(result), 5200);
   }
   setTimeout(() => showResults(result), 1300);

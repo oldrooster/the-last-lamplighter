@@ -14,7 +14,7 @@ import icefall from '../src/levels/frozenFalls.js';
 import rockslide from '../src/levels/rockslide.js';
 import chase from '../src/levels/fogChase.js';
 
-for (const [lvl, boots] of [[goat, false], [ridge, false], [icefall, true]]) {
+for (const [lvl, boots] of [[goat, true], [ridge, false], [icefall, true]]) {
   test(`${lvl.name}: a careful bot climbs it all, well inside the target`, () => {
     const r = botRun(lvl, 300, { boots });
     assert.ok(r.finished, JSON.stringify(r));
@@ -26,9 +26,22 @@ for (const [lvl, boots] of [[goat, false], [ridge, false], [icefall, true]]) {
     // (high above the way, near where it is: up the ledges; on the side-on climb, round a column and up)
     const way = c.spine.filter((p) => Math.hypot(p.x - c.secret.x, p.z - c.secret.z) < 8 && Math.abs(p.y - c.secret.y) < 20);
     if (!lvl.side) assert.ok(way.length && c.secret.y - 1 - Math.min(...way.map((p) => p.y)) > 7, 'the secret is high up');
-    else assert.ok(c.secret.behindWater, 'round the far side of a column, behind a curtain of ice');
+    else assert.ok(c.secret.behindWater, 'round the far side of a column, out of sight');
   });
 }
+test('the Goat Path: fog goats pace its ledges, and one butts her back the way she came', async () => {
+  const { CourseSim } = await import('../src/course.js'), { Body } = await import('../src/physics.js');
+  const c = buildCourse(goat), sim = new CourseSim(c);
+  assert.ok(c.monkeys.filter((m) => m.kind === 'prowl').length >= 4, 'goats');
+  const m = c.monkeys[0], at = sim.monkeyOf(m), b = new Body();
+  b.place(at.x, at.y + 0.05, at.z);
+  const hit = sim.hazardAt(b);
+  assert.ok(hit, 'touching a goat');
+  const [bx, bz] = [Math.sin(m.f.yaw), Math.cos(m.f.yaw)];
+  assert.ok(hit.dx * bx + hit.dz * bz > 0.9, 'knocked back down the way she came');
+  b.place(at.x, at.y + 1.2, at.z);
+  assert.ok(!sim.hazardAt(b), 'jumping over it');
+});
 test('the Windy Ridge has gusts all along it, and the Frozen Falls snow blowing off its top', () => {
   assert.ok(buildCourse(ridge).sprays.length >= 3, `${buildCourse(ridge).sprays.length}`);
   assert.ok(buildCourse(icefall).sprays.length >= 3, `${buildCourse(icefall).sprays.length}`);

@@ -725,8 +725,13 @@ still needs its embers in the bowl too. The Volcano has no games yet: it is wher
 
 ### The Mountains' games
 
-- **The Goat Path** (`levels/goatPath.js`): a course up granite stacks and narrow ledges, with
-  falling rocks and crumbling ledges. Drawn by `hoodoos.js` in its `granite` look.
+- **The Goat Path** (`levels/goatPath.js`): seen from the side, a zig-zag climb up a granite
+  mountain face, like the Misty Ascent: ledges, loose scree that slides away, stones bouncing down,
+  switchback columns for the Boots, and fog goats pacing the ledges (the course engine's prowlers,
+  `monkeys` on a path piece): touch one and it butts her back the way she came, so jump them. Once
+  the shepherds' lantern is lit, the fog leaves the goats. The secret is round the back of a column
+  and up three more ledges. Drawn by `ascent.js` in its `granite` look (no water: the mountain itself
+  behind).
 - **The Rockslide** (`levels/rockslide.js`): a three-lane run down a pass with the slide coming
   down behind her (the chaser). Drawn by `trailRun.js`.
 - **The Windy Ridge** (`levels/windyRidge.js`): a course along a knife-edge ridge between two

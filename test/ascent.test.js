@@ -7,6 +7,8 @@ import { buildCourse, CourseSim, CRUMBLE, gustAt } from '../src/course.js';
 import { GUST } from '../src/bridges.js';
 import { Body, MOVE, toWorld, toLocal, turn } from '../src/physics.js';
 import level from '../src/levels/mistyAscent.js';
+const LEVEL = level;
+import goat from '../src/levels/goatPath.js';
 
 const DT = 1 / 120;
 const c = buildCourse(level);
@@ -14,36 +16,10 @@ const frame = (s) => ({ x: s.o[0], z: s.o[1], yaw: s.yaw });
 const middle = (s) => toWorld(frame(s), (s.min[0] + s.max[0]) / 2, (s.min[2] + s.max[2]) / 2);
 const standOn = (s) => { const b = new Body(), [x, z] = middle(s); b.place(x, s.max[1] + 0.05, z); return b; };
 
-test('the climb zig-zags a long way up, a fair stair at a time, with lots of double jumps', () => {
-  assert.ok(c.finish.y > 35, `the top is only ${c.finish.y} m up`);
-  for (const p of level.pieces.filter((q) => 'ledges' in q)) {
-    assert.ok((p.rise ?? 1) <= (p.high ? 3.4 : 1.3) && (p.gap ?? 1) <= 1.6, JSON.stringify(p));
-  }
-  assert.ok(c.side && c.zig, 'it is seen from the side, and zig-zags');
-  const turns = level.pieces.filter((q) => 'turnback' in q).length, high = level.pieces.filter((q) => q.high).length;
-  assert.ok(turns >= 5 && turns % 2 === 0, `${turns} switchbacks (an even number: the top runs the same way as the foot)`);
-  assert.ok(turns + high >= 8, 'lots of double jumps');
-  // Every stretch runs back over the one below it: the climb stays within one width of cliff.
-  const zs = c.spine.map((p) => p.z);
-  assert.ok(Math.max(...zs) - Math.min(...zs) < 40, `the climb wanders ${Math.max(...zs) - Math.min(...zs)} m along the cliff`);
-});
-
 /** A solid's top, and where it covers along the cliff (world z), across the path. */
 const span = (s) => { const [, z0] = toWorld(frame(s), 0, s.min[2]), [, z1] = toWorld(frame(s), 0, s.max[2]); return [Math.min(z0, z1), Math.max(z0, z1)]; };
-test('each stretch leaves room under it for Wren on the one below', () => {
-  const rock = c.solids.filter((s) => s.kind === 'box' && !s.hidden);
-  for (const a of rock) for (const b of rock) {
-    if (a === b || b.max[1] <= a.max[1]) continue;
-    const [a0, a1] = span(a), [b0, b1] = span(b);
-    if (Math.min(a1, b1) - Math.max(a0, b0) < 0.3) continue; // (not one above the other)
-    const room = b.min[1] - a.max[1];
-    if (room <= 0) continue; // (a column standing on the stretch below, or a ledge stepping up)
-    assert.ok(room >= 2.4, `only ${room.toFixed(2)} m between a stretch at ${a.max[1].toFixed(1)} m and one above it at ${b.max[1].toFixed(1)} m`);
-  }
-});
-
 /** Runs along the stretch ending at `from` towards `to`, jumping (twice, if `double`). Lands on top of `to`? */
-function springUp(from, to, double) {
+function springUp(c, from, to, double) {
   MOVE.airJumps = double ? 1 : 0;
   const f = frame(from), [fx, fz] = turn(f.yaw, 0, -1), b = new Body(), [sx, sz] = toWorld(f, 0, from.min[2] + 1.2);
   b.place(sx, from.max[1] + 0.05, sz);
@@ -60,13 +36,42 @@ function springUp(from, to, double) {
   MOVE.airJumps = 0;
   return b.grounded && Math.abs(b.pos.y - to.max[1]) < 0.12;
 }
-test('each switchback column takes the Boots’ double jump: one jump falls short', () => {
-  assert.ok(c.turns.length >= 6, `${c.turns.length} columns`);
-  for (const { col, before } of c.turns) {
-    assert.equal(springUp(before, col, false), false, `the column at ${col.max[1].toFixed(1)} m can be reached with one jump`);
-    assert.equal(springUp(before, col, true), true, `the column at ${col.max[1].toFixed(1)} m can't be reached with two`);
-  }
-});
+for (const level of [LEVEL, goat]) {
+  const c = buildCourse(level);
+  test(`${level.name}: the climb zig-zags a long way up, a fair stair at a time, with lots of double jumps`, () => {
+    assert.ok(c.finish.y > 35, `the top is only ${c.finish.y} m up`);
+    for (const p of level.pieces.filter((q) => 'ledges' in q)) {
+      assert.ok((p.rise ?? 1) <= (p.high ? 3.4 : 1.3) && (p.gap ?? 1) <= 1.6, JSON.stringify(p));
+    }
+    assert.ok(c.side && c.zig, 'it is seen from the side, and zig-zags');
+    const turns = level.pieces.filter((q) => 'turnback' in q).length, high = level.pieces.filter((q) => q.high).length;
+    assert.ok(turns >= 5 && turns % 2 === 0, `${turns} switchbacks (an even number: the top runs the same way as the foot)`);
+    assert.ok(turns + high >= 8, 'lots of double jumps');
+    // Every stretch runs back over the one below it: the climb stays within one width of cliff.
+    const zs = c.spine.map((p) => p.z);
+    assert.ok(Math.max(...zs) - Math.min(...zs) < 40, `the climb wanders ${Math.max(...zs) - Math.min(...zs)} m along the cliff`);
+  });
+
+  test(`${level.name}: each stretch leaves room under it for Wren on the one below`, () => {
+    const rock = c.solids.filter((s) => s.kind === 'box' && !s.hidden);
+    for (const a of rock) for (const b of rock) {
+      if (a === b || b.max[1] <= a.max[1]) continue;
+      const [a0, a1] = span(a), [b0, b1] = span(b);
+      if (Math.min(a1, b1) - Math.max(a0, b0) < 0.3) continue; // (not one above the other)
+      const room = b.min[1] - a.max[1];
+      if (room <= 0) continue; // (a column standing on the stretch below, or a ledge stepping up)
+      assert.ok(room >= 2.4, `only ${room.toFixed(2)} m between a stretch at ${a.max[1].toFixed(1)} m and one above it at ${b.max[1].toFixed(1)} m`);
+    }
+  });
+
+  test(`${level.name}: each switchback column takes the Boots’ double jump: one jump falls short`, () => {
+    assert.ok(c.turns.length >= 6, `${c.turns.length} columns`);
+    for (const { col, before } of c.turns) {
+      assert.equal(springUp(c, before, col, false), false, `the column at ${col.max[1].toFixed(1)} m can be reached with one jump`);
+      assert.equal(springUp(c, before, col, true), true, `the column at ${col.max[1].toFixed(1)} m can't be reached with two`);
+    }
+  });
+}
 
 test('a mossy ledge crumbles soon after she lands on it, and comes back later', () => {
   const s = c.solids.find((q) => q.look === 'moss'), sim = new CourseSim(c), b = standOn(s);
