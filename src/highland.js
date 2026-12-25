@@ -10,6 +10,7 @@ import { archway, greatLantern, groundHeight, buildGate } from './meadow.js';
 import { nearLine } from './jungleWorld.js';
 import { landGround, cliffRing, motes } from './landView.js';
 import { smooth, HIGH_GROUND, BAD_GROUND, MOUNTAIN_NECK, LINKS, FALLS_O, FALLS_R, BAD_O, BAD_R, CANYON_O, CANYON_R, FOREST_O, FOREST_R, MOUNTAIN_O, MOUNTAIN_R, SNOW_O, SNOW_R, VOLCANO_O, VOLCANO_R } from './outlands.js';
+import { firstFlame, hazel } from './finale.js';
 const OTHER_LANDS = [[FALLS_O, FALLS_R], [BAD_O, BAD_R], [CANYON_O, CANYON_R], [FOREST_O, FOREST_R], [MOUNTAIN_O, MOUNTAIN_R], [SNOW_O, SNOW_R], [VOLCANO_O, VOLCANO_R]];
 
 const tilt = (x, z, i) => ((Math.abs(Math.sin(x * 12.9898 + z * 78.233 + i * 37.719) * 43758.5453) % 1) - 0.5) * 0.1;
@@ -69,6 +70,9 @@ const THEMES = {
 };
 
 /** Draws land `L` (from highWorld.js), `gateTo` the id of the land its way on leads to. */
+/** Where Hazel stands on the Volcano's tor, by the First Flame (from the tor's middle). */
+export const HAZEL_AT = { x: 2.3, z: 1.2 };
+
 export function buildHighland(L, { gateTo = null, freedKey = null } = {}) {
   const T = THEMES[L.id], { O, R, BASE, TOR, TOR_TOP } = L;
   const scene = new THREE.Group();
@@ -178,7 +182,21 @@ export function buildHighland(L, { gateTo = null, freedKey = null } = {}) {
   glowLight.position.set(TOR.x, TOR_TOP + 6.4, TOR.z);
   scene.add(glowLight);
   updates.push((t) => { if (lit.visible) lit.userData.flicker(t); });
-  solids.push({ kind: 'cyl', x: TOR.x, z: TOR.z, r: 0.6, bottom: TOR_TOP - 1, top: TOR_TOP + 8 });
+  // (the Volcano: no great lantern on its tor, but the First Flame's old hearth, all but out; and,
+  // once the fog has let her go, Grandma Hazel beside it)
+  let first = null, gran = null;
+  if (L.id === 'volcano') {
+    dark.visible = lit.visible = false;
+    first = firstFlame(); gran = hazel();
+    first.g.position.set(TOR.x, TOR_TOP, TOR.z);
+    gran.g.position.set(TOR.x + HAZEL_AT.x, TOR_TOP, TOR.z + HAZEL_AT.z);
+    gran.g.rotation.y = Math.atan2(HAZEL_AT.x, HAZEL_AT.z); // (facing the flame)
+    gran.fog(0); gran.g.visible = false;
+    scene.add(first.g, gran.g);
+    updates.push((t) => { first.update(t); if (gran.g.visible) gran.update(t); });
+    solids.push({ kind: 'cyl', x: TOR.x, z: TOR.z, r: 1.6, bottom: TOR_TOP - 1, top: TOR_TOP + 0.8 });
+  }
+  if (L.id !== 'volcano') solids.push({ kind: 'cyl', x: TOR.x, z: TOR.z, r: 0.6, bottom: TOR_TOP - 1, top: TOR_TOP + 8 });
 
   // --- Trees, and each land's own things -----------------------------------------------------------
   const plants = new Batch(), placed = [];
@@ -298,6 +316,7 @@ export function buildHighland(L, { gateTo = null, freedKey = null } = {}) {
   }
 
   return {
+    first, hazel: gran,
     root: scene,
     world: { solids, groundAt: groundHeight },
     coins,
@@ -313,6 +332,11 @@ export function buildHighland(L, { gateTo = null, freedKey = null } = {}) {
       const freed = !freedKey || !!save[freedKey];
       for (const en of entrances) en.set(save.embers[en.game.id] ?? {}, !!save.embers[en.game.id]?.finish);
       const all = L.GAMES.length > 0 && L.GAMES.every((g) => save.embers[g.id]?.finish) && freed;
+      if (first) {
+        first.size(freed ? 1 : 0.06);
+        gran.g.visible = freed;
+        return;
+      }
       lit.visible = all;
       dark.visible = !all;
       glowLight.intensity = all ? 60 : 0;

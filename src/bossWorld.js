@@ -26,7 +26,8 @@
 //           it, a little at a time; move while it's looking, or go near it, and it comes for her
 //   flare   only one bowl at a time is warm, glowing, and the warm one moves on every few seconds:
 //           light the warm one
-// Later bosses have more bowls (`bowls`), and some two ways at once.
+// Later bosses have more bowls (`bowls`), and some two ways at once. The last of all fights in
+// `rounds`: each round its own ways and attacks, the next round once enough bowls are lit.
 
 export const LOCK = 0.3; // the last part of a wind-up: it has picked its line and won't turn
 export const CHARGE_MAX = 3; // seconds, at most, then it pulls up anyway
@@ -100,7 +101,9 @@ export class BossSim {
     this.kindle = this.a.pillars.map(() => 0); // (sneak) how far along each bowl is
     this.calm();
   }
-  way(w) { return this.a.ways.includes(w); }
+  /** The round it's in (a boss that fights in rounds), by how many bowls are lit. */
+  get round() { const r = this.a.rounds; return r ? r[Math.min(r.length - 1, Math.floor((this.lamps * r.length) / this.bowls))] : null; }
+  way(w) { return (this.round?.ways ?? this.a.ways).includes(w); }
   /** Back to prowling, nothing in the air: at the start, and after she has lost all her hearts. */
   calm() {
     this.state = 'prowl'; // 'prowl' | 'windup' | 'charge' | 'skid' | 'dazed' | 'hurt' | 'free'
@@ -130,7 +133,7 @@ export class BossSim {
   get lamps() { return this.lit.filter(Boolean).length; }
   get phase() { return this.a.phases[Math.min(this.a.phases.length - 1, Math.floor((this.lamps * 3) / this.bowls))]; }
   get free() { return this.state === 'free'; }
-  has(attack) { return this.a.attacks.includes(attack); }
+  has(attack) { return (this.round?.attacks ?? this.a.attacks).includes(attack); }
   /** How high it is off the ground (a flier circles high, and comes down to charge and when dazed). */
   get y() {
     if (!this.has('fly')) return 0;
@@ -306,7 +309,7 @@ export class BossSim {
   }
   /** Its throws, stamps and bursts, while it prowls. True if nothing more this step. */
   #attack(dt, p, d, ev) {
-    const a = this.a, ph = this.phase, kinds = a.attacks.filter((k) => k === 'throw' || k === 'wave' || k === 'strike');
+    const a = this.a, ph = this.phase, kinds = (this.round?.attacks ?? a.attacks).filter((k) => k === 'throw' || k === 'wave' || k === 'strike');
     if (!kinds.length || (this.attackIn -= dt * (this.carrying ? 0.5 : 1)) > 0) return false; // (slower while she carries a coal)
     this.attackIn = ph.every;
     const kind = kinds[this.next++ % kinds.length];

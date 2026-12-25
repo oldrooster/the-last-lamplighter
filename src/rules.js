@@ -115,3 +115,20 @@ export function emberCount(save) {
 }
 
 export const canOpenGate = (save) => emberCount(save) >= GATE_EMBERS;
+
+/**
+ * How Wren is getting on, land by land, for Hazel to look over by the First Flame. `lands` is
+ * [[name, games]]. Each game has three embers (finish, fast, coins) and a secret one.
+ */
+export function tally(save, lands) {
+  const rows = lands.map(([name, games]) => ({
+    name,
+    embers: games.reduce((n, g) => n + TASKS.filter((t) => save.embers[g.id]?.[t]).length, 0),
+    of: games.length * TASKS.length,
+    secrets: games.filter((g) => save.embers[g.id]?.secret).length,
+    ofSecrets: games.length,
+  }));
+  const sum = (k) => rows.reduce((n, r) => n + r[k], 0);
+  const all = { embers: sum('embers'), of: sum('of'), secrets: sum('secrets'), ofSecrets: sum('ofSecrets') };
+  return { rows, ...all, allEmbers: all.embers === all.of, allSecrets: all.secrets === all.ofSecrets };
+}

@@ -79,6 +79,23 @@ export const BOSSES = {
     freed: 'It streams off the wolf in rags and is gone. The wolf sits, tall and calm, and turns its head to the north, towards the smoke on the horizon.',
     gift: 'It noses something across the ice to her: a silver locket on a chain. Inside, a tiny picture: Wren, aged six, gap-toothed and grinning. Grandma Hazel’s. She’s close now.',
   },
+  // The last of all: not a creature, but the fog itself, gathered at the crater's edge round the
+  // dying First Flame. It fights in three rounds, each with ways from the fights before.
+  heart: {
+    zone: 'volcano', name: 'The Heart of the Fog', level: 7, attacks: ['wave', 'throw', 'strike', 'twice'], ways: ['crash', 'carry', 'stomp', 'flare'], bowls: 6, last: true,
+    rounds: [
+      { ways: ['crash'], attacks: ['wave'] },
+      { ways: ['carry', 'stomp'], attacks: ['throw'] },
+      { ways: ['flare', 'crash'], attacks: ['twice', 'strike'] },
+    ],
+    body: { r: 1.6, high: 4.2, keep: 6 },
+    pillar: { r: 1.0, high: 4.4, ring: 8.4 },
+    R: 14,
+    blurb: 'At the top of the world, on the edge of the crater, the fog is thickest of all. It has gathered into something taller than a house, with a cold light at its heart, and it moves as if it means to. Behind it, at the crater’s edge, an old stone hearth, and a flame so small it’s hardly there. And someone kneeling beside it. Six columns of black rock stand round the edge, their fire bowls cold.',
+    go: 'Step up onto the crater’s edge',
+    freed: 'The great shape of fog tears apart, and streams away into the cold sky.',
+    gift: '',
+  },
 };
 for (const [id, b] of Object.entries(BOSSES)) Object.assign(b, { id, phases: phases(b.level), freedKey: `${id}Freed` });
 

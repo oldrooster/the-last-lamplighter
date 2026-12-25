@@ -27,7 +27,7 @@ test('every arena: pillars well apart and inside it, bowls clear of the rim, and
 });
 
 test('a throw lands where she stood: stay, and it hits; step away, and it misses', () => {
-  for (const def of ALL.filter((d) => d.attacks.includes('throw'))) {
+  for (const def of ALL.filter((d) => d.attacks.includes('throw') && !d.rounds)) {
     const kinds = def.attacks.filter((k) => ['throw', 'wave', 'strike'].includes(k));
     const sim = new BossSim(def), here = at(0, 8);
     sim.attackIn = 0; sim.next = kinds.indexOf('throw'); sim.coalNext = 1; // (an ordinary throw, not a coal)
@@ -62,7 +62,7 @@ test('a ring rolls out from a stamp: on the ground it hits her, in the air it pa
 });
 
 test('a strike bursts up where she was, after a warning: move, and it misses', () => {
-  for (const def of ALL.filter((d) => d.attacks.includes('strike'))) {
+  for (const def of ALL.filter((d) => d.attacks.includes('strike') && !d.rounds)) {
     const kinds = def.attacks.filter((k) => ['throw', 'wave', 'strike'].includes(k));
     const sim = new BossSim(def);
     sim.next = kinds.indexOf('strike');
@@ -228,3 +228,17 @@ for (const def of ALL) {
     console.log(`  bot freed ${def.name} in ${r.t.toFixed(1)} s, hit ${r.hits} times`);
   });
 }
+
+test('the last boss fights in rounds: each with its own ways and attacks, the next once enough bowls are lit', () => {
+  const def = ALL.find((d) => d.rounds), sim = new BossSim(def);
+  assert.equal(def.zone, 'volcano');
+  assert.ok(def.bowls > Math.max(...ALL.filter((d) => d !== def).map((d) => d.bowls)), 'more bowls than any other fight');
+  const seen = [];
+  for (let n = 0; n < def.bowls; n++) {
+    sim.lit = sim.lit.map((_, k) => k < n);
+    seen.push(sim.round);
+    assert.ok(sim.round.ways.every((w) => sim.way(w)) && sim.round.attacks.every((k) => sim.has(k)));
+  }
+  assert.equal(new Set(seen).size, def.rounds.length, 'every round comes');
+  assert.ok(!sim.way('sneak'));
+});

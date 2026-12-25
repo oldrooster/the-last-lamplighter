@@ -22,7 +22,8 @@ import { buildFogRun } from './fogRun.js';
 import { buildCourse, CourseSim, nearestOnPath, lavaY } from './course.js';
 import { buildWood } from './wood.js';
 import { buildMill } from './mill.js';
-import { Follower } from './flicker.js';
+import { Follower, FLICKER_SIZE } from './flicker.js';
+import { glow, softDot } from './build.js';
 import { buildFen } from './fen.js';
 import { buildJungle } from './jungle.js';
 import { JUNGLE_O, R as JUNGLE_R, SEAM_X as JUNGLE_SEAM_X, ARRIVE as JUNGLE_ARRIVE, JUNGLE_GAMES, keepInJungle, TEMPLE as JUNGLE_TEMPLE } from './jungleWorld.js';
@@ -34,7 +35,7 @@ import { EXITS, LINKS, OUT as LAND_OUT, BACK as LAND_BACK, onPath, fromJungleMid
 import { buildCanyon } from './canyon.js';
 import { CANYON_O, R as CANYON_R, ARRIVE as CANYON_ARRIVE, BROOCH, CANYON_GAMES, WATER as CANYON_WATER, keepInCanyon, inStream, SPIRE, SPIRE_TOP } from './canyonWorld.js';
 import { buildForest } from './forest.js';
-import { buildHighland } from './highland.js';
+import { buildHighland, HAZEL_AT } from './highland.js';
 import goatLevel from './levels/goatPath.js';
 import ridgeLevel from './levels/windyRidge.js';
 import icefallLevel from './levels/frozenFalls.js';
@@ -87,7 +88,7 @@ import { buildTempleView } from './temple.js';
 import { buildGrotto, GrottoSim } from './grottoWorld.js';
 import { buildGrottoView } from './grotto.js';
 import { bridgesView } from './canopyBridges.js';
-import { maxHearts, secretCount, HEART_DOOR, TASKS, GATE_EMBERS, WEST_EMBERS, FALLS_EMBERS, BAD_EMBERS, CANYON_EMBERS, FOREST_EMBERS, MOUNTAIN_EMBERS, SNOW_EMBERS, VOLCANO_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave } from './rules.js';
+import { maxHearts, secretCount, HEART_DOOR, TASKS, GATE_EMBERS, WEST_EMBERS, FALLS_EMBERS, BAD_EMBERS, CANYON_EMBERS, FOREST_EMBERS, MOUNTAIN_EMBERS, SNOW_EMBERS, VOLCANO_EMBERS, loadSave, writeSave, recordRun, emberCount, canOpenGate, formatTime, freshSave, tally } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const smooth = (v) => v * v * (3 - 2 * v);
@@ -179,7 +180,7 @@ let jungleLook = jungle.setTime(true);
 // And on from the Badlands, the Echoing Canyon; and on from the canyon, the Gloomwood.
 const falls = buildFalls(), badlands = buildBadlands(), canyon = buildCanyon(), forest = buildForest();
 // (and north of the canyon: the Mountains, the Snowfields, the Volcano)
-const mountain = buildHighland(MOUNTAIN, { gateTo: 'snow', freedKey: 'bearFreed' }), snowfield = buildHighland(SNOW, { gateTo: 'volcano', freedKey: 'wolfFreed' }), volcano = buildHighland(VOLCANO);
+const mountain = buildHighland(MOUNTAIN, { gateTo: 'snow', freedKey: 'bearFreed' }), snowfield = buildHighland(SNOW, { gateTo: 'volcano', freedKey: 'wolfFreed' }), volcano = buildHighland(VOLCANO, { freedKey: 'heartFreed' });
 const HIGH = { mountain, snow: snowfield, volcano };
 for (const l of [falls, badlands, canyon, forest, mountain, snowfield, volcano]) { meadow.scene.add(l.root); Object.assign(l, { scene: meadow.scene, sun: meadow.sun }); }
 let fallsLook = falls.setTime(true), badLook = badlands.setTime(true), canyonLook = canyon.setTime(true), forestLook = forest.setTime(true);
@@ -222,6 +223,7 @@ const guide = new Guide();
 const wispLevel = { id: 'wisp', name: 'The Wisp Chase', blurb: 'A will-o\'-wisp darts away across the marsh. Catch up with it, island after island, and it will lead you to the lantern. Mind the deep water!', parTime: WISP_PAR };
 const bellLevel = { id: 'bell', name: 'The Sunken Bell Tower', blurb: 'The tower is flooded to the doorway. Ring its bells to bring the water up, float up with it, and climb to the lantern in the belfry.', parTime: BELL_PAR };
 const flicker = new Follower(); // once freed from the mill, she follows Wren everywhere
+if (save.flickerBright) flicker.mesh.scale.setScalar(FLICKER_SIZE * 1.6); // (she's been into the First Flame)
 const dash = buildDash(caveLevel);
 const cave = buildCave(dash);
 const dashSim = new DashSim(dash);
@@ -885,7 +887,7 @@ const LANDS = {
   snow: { view: snowfield, bossAt: { x: SNOW.TOR.x, z: SNOW.TOR.z, y: SNOW.TOR_TOP }, O: SNOW.O, r: SNOW.R, games: SNOW.GAMES, keepIn: SNOW.keepIn, coinsKey: 'snowCoins', arrive: SNOW.ARRIVE, seen: 'seenSnow', parent: 'mountain', afterParent: true, link: LINKS.snow, onward: ['volcano'],
     name: 'The Snowfields', first: 'Snow, deep and white and still, as far as she can see. Her breath hangs in the air. Somewhere a long way off, a wolf is howling.',
     open: 'Beyond it, the way climbs on, and snow blows down it.', embers: SNOW_EMBERS, openKey: 'snowOpen', blocked: 'The way up is buried in snow… for now.' },
-  volcano: { view: volcano, O: VOLCANO.O, r: VOLCANO.R, games: VOLCANO.GAMES, keepIn: VOLCANO.keepIn, coinsKey: 'volcanoCoins', arrive: VOLCANO.ARRIVE, seen: 'seenVolcano', parent: 'snow', afterParent: true, link: LINKS.volcano,
+  volcano: { view: volcano, bossAt: { x: VOLCANO.TOR.x, z: VOLCANO.TOR.z, y: VOLCANO.TOR_TOP }, O: VOLCANO.O, r: VOLCANO.R, games: VOLCANO.GAMES, keepIn: VOLCANO.keepIn, coinsKey: 'volcanoCoins', arrive: VOLCANO.ARRIVE, seen: 'seenVolcano', parent: 'snow', afterParent: true, link: LINKS.volcano,
     name: 'The Volcano', first: 'The snow ends. The ground is black, and warm under her boots. And over the rim to the north, the fog is pouring in, thick as milk, from somewhere further still.',
     open: 'Beyond it, the snow gives way to black rock, and a warm wind blows down from above.', embers: VOLCANO_EMBERS, openKey: 'volcanoOpen', blocked: 'The way on is sealed with ice… for now.' },
 };
@@ -1084,8 +1086,11 @@ function playLand(dt) {
   // Up by the land's dark great lantern, its games all won: the fog has gathered there, round its boss.
   const boss = bossOf(place);
   if (boss && l.bossAt && !save[boss.freedKey] && l.games.every((g) => save.embers[g.id]?.finish) && Math.hypot(lp.x - l.bossAt.x, lp.z - l.bossAt.z) < 3 && body.pos.y > l.bossAt.y - 1) here = boss.id;
+  // (afterwards, on the Volcano's tor: Hazel, by the First Flame)
+  if (place === 'volcano' && save.heartFreed && Math.hypot(lp.x - VOLCANO.TOR.x - HAZEL_AT.x, lp.z - VOLCANO.TOR.z - HAZEL_AT.z) < 2 && body.pos.y > VOLCANO.TOR_TOP - 1) here = 'hazel';
   if (here !== nearLand) {
     nearLand = here;
+    if (here === 'hazel') return openHazel();
     if (here && BOSS[here]) return openCard(here);
     const g = l.games.find((x) => x.id === here);
     if (g) { if (g.ready) openCard(g.id); else toast(`<b>${g.name}</b>Coming soon. ${l.blocked}`, 3.5); }
@@ -2723,6 +2728,7 @@ function bossHurt(id, push) {
 }
 function playBoss(dt) {
   const id = place, { sim, view } = BOSS[id], R = sim.a.R;
+  if (finale) return playFinale(dt);
   const [lx, ly] = input.takeLook();
   cam.yaw -= lx;
   cam.pitch = Math.min(1.15, Math.max(0.1, cam.pitch + ly));
@@ -2767,6 +2773,7 @@ function playBoss(dt) {
 /** The third bowl: the fog lets go, and the creature gives back something of Hazel's. */
 function bossFreed(id) {
   const { def, view } = BOSS[id];
+  if (def.last) return startFinale();
   run.over = true;
   save[def.freedKey] = true;
   persist();
@@ -2776,6 +2783,179 @@ function bossFreed(id) {
   setTimeout(() => { sfx.swish(); toast(`<b>A gift</b>${def.gift}`, 8); }, 7000);
   setTimeout(() => fade(() => backToMeadow()), 14500);
 }
+
+// --- The ending ---------------------------------------------------------------------------------
+// The last bowl lit at the crater's edge: the fog lets Hazel go, every ember Wren carries goes into
+// the First Flame, Flicker flies into it and comes back bigger and brighter, and a wave of light
+// rolls south over the whole world. Then morning. It plays in the boss's arena, as a little film.
+const STORY_LANDS = () => [['The Meadow', GAMES], ['The Swamp', FEN_GAMES], ['The Jungle', JUNGLE_GAMES], ['The Misty Falls', FALLS_GAMES], ['The Badlands', BAD_GAMES], ['The Echoing Canyon', CANYON_GAMES], ['The Gloomwood', FOREST_GAMES], ['The Mountains', MOUNTAIN.GAMES], ['The Snowfields', SNOW.GAMES], ['The Volcano', VOLCANO.GAMES]];
+let finale = null; // { t, done: Set, motes: [...], wave } while the ending plays
+const FINALE_BEATS = [
+  [0.8, () => toast('<b>The fog lets go</b>The great shape of fog tears apart, and streams away into the sky. The cold light in its heart flickers, and goes out.', 5.5)],
+  [7, () => toast('<b>Grandma Hazel</b>The fog slips off her shoulders like an old shawl. She lifts her head, and blinks, and looks across at Wren. “Wren? My Wren? Oh, love. You came all this way.”', 6.5)],
+  [14, () => toast('“The First Flame,” Hazel says. “It lit every lantern there ever was. When it began to fail, the fog came down from the north. I’ve kept it alive as long as I could.”', 6.5)],
+  [21, () => { toast('Wren lifts her lantern. Every ember she has found, from the Meadow to the snow, rises out of it, one after another, and drifts into the hearth.', 6); sfx.swish(); }],
+  [28, () => { toast('And then Flicker leaves her side, and flies straight into the flame.', 4.5); sfx.swish(); }],
+  [33, () => { toast('<b>The First Flame</b>It roars up, taller than a house, gold and white. And out of it, bright as a star, Flicker comes back: bigger, and brighter, and warm as summer.', 6.5); sfx.ember(); }],
+  [40, () => { toast('A wave of light rolls out from the crater, south, over the snow and the mountains, the canyon and the forest, the swamp and the Meadow. Every lantern in the world flares up at once. The fog thins, and lifts, and is gone.', 7.5); sfx.gate(); }],
+  [48, () => toast('And over the edge of the world, for the first time in a long, long time, the sun comes up.', 5.5)],
+  [54.5, () => endCard()],
+];
+function startFinale() {
+  const { view } = BOSS.heart;
+  run.over = true;
+  save.heartFreed = true;
+  persist();
+  sfx.ember();
+  finale = { t: 0, done: new Set(), motes: [], wave: null };
+  $('hud').hidden = true;
+  // (the embers she carries: one little light for each, up to forty)
+  const n = Math.min(40, Math.max(6, emberCount(save)));
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot('rgba(255,210,120,1)', 'rgba(255,120,30,0)'), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }));
+    m.scale.setScalar(0.5); m.visible = false; view.scene.add(m);
+    finale.motes.push(m);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.35, 6, 64).rotateX(Math.PI / 2), glow('#ffd080', 3));
+  ring.visible = false; view.scene.add(ring);
+  finale.wave = ring;
+}
+function playFinale(dt) {
+  const { sim, view } = BOSS.heart, x = view.extra, L = sim.a.lantern, f = finale;
+  f.t += dt;
+  const t = f.t, clamp = (v) => Math.min(1, Math.max(0, v));
+  sim.update(dt, null);
+  stepBody(dt, { x: 0, z: 0 }, sim.world);
+  for (const [at, fn] of FINALE_BEATS) if (t >= at && !f.done.has(at)) { f.done.add(at); fn(); }
+  // Hazel: the fog leaves her, and she stands.
+  x.hazel.fog(1 - clamp((t - 3) / 3));
+  x.hazel.kneel(1 - smooth(clamp((t - 9) / 2.5)));
+  // Wren walks up to the hearth.
+  if (t > 4 && t < 12) {
+    const to = { x: L.x - 1.2, z: L.z + 3.4 }, dx = to.x - body.pos.x, dz = to.z - body.pos.z, d = Math.hypot(dx, dz);
+    const v = Math.max(2.5, d / Math.max(0.5, 11 - t)); // (however far off she was)
+    if (d > 0.2) { body.pos.x += (dx / d) * Math.min(d, dt * v); body.pos.z += (dz / d) * Math.min(d, dt * v); wren.heading = Math.atan2(dx, dz); }
+  } else if (t >= 12) wren.heading += (Math.atan2(L.x - body.pos.x, L.z - body.pos.z) - wren.heading) * Math.min(1, dt * 3);
+  // The embers rise from her lantern, one by one, and arc into the hearth; the flame grows with each.
+  const flameTop = new THREE.Vector3(L.x, 1.6, L.z);
+  f.motes.forEach((m, i) => {
+    const s0 = 21.5 + i * (5 / f.motes.length), k = (t - s0) / 1.6;
+    m.visible = k > 0 && k < 1;
+    if (!m.visible) return;
+    const from = new THREE.Vector3(body.pos.x, body.pos.y + 1.2, body.pos.z);
+    m.position.lerpVectors(from, flameTop, k);
+    m.position.y += Math.sin(k * Math.PI) * 2.2;
+  });
+  let size = 0.05 + 0.35 * clamp((t - 21.5) / 6.6);
+  // Flicker: into the flame, and out again, bigger and brighter.
+  if (t > 28 && t < 31) {
+    flicker.wait = 1;
+    flicker.pos.lerp(new THREE.Vector3(L.x, 1.8, L.z), Math.min(1, dt * 3));
+    flicker.mesh.scale.setScalar(FLICKER_SIZE * (1 - clamp((t - 29.6) / 0.6)));
+  } else if (t >= 31 && t < 33.5) { flicker.wait = 1; flicker.mesh.scale.setScalar(0.001); }
+  else if (t >= 33.5 && t < 36) {
+    flicker.wait = 1;
+    const k = clamp((t - 33.5) / 2.5);
+    flicker.pos.lerpVectors(new THREE.Vector3(L.x, 3.6, L.z), new THREE.Vector3(body.pos.x + 0.7, body.pos.y + 1.9, body.pos.z), smooth(k));
+    flicker.mesh.scale.setScalar(FLICKER_SIZE * BRIGHT * smooth(clamp(k * 2)));
+    if (!save.flickerBright) { save.flickerBright = true; persist(); }
+  }
+  if (t > 31) size = 0.4 + 0.6 * smooth(clamp((t - 31) / 2.5));
+  x.flame.size(size);
+  // The wave of light, rolling out south from the hearth; then morning.
+  const w = f.wave;
+  w.visible = t > 40 && t < 47;
+  if (w.visible) { const r = (t - 40) * 22; w.position.set(L.x, 0.6, L.z); w.scale.setScalar(Math.max(0.1, r)); w.material.opacity = 1 - (t - 40) / 7; }
+  if (t > 40) {
+    const k = smooth(clamp((t - 41) / 9)), sc = view.scene;
+    sc.fog.density = 0.03 * (1 - k) + 0.006 * k;
+    sc.fog.color.lerpColors(new THREE.Color('#7a7076'), new THREE.Color('#f2cfa6'), k);
+    sc.background.copy(sc.fog.color);
+    view.sun.intensity = 1.1 + k * 1.4;
+    view.sun.color.lerpColors(new THREE.Color('#ffc8a0'), new THREE.Color('#fff0d8'), k);
+  }
+  // The camera: low, beside her, looking at the hearth; drawing back and up as the light goes out.
+  // (inside the ring of columns, so none of them comes between)
+  const back = smooth(clamp((t - 38) / 10)), turn = Math.sin(t * 0.06) * 1.2;
+  const want = new THREE.Vector3(L.x + 1.2 + turn, 1.9 + back * 8, L.z + 7 + back * 9);
+  camera.position.lerp(want, 1 - Math.exp(-dt * 1.5));
+  cam.look.lerp(new THREE.Vector3(L.x + 0.4, 1.2 + back * 1.8, L.z + 1.2 - back), 1 - Math.exp(-dt * 2));
+  camera.lookAt(cam.look);
+}
+const BRIGHT = 1.6; // how much bigger Flicker is, once she's been into the First Flame
+
+/** One of the endings: a card over the morning. */
+function talkPanel({ kicker, title, text, go, back = null, rows = null, end = false }, onGo, onBack) {
+  state = 'panel';
+  input.unlock();
+  input.reset();
+  $('toast').hidden = true;
+  $('talk').classList.toggle('end', end);
+  $('k-kicker').textContent = kicker;
+  $('k-title').textContent = title;
+  $('k-text').innerHTML = text;
+  $('k-tally').innerHTML = rows ?? '';
+  $('k-go').textContent = go;
+  $('k-back').hidden = !back;
+  $('k-back').textContent = back ?? '';
+  talkGo = onGo; talkBack = onBack;
+  $('talk').hidden = false;
+  $('k-go').focus({ preventScroll: true });
+  $('talk').scrollTop = 0;
+}
+let talkGo = null, talkBack = null;
+$('k-go').addEventListener('click', () => { $('talk').hidden = true; talkGo?.(); });
+$('k-back').addEventListener('click', () => { $('talk').hidden = true; talkBack?.(); });
+function tallyRows(t) {
+  const row = (r, cls = '') => `<tr class="${cls}"><td>${r.name}</td><td>${r.embers} / ${r.of}</td><td>${r.secrets} / ${r.ofSecrets}</td></tr>`;
+  return `<tr><th></th><th>Embers</th><th>Secret</th></tr>${t.rows.map((r) => row(r, r.embers === r.of && r.secrets === r.ofSecrets ? 'done' : '')).join('')}${row({ name: 'In all', ...t }, 'sum')}`;
+}
+function endCard() {
+  const t = tally(save, STORY_LANDS());
+  talkPanel({
+    kicker: 'The end', title: 'Morning', end: true,
+    text: 'Grandma Hazel is safe. The First Flame burns again, and every lantern in the world is lit.<br>The fog is gone, and the sun is up.<br><span class="sign">The Last Lamplighter</span>',
+    rows: tallyRows(t), go: 'Carry on',
+  }, () => fade(() => { finale = null; backFromBoss('heart'); }));
+}
+
+// Afterwards, Hazel waits by the First Flame on the Volcano's tor. Talk to her, and she looks over
+// what Wren has found; bring her every ember, or every secret one, and there's more to the story.
+function openHazel() {
+  const t = tally(save, STORY_LANDS());
+  const next = t.allEmbers && !save.endEmbers ? 'embers' : t.allSecrets && !save.endSecrets ? 'secrets' : null;
+  const said = next ? '“Oh, Wren. Is that what I think it is? Show me.”'
+    : save.endEmbers && save.endSecrets ? '“Every ember, and every hidden one too. I don’t think there’s a lamplighter alive who has done what you’ve done, love.”'
+    : !t.allEmbers ? '“There you are, love. Sit with me by the fire a while. There are still embers out there in the old places, you know. Bring them here when you find them.”'
+    : '“There are more embers still, love. Little hidden ones, tucked away high up where nobody looks. Bring those to the flame when you find them.”';
+  talkPanel({ kicker: 'By the First Flame', title: 'Grandma Hazel', text: said, rows: tallyRows(t), go: next ? 'Give her the embers' : 'Thank you, Grandma', back: next ? 'Not yet' : null },
+    () => { if (next) ending(next); else leaveHazel(); }, leaveHazel);
+}
+function leaveHazel() {
+  state = 'meadow';
+  const l = LANDS.volcano, hx = l.O.x + VOLCANO.TOR.x + HAZEL_AT.x, hz = l.O.z + VOLCANO.TOR.z + HAZEL_AT.z, dx = body.pos.x - hx, dz = body.pos.z - hz, d = Math.hypot(dx, dz) || 1;
+  body.vel.x = (dx / d) * 4; body.vel.z = (dz / d) * 4;
+}
+/** The two more endings: every ember, and every secret ember. */
+function ending(which) {
+  const embers = which === 'embers';
+  save[embers ? 'endEmbers' : 'endSecrets'] = true;
+  persist();
+  sfx.ember();
+  const f = LANDS.volcano.view.first;
+  f?.size(embers ? 1.35 : 1.15);
+  toast(embers ? 'Wren tips her lantern, and every last ember pours out into the First Flame. It burns up gold, and white, and higher than ever.' : 'One by one, the hidden embers drift up out of Wren’s lantern. They don’t go into the flame. They hang over the crater, and then they set off north, like a line of little stars.', 6);
+  setTimeout(() => talkPanel(embers ? {
+    kicker: 'Another ending', title: 'The Lamplighter',
+    text: 'Hazel takes the old brass key from round her neck, the one that opens every lantern in the world, and puts it in Wren’s hand. “It was my grandmother’s, and her grandmother’s before that. I think it’s yours now, love.”<br>“You’re the lamplighter now.”',
+    go: 'Carry on',
+  } : {
+    kicker: 'Another ending', title: 'Beyond the North',
+    text: 'Hazel watches the little lights go, a long way north, over the edge of the crater and on into the dark, where the fog came from. “There are more lanterns out there,” she says softly. “Ones nobody has lit in a hundred years.”<br>She squeezes Wren’s hand. “Not today, though. Today, we go home.”',
+    go: 'Carry on',
+  }, () => { state = 'meadow'; leaveHazel(); }), 6500);
+}
+
 /** Back by the zone's great lantern, which blazes now. */
 function backFromBoss(id) {
   const { def } = BOSS[id], l = LANDS[def.zone];
@@ -2799,7 +2979,7 @@ function backFromBoss(id) {
   $('hud').hidden = false;
   showProgress();
   hud();
-  if (save[def.freedKey]) setTimeout(() => toast(`<b>${l ? l.name + '’s' : 'The Meadow’s'} great lantern blazes</b>The last of the fog rolls away north.`, 5), 600);
+  if (save[def.freedKey] && !def.last) setTimeout(() => toast(`<b>${l ? l.name + '’s' : 'The Meadow’s'} great lantern blazes</b>The last of the fog rolls away north.`, 5), 600);
 }
 
 /** The third bowl: the fog pours off the ape, it sits, warm brown again, and gives Wren something of Hazel's. */
@@ -3483,4 +3663,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { sledSnap: () => syncSled(true), slopeSim, slopeView, lakeSim, lakeView, bossSims: Object.fromEntries(Object.entries(BOSS).map(([k, v]) => [k, v.sim])), get place() { return place; }, wren, renderer, PLAY, eelSim, eelView, apeSim, apeView, startApe, mazeSim, mazeView, fogRun, oakView, echoSim, echoView, rapids, dwellingsView, falls, badlands, canyon, forest, mountain, snowfield, volcano, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, startMine, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { startFinale, openHazel, endCard, get finale() { return finale; }, BOSS, sledSnap: () => syncSled(true), slopeSim, slopeView, lakeSim, lakeView, bossSims: Object.fromEntries(Object.entries(BOSS).map(([k, v]) => [k, v.sim])), get place() { return place; }, wren, renderer, PLAY, eelSim, eelView, apeSim, apeView, startApe, mazeSim, mazeView, fogRun, oakView, echoSim, echoView, rapids, dwellingsView, falls, badlands, canyon, forest, mountain, snowfield, volcano, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, startMine, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

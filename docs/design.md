@@ -721,7 +721,10 @@ frosted firs; black rock, steam vents and obsidian). The way north goes one land
 canyon's gate up to the Mountains opens only once the canyon is finished (its three games won and
 the Fog Eagle freed), the Snowfields' only once the Mountains are (and the Fog Bear freed), and the
 Volcano's only once the Snowfields are (and the Fog Wolf freed), however many embers Wren has. Each
-still needs its embers in the bowl too. The Volcano has no games yet: it is where the story ends.
+still needs its embers in the bowl too. The Volcano is where the story ends.
+
+The gates between zones sit back in the gaps in the cliffs and trees (`GATE_BACK` in
+`outlands.js`), so none sticks forward into a zone where it looks as if she could walk behind it.
 
 ### The Mountains' games
 
@@ -766,3 +769,48 @@ still needs its embers in the bowl too. The Volcano has no games yet: it is wher
 
 All the secrets need the Boots and sit four ledges up. `test/northGames.test.js` has bots that
 finish each course and run.
+
+### The Volcano's games
+
+- **The Rising Lava** (`levels/risingLava.js`): seen from the side, a zig-zag climb up the inside
+  of the volcano, with the lava rising behind her (`chase` with `rise`: `lavaY` in `course.js` is
+  its height at each point). Cinder crusts crumble under her, cinder bombs roll down. If the lava
+  reaches her, back to the last lantern, no heart lost. Drawn by `ascent.js` in its `basalt` look.
+- **The Cinder Crossing** (`levels/cinderCrossing.js`): a course across black spires over the lava
+  (the Hoodoo Hop's pieces): stones, falling rock, rolling logs, steam. Drawn by `hoodoos.js` in its
+  `basalt` look.
+- **The Fog Wind** (`FOGWIND` in `stormWorld.js`): the Dust Storm's rules, harder: the fog blows
+  down from the north in gusts, shelter on the south side of the rocks, light six beacons on the way
+  to the lantern. Glowing vents in place of cactus. Drawn by `storm.js` in its `fog` look.
+
+### The last boss: the Heart of the Fog
+
+Up on the Volcano's tor, once its three games are won, the fog that has hold of Hazel gathers
+into one great shape round the First Flame, which is almost out. It isn't a creature (no face,
+no villain): a heap of boiling fog taller than a house, with a cold light at its heart
+(`fogHeart` in `bossArt.js`). The arena is the crater's edge: black rock, glowing cracks, six
+columns of basalt with their fire bowls, and at the north the First Flame's old hearth, with
+Hazel kneeling by it, wrapped in fog.
+
+It fights in three `rounds` (in `bossWorld.js`, the round goes by how many bowls are lit, and
+`way()` and `has()` follow it): first crash it into the columns, with rings to jump; then carry
+the coals it throws, or stomp on its back when it's worn out; then light whichever bowl is warm,
+or crash it again, while it charges twice and things burst up from below. It has six bowls, more
+than any other fight. `test/bosses.test.js` has a bot that wins it.
+
+### The ending (`finale.js`, and the end of `main.js`)
+
+The last bowl lit, the ending plays in the arena as a short film: the fog tears apart and streams
+away; it slips off Hazel and she stands; she tells Wren about the First Flame, which lit every
+lantern there ever was (when it began to fail, the fog came down from the north); every ember
+Wren has found rises out of her lantern into the hearth, one by one; Flicker flies into the
+flame and comes back out bigger and brighter (`save.flickerBright`); a wave of light rolls south
+over the whole world and the fog lifts; and the sun comes up. An end card, **Morning**, shows
+what she has found, land by land.
+
+Afterwards the First Flame burns on the Volcano's tor, and Hazel waits beside it. Talk to her and
+she looks over what Wren has found (`tally` in `rules.js`: embers and secret embers, land by
+land). Bring her every ember and she hands over the old brass key that opens every lantern in
+the world: **The Lamplighter**. Bring her every secret ember and they set off north over the
+crater like a line of stars, to where the fog came from and more lanterns wait: **Beyond the
+North**. Three endings in all.

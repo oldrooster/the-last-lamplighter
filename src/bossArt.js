@@ -6,6 +6,7 @@ import { mat, glow } from './build.js';
 import { fern } from './jungle.js';
 import { firTree, spookyTree } from './build.js';
 import { cactus, deadTree } from './badlands.js';
+import { hazel, firstFlame, spark } from './finale.js';
 
 const FOG_EYE = '#d8ffe0';
 /** Low-poly, flat-shaded parts for the creatures (like Wren's). */
@@ -290,7 +291,100 @@ export const ART = {
     shot: rock('#e8f4ff'),
     creature: () => quad({ len: 2.4, girth: 0.75, legs: 1.05, leg: 0.13, free: '#e8e8e4', fog: '#2a2c30', eye: '#c8a040', head: 0.45, snout: 0.6, ears: 0.6, tail: 1.1, tailW: 0.22, tailUp: 0.2, stamp: true, sits: 0.45 }),
   },
+
+  // --- The crater's edge: black rock, cracks glowing, the First Flame's old hearth at the north ----
+  heart: {
+    fog: '#7a7076', hemi: ['#ffe0d0', '#3a1810', 1.15], sun: ['#ffc8a0', 1.1], density: 0.03, wave: '#e8ecf0', night: '#1e1416', bowlStone: '#3a3234', noLantern: true,
+    ground(b, rand) {
+      floor(b, 'stone', '#2e2829');
+      for (let i = 0; i < 26; i++) { const q = rand() * Math.PI * 2, r = 2 + rand() * 12; b.as('plain').add(new THREE.BoxGeometry(0.12, 0.02, 1.5 + rand() * 2.5).translate(0, 0.01 + (i % 4) * 0.002, 0), '#ff6a20', Math.cos(q) * r, 0, Math.sin(q) * r, rand() * 6); }
+      for (let i = 0; i < 30; i++) { const q = rand() * Math.PI * 2, r = rand() * 13; b.as('stone').add(new THREE.DodecahedronGeometry(0.15 + rand() * 0.25, 0).scale(1, 0.5, 1), ['#3a3234', '#2a2426', '#443a3a'][i % 3], Math.cos(q) * r, 0, Math.sin(q) * r, rand() * 6); }
+    },
+    rim(b, rand, a) {
+      // (black rocks all round, low to the north, where beyond the hearth is the drop into the crater, glowing)
+      around(a, 26, (i) => 1.6 + (i % 3) * 0.6, (x, z, q, i) => { const north = z < -a.R * 0.6, h = north ? 0.6 + (i % 2) * 0.3 : 2.4 + (i % 4) * 0.9; b.as('stone').add(new THREE.DodecahedronGeometry(1.6, 0).scale(1, h / 1.6, 1).translate(0, h * 0.5, 0), ['#2e292b', '#373133', '#29242a'][i % 3], x, 0, z, rand() * 6); });
+      b.as('plain').add(new THREE.CylinderGeometry(30, 30, 0.2, 24).translate(0, -18, 0), '#ff5a18', 0, 0, -a.R - 34);
+      around(a, 10, () => 26 + rand() * 8, (x, z, q, i) => { if (z < 0) return; const h = 18 + (i % 3) * 6; b.as('stone').add(new THREE.ConeGeometry(10, h, 6).translate(0, h / 2 - 6, 0), '#2a2426', x, 0, z, i); });
+    },
+    pillar(b, rand, p, a) {
+      const h = a.pillar.high;
+      for (let j = 0; j < 3; j++) b.as('stone').add(new THREE.CylinderGeometry(a.pillar.r * (0.95 - j * 0.1), a.pillar.r * (1.05 - j * 0.1), h / 3, 6).translate(0, h / 6 + (j * h) / 3, 0), ['#2e292b', '#3a3335', '#322c2e'][j], p.x, 0, p.z, p.a + j * 0.4);
+    },
+    shot: rock('#3a3234', 0.34),
+    burst() { const g = new THREE.Group(); g.add(mesh(new THREE.ConeGeometry(0.45, 1.9, 6).translate(0, 0.95, 0), lp('#2e2829'))); g.add(mesh(new THREE.ConeGeometry(0.2, 0.6, 5).translate(0, 1.7, 0), glow('#ff7a30', 2))); return g; },
+    creature: fogHeart,
+    /** The First Flame in its hearth (where the great lantern would be), and Hazel kneeling beside it, wrapped in fog. */
+    extra(scene, a) {
+      const flame = firstFlame(), gran = hazel(), fl = spark();
+      flame.g.position.set(a.lantern.x, 0, a.lantern.z);
+      gran.g.position.set(a.lantern.x + 2.3, 0, a.lantern.z + 0.9);
+      gran.g.rotation.y = Math.PI / 2 - 0.37; // (facing the flame)
+      gran.kneel(1);
+      fl.g.visible = false;
+      scene.add(flame.g, gran.g, fl.g);
+      const reset = () => { flame.size(0.05); gran.fog(1); gran.kneel(1); };
+      reset();
+      return { flame, hazel: gran, spark: fl, reset, update(t) { flame.update(t); gran.update(t); fl.update(t); } };
+    },
+  },
 };
+
+/**
+ * The Heart of the Fog: no creature at all, but the fog itself, gathered into a heap taller than a
+ * house, lumps of it boiling over one another, two long arms of it reaching out, and in the top a
+ * cold pale light, its heart. No face. Rearing, it swells up; charging, it leans; worn out or dazed,
+ * it slumps into a low mound. Freed, it tears apart and streams away, and the light goes out.
+ */
+function fogHeart() {
+  const g = new THREE.Group(), body = new THREE.Group(), lumps = [], mats = [];
+  g.add(body);
+  const lump = (r, x, y, z, parent = body) => {
+    const m = new THREE.MeshStandardMaterial({ color: '#8e949c', roughness: 1, flatShading: true, transparent: true, opacity: 0.92, emissive: '#1a1e24' });
+    const k = mesh(new THREE.IcosahedronGeometry(r, 1), m, x, y, z);
+    k.userData = { x, y, z, r, ph: lumps.length * 1.7 };
+    parent.add(k); lumps.push(k); mats.push(m);
+    return k;
+  };
+  for (let i = 0; i < 9; i++) { const y = 0.5 + i * 0.45, r = 1.55 - i * 0.09; lump(r, Math.sin(i * 2.1) * 0.25, y, Math.cos(i * 1.7) * 0.25); }
+  const arms = [-1, 1].map((s) => { const a = new THREE.Group(); a.position.set(s * 1.1, 3.0, -0.2); body.add(a); for (let j = 0; j < 4; j++) lump(0.55 - j * 0.07, s * j * 0.45, -j * 0.35, -j * 0.35, a); return a; });
+  const head = new THREE.Group();
+  head.position.set(0, 4.0, -0.6);
+  body.add(head);
+  const heartMat = new THREE.MeshStandardMaterial({ color: FOG_EYE, emissive: FOG_EYE, emissiveIntensity: 2.6, roughness: 0.4 });
+  const core = mesh(new THREE.IcosahedronGeometry(0.42, 1), heartMat);
+  head.add(core);
+  const coldLight = new THREE.PointLight('#c8f0ff', 8, 12, 1.6);
+  head.add(coldLight);
+  let swell = 0, lean = 0, slump = 0;
+  return {
+    g, head,
+    fogged() {},
+    pose(st, t, dt, s, freed) {
+      const k = Math.min(1, dt * 6);
+      swell += ((st === 'windup' ? 1 : 0) - swell) * k;
+      lean += ((st === 'charge' ? 1 : 0) - lean) * k;
+      slump += ((st === 'dazed' || st === 'hurt' ? 1 : 0) - slump) * Math.min(1, dt * 4);
+      body.scale.set(1 + swell * 0.12 + slump * 0.25, 1 + swell * 0.15 - slump * 0.62, 1 + swell * 0.12 + slump * 0.25);
+      body.rotation.x = -lean * 0.35;
+      arms.forEach((a, i) => { a.rotation.x = -swell * 1.0 - lean * 0.6 + Math.sin(t * 1.6 + i) * 0.15; a.rotation.z = (i ? -1 : 1) * (0.3 + swell * 0.5); });
+      for (const l of lumps) { const u = l.userData; l.position.set(u.x + Math.sin(t * 1.3 + u.ph) * 0.12, u.y + Math.sin(t * 1.7 + u.ph) * 0.1, u.z + Math.cos(t * 1.1 + u.ph) * 0.12); l.rotation.set(t * 0.3 + u.ph, t * 0.2, 0); }
+      core.scale.setScalar(1 + Math.sin(t * 3) * 0.08 + swell * 0.3);
+      if (st === 'free') {
+        // (torn apart: every lump drifts out and up, thinning to nothing; the cold light goes out)
+        const q = Math.min(1, freed / 3.5);
+        for (const [i, l] of lumps.entries()) { const u = l.userData, a = u.ph * 2.3; l.position.set(u.x + Math.cos(a) * q * 2.5, u.y + q * (9 + (i % 4) * 2), u.z + Math.sin(a) * q * 2.5); }
+        for (const m of mats) m.opacity = 0.92 * (1 - q);
+        heartMat.emissiveIntensity = 2.6 * (1 - q);
+        coldLight.intensity = 8 * (1 - q);
+        core.visible = q < 1;
+        g.visible = q < 1;
+      } else {
+        for (const m of mats) m.opacity = 0.92;
+        heartMat.emissiveIntensity = 2.6; coldLight.intensity = 8; core.visible = true;
+      }
+    },
+  };
+}
 
 /** The Fog Scorpion: a low armoured body on eight legs, two great claws, a tail curled up over its back. */
 function scorpion() {

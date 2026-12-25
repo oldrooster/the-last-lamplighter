@@ -29,12 +29,14 @@ export function buildBossView(def, sim) {
     b.as('stone').add(new THREE.CylinderGeometry(BOWL.r * 0.6, BOWL.r * 0.85, BOWL.top - 0.13, 7).translate(0, (BOWL.top - 0.18) / 2, 0), art.bowlStone ?? '#6e6e5c', p.bowl.x, -0.05, p.bowl.z);
     b.as('plain').add(new THREE.CylinderGeometry(BOWL.r + 0.12, BOWL.r * 0.6, 0.22, 10).translate(0, 0.11, 0), '#3a3430', p.bowl.x, BOWL.top - 0.2, p.bowl.z);
   }
-  b.as('stone').add(new THREE.CylinderGeometry(1.5, 1.8, 0.5, 10).translate(0, 0.25, 0), art.bowlStone ?? '#6e6e5c', a.lantern.x, a.lantern.y, a.lantern.z);
+  if (!art.noLantern) b.as('stone').add(new THREE.CylinderGeometry(1.5, 1.8, 0.5, 10).translate(0, 0.25, 0), art.bowlStone ?? '#6e6e5c', a.lantern.x, a.lantern.y, a.lantern.z);
   scene.add(b.mesh({}, def.name));
 
   const dark = greatLantern(false), lit = greatLantern(true);
   for (const l of [dark, lit]) { l.position.set(a.lantern.x, a.lantern.y + 0.5, a.lantern.z); scene.add(l); }
   lit.visible = false;
+  if (art.noLantern) dark.visible = false;
+  const extra = art.extra?.(scene, a); // (the last fight: the First Flame, and Hazel)
   const finishLight = new THREE.PointLight('#ffb062', 0, 50, 1.3);
   finishLight.position.set(a.lantern.x, a.lantern.y + 6.9, a.lantern.z);
   scene.add(finishLight);
@@ -123,9 +125,10 @@ export function buildBossView(def, sim) {
     coins: [],
     reset() {
       fires.forEach((f, k) => { f.g.visible = false; f.g.scale.setScalar(1); if (marks[k]) marks[k].emissiveIntensity = 0; });
-      lit.visible = false; dark.visible = true; finishLight.intensity = 0;
+      lit.visible = false; dark.visible = !art.noLantern; finishLight.intensity = 0;
       beast.fogged(true);
       beast.g.visible = true; freedAt = -1;
+      extra?.reset();
     },
     lightBowl(k) { fires[k].g.visible = true; if (marks[k]) marks[k].emissiveIntensity = 2.2; },
     /** Something has landed (or burst up) at (x, z): a puff of fog there. */
@@ -133,7 +136,8 @@ export function buildBossView(def, sim) {
       const s = puffs[puffNext++ % puffs.length]; s.position.set(at.x, 0.6, at.z); s.userData.t = 0; s.visible = true;
       if (up) { const k = strikes[strikeNext++ % strikes.length]; k.up.position.set(at.x, 0, at.z); k.t = 0; }
     },
-    lightFinish() { lit.visible = true; dark.visible = false; },
+    extra,
+    lightFinish() { if (art.noLantern) return; lit.visible = true; dark.visible = false; },
     setCleared() {},
     setTime(day) {
       const p = day
@@ -145,6 +149,7 @@ export function buildBossView(def, sim) {
       return p;
     },
     update(t, dt, s) {
+      extra?.update(t, dt);
       if (lit.visible) { lit.userData.flicker(t); finishLight.intensity = Math.min(60, finishLight.intensity + dt * 60); }
       for (const [k, f] of fires.entries()) {
         // (sneak: a bowl being kindled flickers up, a little at a time, and dies back if she leaves it)
@@ -162,7 +167,7 @@ export function buildBossView(def, sim) {
       });
       held.visible = heldGlow.visible = !!s.carrying && !!s.at;
       if (held.visible) { held.position.set(s.at.x, s.at.y + 1.0, s.at.z); held.rotation.y = t * 2; heldGlow.position.copy(held.position); }
-      const wb = s.a.ways.includes('flare') && s.warm >= 0 && !s.lit[s.warm] ? a.pillars[s.warm] : null;
+      const wb = s.way('flare') && s.warm >= 0 && !s.lit[s.warm] ? a.pillars[s.warm] : null;
       warmGlow.visible = !!wb;
       warmLight.intensity = wb ? 10 * (0.8 + Math.sin(t * 6) * 0.2) : 0;
       if (wb) { warmGlow.position.set(wb.bowl.x, BOWL.top + 0.25, wb.bowl.z); warmGlow.material.opacity = 0.75 + Math.sin(t * 6) * 0.25; warmLight.position.set(wb.bowl.x, BOWL.top + 0.6, wb.bowl.z); }

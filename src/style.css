@@ -118,3 +118,20 @@ dd { margin: 0; text-align: left; font-variant-numeric: tabular-nums; }
 /* Hazel's notes: her own handwriting, more or less. */
 .panel p.note { display: grid; gap: 0.7em; text-align: left; font-style: italic; color: #e8dcc4; background: rgba(240, 220, 180, 0.06); border-radius: 10px; padding: 14px 16px; }
 .panel p.note .sign { text-align: right; font-size: 1.1em; color: #ffd08a; }
+
+/* Hazel's count, by the First Flame: land by land */
+.tally { border-collapse: collapse; width: 100%; font-size: 0.92rem; color: var(--dim); }
+.tally:empty { display: none; }
+.tally th, .tally td { padding: 3px 6px; text-align: right; font-weight: normal; }
+.tally th:first-child, .tally td:first-child { text-align: left; }
+.tally th { color: #ffd08a; font-size: 0.8rem; }
+.tally tr.done td { color: #ffd08a; }
+.tally tr.sum td { border-top: 1px solid var(--edge); color: #f4e4c8; }
+#talk.end h2 { font-size: 2.3rem; }
+@media (max-height: 620px) {
+  #talk { gap: 0.45em; padding: 16px 18px 14px; }
+  #talk .tally { font-size: 0.78rem; }
+  #talk .tally td, #talk .tally th { padding: 1px 5px; }
+  #talk h2 { font-size: 1.4rem; }
+  #talk p.note { padding: 8px 12px; font-size: 0.9rem; }
+}
