@@ -2,7 +2,7 @@
 // can be finished (hazards aside), and to see how long a good run takes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCourse, CourseSim, nearestOnPath } from '../src/course.js';
+import { buildCourse, CourseSim, nearestOnPath, lavaY } from '../src/course.js';
 import { Body, floorBelow, topOf, MOVE, toWorld, toLocal, turn } from '../src/physics.js';
 import wood from '../src/levels/whisperingWood.js';
 import mill from '../src/levels/oldMill.js';
@@ -69,8 +69,8 @@ function botRunning(level, limit, boots) {
     if (chaseD !== null) {
       const ch = level.chase, k = Math.min(1, Math.max(0, chaseD / course.finish.dist));
       chaseD += (ch.speed + (ch.end - ch.speed) * k) * DT;
-      closest = Math.min(closest, here.dist - chaseD);
-      if (chaseD >= here.dist - 0.4) return { finished: false, caught: true, dist: here.dist, t };
+      closest = Math.min(closest, ch.rise ? p.y - lavaY(course, chaseD) : here.dist - chaseD);
+      if (ch.rise ? p.y < lavaY(course, chaseD) + 0.15 : chaseD >= here.dist - 0.4) return { finished: false, caught: true, dist: here.dist, t };
     }
     if (course.lever && here.dist > course.lever.dist) sim.power();
     // In the mill, a drop of more than 4 m is a fall (onto a floor far below).

@@ -8,7 +8,7 @@ import { greatLantern, sunLight } from './meadow.js';
 import { setSurface, textured } from './surfaces.js';
 import { BANDS, REDS, deadTree, cactus, agave } from './badlands.js';
 import { drawStair } from './stair.js';
-import { ROUTE, HALF, BEACONS, BEACON, LANTERN, ROCKS, STACK, STAIR, SECRET, CACTI, COINS, WIND, groundAt, nearRoute } from './stormWorld.js';
+import { DUST, BEACON } from './stormWorld.js';
 
 export const STORM_FOG = '#c79c6c';
 
@@ -47,10 +47,22 @@ function beacon() {
   return g;
 }
 
-export function buildStorm() {
+// Two looks: the Badlands' dust, and the Volcano's fog over black rock (the Fog Wind).
+const LOOKS = {
+  dust: { sand: ['#d2a676', '#e0bc8c', '#b77a4c'], walls: BANDS, rocks: REDS, drift: '#dcb486', mote: ['rgba(214,168,118,0.9)', 'rgba(200,150,100,0)'],
+    day: { fog: STORM_FOG, gust: '#9a6a42', density: 0.05, hemi: ['#f6dcb8', '#6a4428', 1.25], sun: ['#ffd8a0', 1.1], exposure: 1.0 },
+    night: { fog: '#3a2a26', gust: '#24180f', density: 0.06, hemi: ['#8a7a96', '#22160e', 0.75], sun: ['#b0a8d8', 0.4], exposure: 1.15 } },
+  fog: { sand: ['#3a3436', '#4a4244', '#5a3a2c'], walls: ['#2e292b', '#373133', '#29242a', '#3a3335', '#322c2e'], rocks: ['#3a3234', '#302a2c', '#443a3a', '#2a2426'], drift: '#5a5456', mote: ['rgba(226,230,236,0.95)', 'rgba(220,226,232,0)'], vents: true,
+    day: { fog: '#9a9498', gust: '#e4e8ee', density: 0.045, hemi: ['#ffe4d4', '#4a2018', 1.2], sun: ['#ffd0a8', 1.1], exposure: 1.05 },
+    night: { fog: '#2a2022', gust: '#6a6e78', density: 0.055, hemi: ['#b07068', '#200808', 0.8], sun: ['#ff9a6a', 0.45], exposure: 1.2 } },
+};
+
+export function buildStorm(S = DUST, look = 'dust') {
+  const { ROUTE, HALF, BEACONS, LANTERN, ROCKS, STACK, STAIR, SECRET, CACTI, COINS, WIND, groundAt, nearRoute } = S, K = LOOKS[look];
+  const BANDS = K.walls, REDS = K.rocks;
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(STORM_FOG, 0.05);
-  scene.background = new THREE.Color(STORM_FOG);
+  scene.fog = new THREE.FogExp2(K.day.fog, 0.05);
+  scene.background = new THREE.Color(K.day.fog);
   const rand = seeded(59), b = new Batch();
   const hemi = new THREE.HemisphereLight('#f6dcb8', '#6a4428', 1.25);
   scene.add(hemi);
@@ -59,7 +71,7 @@ export function buildStorm() {
   // --- The sand: rippled, paler on the tops of the ripples, rising into the gully's walls --------
   const W = 110, L = 200, geo = setSurface(new THREE.PlaneGeometry(W, L, 160, 300).rotateX(-Math.PI / 2).translate(0, 0, -76), 'turf');
   const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), surf = geo.attributes.surfA, c = new THREE.Color();
-  const sandA = new THREE.Color('#d2a676'), sandB = new THREE.Color('#e0bc8c'), rust = new THREE.Color('#b77a4c');
+  const sandA = new THREE.Color(K.sand[0]), sandB = new THREE.Color(K.sand[1]), rust = new THREE.Color(K.sand[2]);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = groundAt(x, z);
     pos.setY(i, y);
@@ -109,18 +121,28 @@ export function buildStorm() {
   }
   // Drifts of sand piled in each rock's lee.
   b.as('plain');
-  for (const r of ROCKS) b.add(new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(r.r * 1.6, 0.35, r.r * 0.8), '#dcb486', r.x + WIND.x * (r.r + 1.4), groundAt(r.x + WIND.x * (r.r + 1.4), r.z) - 0.12, r.z + WIND.z * (r.r + 1.4), 0);
+  for (const r of ROCKS) b.add(new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(r.r * 1.6, 0.35, r.r * 0.8), K.drift, r.x + WIND.x * (r.r + 1.4), groundAt(r.x + WIND.x * (r.r + 1.4), r.z) - 0.12, r.z + WIND.z * (r.r + 1.4), 0);
 
   // --- Cactus (its own height: the pricking bit is what she bumps), and scrub ----------------------
-  for (const k of CACTI) cactus(b, rand, k.x, groundAt(k.x, k.z) - 0.05, k.z, 1.0);
+  // (or, in the Fog Wind, hot vents: a low cone of black rock, cracked, glowing from inside)
+  const ventGlow = glow('#ff6a20', 2.2);
+  for (const k of CACTI) {
+    if (!K.vents) { cactus(b, rand, k.x, groundAt(k.x, k.z) - 0.05, k.z, 1.0); continue; }
+    const y = groundAt(k.x, k.z);
+    b.as('stone').add(new THREE.CylinderGeometry(0.35, 0.75, 1.1, 7).translate(0, 0.5, 0), REDS[3], k.x, y - 0.05, k.z, rand() * 6);
+    const core = new THREE.Mesh(new THREE.CircleGeometry(0.3, 8).rotateX(-Math.PI / 2), ventGlow);
+    core.position.set(k.x, y + 1.06, k.z);
+    scene.add(core);
+  }
   for (let i = 0; i < 60; i++) {
     const t = rand() * (ROUTE.length - 1), j = Math.floor(t), f = t - j, [ax, az] = ROUTE[j], [bx, bz] = ROUTE[j + 1];
     const x = ax + (bx - ax) * f + (rand() - 0.5) * HALF * 2, z = az + (bz - az) * f + (rand() - 0.5) * 4;
     if (nearRoute(x, z).d < 3 || [...ROCKS, { ...STACK, r: STACK.clear }, ...CACTI].some((s) => Math.hypot(s.x - x, s.z - z) < s.r + 1.2)) continue;
-    if (rand() < 0.7) agave(b, rand, x, groundAt(x, z), z, 0.8);
+    if (K.vents) b.as('stone').add(new THREE.ConeGeometry(0.4 + rand() * 0.4, 1.5 + rand() * 2.5, 5).translate(0, 0.7, 0), REDS[Math.floor(rand() * 4)], x, groundAt(x, z), z, rand() * 6);
+    else if (rand() < 0.7) agave(b, rand, x, groundAt(x, z), z, 0.8);
     else deadTree(b, rand, x, groundAt(x, z), z, 0.9);
   }
-  scene.add(b.mesh({}, 'dust storm'));
+  scene.add(b.mesh({}, look === 'dust' ? 'dust storm' : 'fog wind'));
 
   // --- The beacons, the lantern, the coins, the secret ----------------------------------------------
   const beacons = BEACONS.map((bc) => {
@@ -146,7 +168,7 @@ export function buildStorm() {
   scene.add(secret);
 
   // --- Dust streaming past her, thicker as a gust gathers, in clouds when it blows -----------------
-  const dustMat = new THREE.SpriteMaterial({ map: softDot('rgba(214,168,118,0.9)', 'rgba(200,150,100,0)'), depthWrite: false, transparent: true });
+  const dustMat = new THREE.SpriteMaterial({ map: softDot(...K.mote), depthWrite: false, transparent: true });
   const dust = Array.from({ length: 70 }, (_, i) => {
     const s = new THREE.Sprite(dustMat.clone());
     scene.add(s);
@@ -182,9 +204,7 @@ export function buildStorm() {
     setCleared(cl) { this.cleared = cl; if (this.day !== undefined) this.setTime(this.day); },
     setTime(day) {
       this.day = day;
-      const p = day
-        ? { fog: STORM_FOG, gust: '#9a6a42', density: 0.05, hemi: ['#f6dcb8', '#6a4428', 1.25], sun: ['#ffd8a0', 1.1], exposure: 1.0 }
-        : { fog: '#3a2a26', gust: '#24180f', density: 0.06, hemi: ['#8a7a96', '#22160e', 0.75], sun: ['#b0a8d8', 0.4], exposure: 1.15 };
+      const p = day ? K.day : K.night;
       this.fogColor = new THREE.Color(p.fog);
       this.gustColor = new THREE.Color(p.gust);
       this.density = p.density * (this.cleared ? 0.8 : 1);

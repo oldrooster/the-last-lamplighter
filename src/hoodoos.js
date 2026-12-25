@@ -18,6 +18,9 @@ const LOOKS = {
     day: { fog: '#e3c39a', density: 0.012, hemi: ['#fbe6c8', '#6a3a24', 1.3], sun: ['#ffe2b0', 1.7], exposure: 1.0 }, night: { fog: '#3a2c34', density: 0.022, hemi: ['#8a7aa0', '#2a1a18', 0.8], sun: ['#b9b0e0', 0.5], exposure: 1.15 } },
   granite: { bands: ['#7a7e82', '#6e7276', '#868a8e', '#74787c', '#80848a'], reds: ['#7c8084', '#72767a', '#888c90', '#6a6e72'], cap: ['#eef2f4', '#e4eaee', '#f4f7f9'], tuft: ['#8a9a5a', '#9aa86a', '#7a8a4e'], floor: '#e8eef2', crack: '#3a3e42', weed: '#f2f6f8', core: '#dfe8ee', wire: false, dust: ['rgba(250,252,255,0.9)', 'rgba(240,246,250,0)'], snowy: true,
     day: { fog: '#c4d2dc', density: 0.014, hemi: ['#eef4fa', '#4a5048', 1.3], sun: ['#fff4e0', 1.6], exposure: 1.0 }, night: { fog: '#1c2430', density: 0.024, hemi: ['#6a7aa0', '#141814', 0.75], sun: ['#b0c0e0', 0.45], exposure: 1.15 } },
+  // (the Volcano's Cinder Crossing: columns of black basalt standing up out of a lake of lava)
+  basalt: { bands: ['#2e292b', '#373133', '#29242a', '#3a3335', '#322c2e'], reds: ['#3a3234', '#302a2c', '#443a3a', '#2a2426'], cap: ['#4a3e3a', '#54463e', '#443834'], tuft: ['#6a4030', '#7a4a34', '#5e3a2c'], floor: '#ff5a18', crack: '#ff7a30', weed: '#3a2a26', core: '#ff6a20', wire: false, dust: ['rgba(214,206,200,0.85)', 'rgba(200,194,190,0)'], lava: true,
+    day: { fog: '#8a6e62', density: 0.014, hemi: ['#ffdcc8', '#5a2818', 1.25], sun: ['#ffcaa0', 1.3], exposure: 1.05 }, night: { fog: '#2a1614', density: 0.026, hemi: ['#c07060', '#300c08', 0.85], sun: ['#ff9a6a', 0.5], exposure: 1.2 } },
 };
 const BAND = 1.3; // how tall each band of colour in the rock is
 
@@ -85,7 +88,7 @@ export function buildHoodoos(course, look = 'hoodoos') {
   const sp = course.spine, xs = sp.map((p) => p.x), zs = sp.map((p) => p.z);
   const mid = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
   const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) + 160;
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(span, span).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: K.floor, roughness: 1 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(span, span).rotateX(-Math.PI / 2), K.lava ? glow(K.floor, 1.7) : new THREE.MeshStandardMaterial({ color: K.floor, roughness: 1 }));
   floor.position.set(mid.x, FLOOR, mid.z);
   scene.add(floor);
   const placed = []; // (the hoodoos round about, kept apart from one another)
@@ -108,7 +111,8 @@ export function buildHoodoos(course, look = 'hoodoos') {
     const x = mid.x + (rand() - 0.5) * span * 0.6, z = mid.z + (rand() - 0.5) * span * 0.6;
     if (near(x, z) < course.width) continue;
     const k = rand();
-    if (K.snowy) { if (k < 0.6) snowFir(b, rand, x, FLOOR, z, 1.1 + rand() * 0.4, 1); else b.as('stone').add(new THREE.DodecahedronGeometry(1 + rand(), 0).scale(1.3, 0.7, 1.1), BANDS[i % 5], x, FLOOR + 0.3, z); }
+    if (K.lava) { b.as('stone').add(k < 0.5 ? new THREE.ConeGeometry(0.6 + rand(), 2 + rand() * 4, 5).translate(0, 1, 0) : new THREE.CylinderGeometry(1 + rand() * 2, 1.4 + rand() * 2, 0.4, 6), BANDS[i % 5], x, FLOOR, z, rand() * 6); }
+    else if (K.snowy) { if (k < 0.6) snowFir(b, rand, x, FLOOR, z, 1.1 + rand() * 0.4, 1); else b.as('stone').add(new THREE.DodecahedronGeometry(1 + rand(), 0).scale(1.3, 0.7, 1.1), BANDS[i % 5], x, FLOOR + 0.3, z); }
     else if (k < 0.4) agave(b, rand, x, FLOOR, z, 1.2);
     else if (k < 0.7) cactus(b, rand, x, FLOOR, z, 1.3);
     else deadTree(b, rand, x, FLOOR, z, 1.3);
@@ -118,7 +122,8 @@ export function buildHoodoos(course, look = 'hoodoos') {
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2, r = span * 0.42, h = 14 + rand() * 16, w = 18 + rand() * 20;
     const x = mid.x + Math.cos(a) * r, z = mid.z + Math.sin(a) * r;
-    if (K.snowy) { b.add(new THREE.ConeGeometry(w * 0.7, h * 2.2, 6).translate(0, h * 1.1, 0), BANDS[i % 5], x, FLOOR - i * 0.11, z, a); b.as('plain').add(new THREE.ConeGeometry(w * 0.36, h * 0.95, 6).translate(0, h * 1.75 + 0.3, 0), '#f4f7f9', x, FLOOR - i * 0.11, z, a); b.as('stone'); }
+    if (K.lava) b.add(new THREE.ConeGeometry(w * 0.8, h * 2.4, 7).translate(0, h * 1.2, 0), BANDS[i % 5], x, FLOOR - i * 0.11, z, a);
+    else if (K.snowy) { b.add(new THREE.ConeGeometry(w * 0.7, h * 2.2, 6).translate(0, h * 1.1, 0), BANDS[i % 5], x, FLOOR - i * 0.11, z, a); b.as('plain').add(new THREE.ConeGeometry(w * 0.36, h * 0.95, 6).translate(0, h * 1.75 + 0.3, 0), '#f4f7f9', x, FLOOR - i * 0.11, z, a); b.as('stone'); }
     else for (let k = 0; k < 4; k++) b.add(new THREE.BoxGeometry(w - k * 1.5, h / 4, w * 0.6 - k), BANDS[(i + k) % BANDS.length], x, FLOOR + (k + 0.5) * (h / 4), z, a + k * 0.01);
   }
   scene.add(b.mesh({}, 'hoodoo hop'));

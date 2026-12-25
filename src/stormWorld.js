@@ -8,24 +8,27 @@
 // where she starts; north is -z, and the wind blows from the east (+x) towards the west.
 import { spiralStair } from './stair.js';
 
-export const PAR_TIME = 90;
-export const START = { x: 0, z: 4, heading: Math.PI }; // (a heading of π faces north, along -z)
+export const BEACON = { r: 0.5, top: 1.2, reach: 2.2 }; // (its stone base, and how near lights it)
+
+/** One storm: its way across, beacons, rocks, wind and so on (`cfg`); everything about it, worked out. */
+export function makeStorm(cfg) {
+  const PAR_TIME = cfg.par;
+  const START = cfg.start;
 
 /** The way across: a winding line from the start, past each beacon, to the lantern. */
-export const ROUTE = [[0, 4], [0, -10], [3, -22], [10, -36], [12, -48], [6, -60], [-4, -72], [-10, -84], [-8, -96], [0, -108], [8, -120], [10, -132], [4, -144], [0, -156]];
+  const ROUTE = cfg.route;
 /** How far either side of the way she can wander, before the walls of the gully. */
-export const HALF = 20;
+  const HALF = cfg.half;
 
 /** The beacons, in order: each one lit is where she comes back to. */
-export const BEACONS = [[3, -22], [12, -48], [-4, -72], [-8, -96], [8, -120]].map(([x, z], i) => ({ x, z, i }));
-export const BEACON = { r: 0.5, top: 1.2, reach: 2.2 }; // (its stone base, and how near lights it)
+  const BEACONS = cfg.beacons.map(([x, z], i) => ({ x, z, i }));
 /** The lantern at the far side: lit once every beacon is. */
-export const LANTERN = { x: 2, y: 0, z: -157 };
+  const LANTERN = cfg.lantern;
 
 /** The wind: from the east, blowing west. A calm, then a moan and thickening dust, then a gust. */
-export const WIND = { x: -1, z: 0, period: 7.5, calm: 3.4, warn: 1.7, blow: 2.4, push: 8 };
+  const WIND = cfg.wind;
 /** How the wind is at time t: warn 0..1 as the gust gathers, blow 0..1 while it blows. */
-export function gustAt(t) {
+  function gustAt(t) {
   const k = ((t % WIND.period) + WIND.period) % WIND.period;
   if (k < WIND.calm) return { warn: 0, blow: 0 };
   if (k < WIND.calm + WIND.warn) return { warn: (k - WIND.calm) / WIND.warn, blow: 0 };
@@ -34,23 +37,21 @@ export function gustAt(t) {
 }
 
 /** Big rocks: shelter on their downwind (west) side. Each a squat stack, `r` round and `top` high. */
-export const ROCKS = [
-  [-2.6, -4, 2.0], [1.2, -15, 2.2], [6.4, -28, 2.4], [8.8, -40, 2.0], [14.2, -54, 2.3], [3.4, -64, 2.6],
-  [-3.6, -78, 2.1], [-9.8, -90, 2.4], [-5.2, -102, 2.2], [2.8, -112, 2.5], [9.6, -126, 2.2], [9.4, -138, 2.4], [2.6, -149, 2.0],
-].map(([x, z, r], i) => ({ x, z, r, top: 2.1 + (i % 3) * 0.35 }));
+  const ROCKS = cfg.rocks.map(([x, z, r], i) => ({ x, z, r, top: 2.1 + (i % 3) * 0.35 }));
 /** The secret: up a spiral stair of rock out in the dust, off the way (STAIR, below); its column. */
-export const STACK = { x: 18.5, z: -67, r: 1.0, top: 12, clear: 3.2 };
+  const STACK = cfg.stack;
 
 /** Cactus: thickets of it, mostly to the west, downwind, where a gust would blow her. They prick. */
-export const CACTI = (() => {
+  const CACTI = (() => {
   const out = [];
-  let s = 7;
+  let s = cfg.seed ?? 7;
   const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < ROUTE.length - 1; i++) {
     const [ax, az] = ROUTE[i], [bx, bz] = ROUTE[i + 1];
     for (let k = 0; k < 4; k++) {
       const t = rand(), x0 = ax + (bx - ax) * t, z0 = az + (bz - az) * t;
-      const west = rand() < 0.8, x = x0 + (west ? -1 : 1) * (5.5 + rand() * 9), z = z0 + (rand() - 0.5) * 4;
+      const west = rand() < 0.8, off = (west ? -1 : 1) * (5.5 + rand() * 9), jig = (rand() - 0.5) * 4;
+      const x = cfg.across ? x0 + off * (cfg.across(i) ?? 1) : x0 + off, z = z0 + jig; // (the Fog Wind: either side of the way, as `across` says)
       if (ROCKS.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + 1.5) || Math.hypot(STACK.x - x, STACK.z - z) < STACK.clear + 1.5) continue;
       if (BEACONS.some((b) => Math.hypot(b.x - x, b.z - z) < 4) || nearRoute(x, z).d < 4) continue;
       if (out.some((c) => Math.hypot(c.x - x, c.z - z) < 1.6)) continue;
@@ -59,10 +60,10 @@ export const CACTI = (() => {
   }
   return out;
 })();
-export const PRICK = 0.75; // nearer than this to a cactus's side, and it pricks her
+  const PRICK = 0.75; // nearer than this to a cactus's side, and it pricks her
 
 /** The coins: along the way, some out in the open, some tucked in behind rocks. */
-export const COINS = (() => {
+  const COINS = (() => {
   const out = [];
   for (let i = 1; i < ROUTE.length - 1; i++) {
     const [ax, az] = ROUTE[i], [bx, bz] = ROUTE[i + 1];
@@ -73,7 +74,7 @@ export const COINS = (() => {
 })();
 
 /** The nearest point of the way to (x, z), and how far. */
-export function nearRoute(x, z) {
+  function nearRoute(x, z) {
   let best = { d: Infinity, x: 0, z: 0, i: 0 };
   for (let i = 1; i < ROUTE.length; i++) {
     const [ax, az] = ROUTE[i - 1], [bx, bz] = ROUTE[i], dx = bx - ax, dz = bz - az;
@@ -85,17 +86,17 @@ export function nearRoute(x, z) {
 
 /** The ground: dusty flats in gentle ripples (dunes), rising into the walls of the gully at the sides. */
 /** The secret's stair: four ledges spiralling up round the column, each a double jump; the ember on the top. */
-export const STAIR = spiralStair({ x: STACK.x, z: STACK.z, y: groundAt(STACK.x, STACK.z), start: Math.PI * 0.5 });
-export const SECRET = STAIR.secret;
+  const STAIR = spiralStair({ x: STACK.x, z: STACK.z, y: groundAt(STACK.x, STACK.z), start: Math.PI * 0.5 });
+  const SECRET = STAIR.secret;
 
-export function groundAt(x, z) {
+  function groundAt(x, z) {
   const ripple = 0.18 * Math.sin(x * 0.21 + z * 0.07) + 0.12 * Math.sin(z * 0.17 - x * 0.05 + 1.3);
   const out = Math.max(0, nearRoute(x, z).d - HALF);
   return ripple + out * out * 0.5;
 }
 
 /** Whether (x, z) is out of the wind: within the lee of a rock, on its downwind side. */
-export function sheltered(x, z) {
+  function sheltered(x, z) {
   for (const r of [...ROCKS, STACK]) {
     const dx = x - r.x, dz = z - r.z, along = dx * WIND.x + dz * WIND.z, side = Math.abs(dx * WIND.z - dz * WIND.x);
     if (along > 0 && along < r.r + 3.4 && side < r.r * 0.95) return true;
@@ -104,7 +105,7 @@ export function sheltered(x, z) {
 }
 
 /** Keeps her inside the gully: back to the edge of the room either side of the way. */
-export function keepInStorm(p, v) {
+  function keepInStorm(p, v) {
   const n = nearRoute(p.x, p.z), room = HALF + 2.5;
   if (n.d <= room) return false;
   const ux = (p.x - n.x) / n.d, uz = (p.z - n.z) / n.d;
@@ -115,7 +116,7 @@ export function keepInStorm(p, v) {
   return true;
 }
 
-export class StormSim {
+  class StormSim {
   constructor() {
     const solids = [...ROCKS, ...CACTI].map((s) => ({ kind: 'cyl', x: s.x, z: s.z, r: s.r, bottom: -4, top: s.top }));
     solids.push(...STAIR.solids);
@@ -153,3 +154,40 @@ export class StormSim {
     return CACTI.find((c) => Math.hypot(p.x - c.x, p.z - c.z) < c.r + PRICK && p.y < c.top + 0.3) ?? null;
   }
 }
+  return { cfg, PAR_TIME, START, ROUTE, HALF, BEACONS, BEACON, LANTERN, WIND, gustAt, ROCKS, STACK, CACTI, PRICK, COINS, nearRoute, STAIR, SECRET, groundAt, sheltered, keepInStorm, StormSim };
+}
+
+/** The Badlands' Dust Storm: the wind from the east, across the way. */
+export const DUST = makeStorm({
+  par: 90, start: { x: 0, z: 4, heading: Math.PI }, half: 20, seed: 7,
+  route: [[0, 4], [0, -10], [3, -22], [10, -36], [12, -48], [6, -60], [-4, -72], [-10, -84], [-8, -96], [0, -108], [8, -120], [10, -132], [4, -144], [0, -156]],
+  beacons: [[3, -22], [12, -48], [-4, -72], [-8, -96], [8, -120]],
+  lantern: { x: 2, y: 0, z: -157 },
+  wind: { x: -1, z: 0, period: 7.5, calm: 3.4, warn: 1.7, blow: 2.4, push: 8 },
+  rocks: [
+    [-2.6, -4, 2.0], [1.2, -15, 2.2], [6.4, -28, 2.4], [8.8, -40, 2.0], [14.2, -54, 2.3], [3.4, -64, 2.6],
+    [-3.6, -78, 2.1], [-9.8, -90, 2.4], [-5.2, -102, 2.2], [2.8, -112, 2.5], [9.6, -126, 2.2], [9.4, -138, 2.4], [2.6, -149, 2.0],
+  ],
+  stack: { x: 18.5, z: -67, r: 1.0, top: 12, clear: 3.2 },
+});
+export const { PAR_TIME, START, ROUTE, HALF, BEACONS, LANTERN, WIND, gustAt, ROCKS, STACK, CACTI, PRICK, COINS, nearRoute, STAIR, SECRET, groundAt, sheltered, keepInStorm, StormSim } = DUST;
+
+/**
+ * The Volcano's third game: The Fog Wind. Across the crater's high floor towards the summit, where
+ * the fog pours in over the north rim: every so often a great gust of it comes straight down the way
+ * at her, cold and thick, hard enough to push her right back. Behind a rock (on its south side) she's
+ * out of it. Old fire bowls, not beacons; and hot vents in the rock, not cactus: they scorch.
+ */
+export const FOGWIND = makeStorm({
+  par: 100, start: { x: 0, z: 4, heading: Math.PI }, half: 16, seed: 23,
+  route: [[0, 4], [0, -12], [-5, -24], [-9, -38], [-4, -52], [5, -64], [9, -78], [4, -92], [-4, -104], [-8, -118], [-3, -132], [4, -146], [2, -160], [0, -172]],
+  beacons: [[-5, -24], [-4, -52], [9, -78], [-4, -104], [-3, -132], [4, -146]],
+  lantern: { x: 0, y: 0, z: -173 },
+  wind: { x: 0.2, z: 0.98, period: 7, calm: 3.0, warn: 1.6, blow: 2.4, push: 7.5 },
+  rocks: [
+    [1.6, -8, 2.0], [-2.2, -18, 2.2], [-7.4, -31, 2.3], [-6.6, -45, 2.1], [0.4, -58, 2.4], [7.6, -70, 2.2], [7.2, -85, 2.5],
+    [0.2, -98, 2.2], [-6.4, -111, 2.4], [-6.0, -125, 2.2], [0.8, -139, 2.3], [3.6, -153, 2.2], [1.2, -165, 2.0],
+  ],
+  stack: { x: -9.5, z: -88, r: 1.0, top: 12, clear: 3.2 },
+  across: (i) => (i % 2 ? 1 : -1), // (vents either side of the way, by turns)
+});

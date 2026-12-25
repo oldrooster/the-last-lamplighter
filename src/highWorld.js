@@ -82,7 +82,8 @@ export const SNOW = makeLand({
 export const VOLCANO = makeLand({
   id: 'volcano', O: VOLCANO_O, R: VOLCANO_R, BASE: VOLCANO_BASE, path: LINKS.volcano,
   tor: { x: 0, z: -6, r: 4.4, h: 4.0 }, steps: STAIR(1.4, -0.45),
-  games: [], ready: new Set(),
+  games: [['lava', 'The Rising Lava', 165], ['cinders', 'The Cinder Crossing', -150], ['fogwind', 'The Fog Wind', 15]],
+  ready: new Set(['lava', 'cinders', 'fogwind']),
   coins: [[8, 9], [-10, 8], [16, -4], [-14, 18], [12, 16], [-20, 2], [20, 8], [-6, 20], [2, 12], [-16, -8], [16, -14], [-2, -20]],
   rocks: [[15, 3, 1.4], [-15, -2, 1.7], [-10, 14, 1.3], [9, 21, 1.2], [-22, -12, 1.5], [21, -9, 1.3]],
   roll: 0.3,

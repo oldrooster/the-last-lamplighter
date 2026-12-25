@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Batch, seeded, glow, softDot, flameCoin, emberMesh, firTree } from './build.js';
 import { toWorld } from './physics.js';
-import { LOG_RADIUS } from './course.js';
+import { LOG_RADIUS, lavaY } from './course.js';
 import { greatLantern, sunLight } from './meadow.js';
 import { stoneLantern } from './wood.js';
 import { waterSheet } from './landView.js';
@@ -27,6 +27,12 @@ const GRANITE = { rock: ['#7f8388', '#74787d', '#8a8e92', '#6c7075'], wet: ['#8b
   crumble: ['#9a9080', '#a69c8a', '#8e8474'], sheen: '#a8a49c', pool: '#7e7a72', river: '#eef3f6', dry: true,
   day: { fog: '#c4ccd4', density: 0.016, hemi: ['#eef2f8', '#4a4c50', 1.3], sun: ['#fff2dc', 1.5], exposure: 1.0 },
   night: { fog: '#202834', density: 0.03, hemi: ['#7484a8', '#16181e', 0.8], sun: ['#aebde0', 0.5], exposure: 1.15 } };
+
+// (the Rising Lava: black basalt up the side of the volcano, cinders, ash; the lava below, glowing)
+const BASALT = { rock: ['#3c3537', '#322c2e', '#463e3e', '#2b2628'], wet: ['#5a4038', '#4e3a34', '#644a40'], moss: '#4a3c38', grass: ['#5a4a44', '#4e403a', '#665248'], cliffMoss: '#3e3432', cliffLeaves: '#3a302c',
+  crumble: ['#6a4030', '#7a4a34', '#5e3a2c'], sheen: '#7a5a4a', pool: '#ff6a20', river: '#2a2426', dry: true, lava: true,
+  day: { fog: '#8a6e62', density: 0.016, hemi: ['#ffdcc8', '#4a2018', 1.2], sun: ['#ffcaa0', 1.25], exposure: 1.05 },
+  night: { fog: '#2a1614', density: 0.028, hemi: ['#c07060', '#200808', 0.8], sun: ['#ff9a6a', 0.5], exposure: 1.2 } };
 
 /** A goat the fog has taken hold of: shaggy grey, curled horns, a beard, glowing eyes, fog streaming off it. */
 function fogGoat(fur, eyes, fogMat) {
@@ -62,7 +68,7 @@ function boxAt(s) {
 }
 
 export function buildAscent(course, look = 'falls') {
-  const P = look === 'ice' ? ICE : look === 'granite' ? GRANITE : FALLS, ROCK = P.rock, WET = P.wet;
+  const P = look === 'ice' ? ICE : look === 'granite' ? GRANITE : look === 'basalt' ? BASALT : FALLS, ROCK = P.rock, WET = P.wet;
   const scene = new THREE.Scene(), rand = seeded(41), b = new Batch(), updates = [];
   scene.fog = new THREE.FogExp2(P.day.fog, P.day.density);
   scene.background = new THREE.Color(P.day.fog);
@@ -155,14 +161,14 @@ export function buildAscent(course, look = 'falls') {
     return { g, x, z, y, drops };
   });
   // The pool at the foot, and its mist.
-  const pool = new THREE.Mesh(new THREE.CircleGeometry(40, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: P.pool, roughness: 0.2, metalness: 0.1 }));
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(40, 32).rotateX(-Math.PI / 2), P.lava ? glow(P.pool, 1.6) : new THREE.MeshStandardMaterial({ color: P.pool, roughness: 0.2, metalness: 0.1 }));
   pool.position.set(-10, Math.min(-3, lo - 10), P.dry ? midZ : 10);
   if (P.dry) pool.scale.setScalar(Math.max(1, (Math.max(...course.spine.map((q) => -q.z)) + 40) / 40)); // (the floor of the valley, all along a long run)
   scene.add(pool);
   scene.add(b.mesh({}, 'misty ascent'));
 
   // --- Mist far below, following the climb up --------------------------------------------------
-  const mistMat = new THREE.SpriteMaterial({ map: softDot('rgba(236,244,246,0.85)', 'rgba(220,232,236,0)'), depthWrite: false, transparent: true, opacity: P.frozen || P.dry ? 0.35 : 1 }); // (no spray off frozen falls: only a thin haze)
+  const mistMat = new THREE.SpriteMaterial({ map: P.lava ? softDot('rgba(90,70,66,0.8)', 'rgba(90,70,66,0)') : softDot('rgba(236,244,246,0.85)', 'rgba(220,232,236,0)'), depthWrite: false, transparent: true, opacity: P.lava ? 0.25 : P.frozen || P.dry ? 0.35 : 1 }); // (over lava: thin smoke) // (no spray off frozen falls: only a thin haze)
   const mist = [];
   for (let i = 0; i < sp.length; i += 5) {
     const s = new THREE.Sprite(mistMat), p = sp[i];
@@ -253,7 +259,18 @@ export function buildAscent(course, look = 'falls') {
 
   // --- The rockslide (a run with a chaser): a tumbling wall of boulders and dust, all across the way ---
   const slide = new THREE.Group(), slideRocks = [];
-  if (course.chase) {
+  // (or, on a climb, rising lava: a sea of it, glowing, crusted, bubbling, coming up from below)
+  const lava = new THREE.Group(), bubbles = [];
+  if (course.chase?.rise) {
+    lava.add(new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), glow('#ff5a18', 1.8)));
+    const crust = new THREE.MeshStandardMaterial({ color: '#2a1a16', roughness: 1, flatShading: true });
+    for (let i = 0; i < 70; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.6 + rand() * 1.6, 0.8 + rand() * 1.6, 0.12, 6), crust); c.position.set((rand() - 0.5) * 60, 0.04, (rand() - 0.5) * 90); c.rotation.y = rand() * 6; lava.add(c); }
+    const pop = new THREE.SpriteMaterial({ map: softDot('rgba(255,200,90,1)', 'rgba(255,90,20,0)'), depthWrite: false, transparent: true, blending: THREE.AdditiveBlending });
+    for (let i = 0; i < 30; i++) { const s = new THREE.Sprite(pop.clone()); s.userData = { x: (rand() - 0.5) * 30, z: (rand() - 0.5) * 40, ph: rand() * 6 }; lava.add(s); bubbles.push(s); }
+    const heat = new THREE.PointLight('#ff7a30', 14, 16, 1.6); heat.position.y = 2; lava.add(heat); lava.userData.heat = heat;
+    lava.visible = false;
+    scene.add(lava);
+  } else if (course.chase) {
     const rockMat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true });
     const greys = ['#5f6267', '#6b6e72', '#55585c', '#77797c'];
     for (let i = 0; i < 44; i++) {
@@ -311,7 +328,15 @@ export function buildAscent(course, look = 'falls') {
         k.wisps.forEach((w, j) => { const up = (t * 0.8 + j * 0.4) % 1.6; w.position.set(Math.sin(t * 2 + j) * 0.3, 0.9 + up * 0.8, Math.cos(t * 2 + j * 1.7) * 0.3); w.material.opacity = sim.freed ? 0 : 0.55 * (1 - up / 1.6); });
       }
       goatEyes.color.set(sim.freed ? '#3a2a1a' : '#c8a0ff');
-      if (course.chase) {
+      if (course.chase?.rise) {
+        lava.visible = sim.chaseD !== undefined && !sim.freed;
+        if (lava.visible) {
+          const p = spineAt(Math.max(0, sim.chaseD));
+          lava.position.set(p.x, lavaY(course, sim.chaseD), p.z);
+          for (const s of bubbles) { const u = s.userData, k = (t * 0.7 + u.ph) % 1; s.position.set(u.x, 0.2 + k * 0.9, u.z); s.scale.setScalar(0.3 + k * 0.9); s.material.opacity = 1 - k; }
+          lava.userData.heat.intensity = 12 + Math.sin(t * 3) * 3;
+        }
+      } else if (course.chase) {
         // (the slide: where the sim says it is along the way, tumbling, and gone once she's at the bottom)
         slide.visible = sim.chaseD !== undefined && sim.chaseD > -50 && !sim.freed;
         if (slide.visible) {

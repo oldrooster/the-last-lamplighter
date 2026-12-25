@@ -19,7 +19,7 @@ import rapidsLevel from './levels/canyonRapids.js';
 import { buildRapids } from './rapids.js';
 import chaseLevel from './levels/fogChase.js';
 import { buildFogRun } from './fogRun.js';
-import { buildCourse, CourseSim, nearestOnPath } from './course.js';
+import { buildCourse, CourseSim, nearestOnPath, lavaY } from './course.js';
 import { buildWood } from './wood.js';
 import { buildMill } from './mill.js';
 import { Follower } from './flicker.js';
@@ -39,6 +39,8 @@ import goatLevel from './levels/goatPath.js';
 import ridgeLevel from './levels/windyRidge.js';
 import icefallLevel from './levels/frozenFalls.js';
 import rockslideLevel from './levels/rockslide.js';
+import lavaLevel from './levels/risingLava.js';
+import cinderLevel from './levels/cinderCrossing.js';
 import { buildTrailRun } from './trailRun.js';
 import { buildLake } from './lake.js';
 import { buildSlope } from './slope.js';
@@ -58,7 +60,7 @@ import { buildEcho } from './echo.js';
 import { buildMaze } from './maze.js';
 import { MazeSim, START as MAZE_START, COINS as MAZE_COINS, LANTERN as MAZE_LANTERN, SECRET as MAZE_SECRET, PAR_TIME as MAZE_PAR, keepInMaze } from './mazeWorld.js';
 import { EchoSim, START as ECHO_START, COINS as ECHO_COINS, LANTERN as ECHO_LANTERN, SECRET as ECHO_SECRET, PAR_TIME as ECHO_PAR, inside as echoInside, keepInEcho } from './echoWorld.js';
-import { StormSim, START as STORM_START, BEACONS as STORM_BEACONS, COINS as STORM_COINS, LANTERN as STORM_LANTERN, SECRET as STORM_SECRET, PAR_TIME as STORM_PAR, groundAt as stormGround, keepInStorm } from './stormWorld.js';
+import { DUST, FOGWIND } from './stormWorld.js';
 import { WispSim, Guide, ISLANDS as WISP_ISLANDS, COINS as WISP_COINS, START as WISP_START, LANTERN as WISP_LANTERN, SECRET as WISP_SECRET, PAR_TIME as WISP_PAR, WATER as WISP_WATER, DEEP as WISP_DEEP, groundAt as wispGround } from './wispWorld.js';
 import { buildRiver, FerrySim, FERRY, RAFT } from './ferryWorld.js';
 import { BellSim, Eel, BELLS, COINS as BELL_COINS, START as BELL_START, LANTERN as BELL_LANTERN, SECRET as BELL_SECRET, PAR_TIME as BELL_PAR, FALL_HURT, TOWER } from './bellWorld.js';
@@ -130,6 +132,9 @@ const goatCourse = buildCourse(goatLevel), goatView = buildAscent(goatCourse, 'g
 const ridgeCourse = buildCourse(ridgeLevel), ridgeView = buildHoodoos(ridgeCourse, 'granite'), ridgeSim = new CourseSim(ridgeCourse);
 const rockslideCourse = buildCourse(rockslideLevel), rockslideView = buildAscent(rockslideCourse, 'granite'), rockslideSim = new CourseSim(rockslideCourse);
 const icefallCourse = buildCourse(icefallLevel), icefallView = buildAscent(icefallCourse, 'ice'), icefallSim = new CourseSim(icefallCourse);
+// (the Volcano's: the Rising Lava, a climb like the Goat Path in black basalt; the Cinder Crossing, like the Hoodoo Hop over lava)
+const lavaCourse = buildCourse(lavaLevel), lavaView = buildAscent(lavaCourse, 'basalt'), lavaSim = new CourseSim(lavaCourse);
+const cinderCourse = buildCourse(cinderLevel), cinderView = buildHoodoos(cinderCourse, 'basalt'), cinderSim = new CourseSim(cinderCourse);
 const lakeView = buildLake(), lakeSim = new LakeSim();
 const lakeLevel = { id: 'lake', name: 'The Frozen Lake', blurb: 'A lake frozen hard, in five ponds one after another, rocks of ice standing up out of it. Step out on the ice and there is no stopping until something stops you. The great lantern is on the far bank.', parTime: 150 };
 {
@@ -156,6 +161,8 @@ const PATHS = {
   ridge: { level: ridgeLevel, course: ridgeCourse, view: ridgeView, sim: ridgeSim, cam: { up: 4.6, back: 8.4 }, start: 'Along the ridge!' },
   rockslide: { level: rockslideLevel, course: rockslideCourse, view: rockslideView, sim: rockslideSim, cam: { up: 2.6, back: 14 }, start: 'Down the pass, before the mountain lets go!' },
   icefall: { level: icefallLevel, course: icefallCourse, view: icefallView, sim: icefallSim, cam: { up: 3.6, back: 15 }, start: 'Up the frozen falls!' },
+  lava: { level: lavaLevel, course: lavaCourse, view: lavaView, sim: lavaSim, cam: { up: 3.6, back: 15 }, start: 'Up, before the lava!' },
+  cinders: { level: cinderLevel, course: cinderCourse, view: cinderView, sim: cinderSim, cam: { up: 4.6, back: 8.4 }, start: 'Across the lava!' },
 };
 let pc = PATHS.wood; // the path game being played (or last played)
 // The Fen lies north of the Meadow, in the same world: one scene, one sky, one sun.
@@ -192,8 +199,15 @@ const ferrySim = new FerrySim(river);
 const ferryWorld = { solids: [], groundAt: () => RAFT.deck }; // (for Wren's shadow on the deck)
 const wispView = buildWisp();
 const wispSim = new WispSim();
-const stormView = buildStorm(), stormSim = new StormSim();
-const stormLevel = { id: 'storm', name: 'The Dust Storm', blurb: 'A dust storm has come down on the flats east of the mesa. Somewhere across them, old beacons stand in the haze, one after another, and past the last of them the badlands’ far lantern. The wind comes in gusts.', parTime: STORM_PAR };
+const stormView = buildStorm(DUST, 'dust'), stormSim = new DUST.StormSim();
+const stormLevel = { id: 'storm', name: 'The Dust Storm', blurb: 'A dust storm has come down on the flats east of the mesa. Somewhere across them, old beacons stand in the haze, one after another, and past the last of them the badlands’ far lantern. The wind comes in gusts.', parTime: DUST.PAR_TIME };
+const fogView = buildStorm(FOGWIND, 'fog'), fogSim = new FOGWIND.StormSim();
+const fogLevel = { id: 'fogwind', name: 'The Fog Wind', blurb: 'The last climb to the summit, across the crater’s high floor. Here the fog pours in over the north rim, and every so often it comes down the way in a great cold gust, thick as milk. Old fire bowls stand along the way, cold. The rock is cracked, and hot underneath.', parTime: FOGWIND.PAR_TIME };
+/** The two storms (the same game, two places). */
+const STORMS = {
+  storm: { S: DUST, view: stormView, sim: stormSim, level: stormLevel, secret: 'Up on a tall stack of rock, out in the dust…' },
+  fogwind: { S: FOGWIND, view: fogView, sim: fogSim, level: fogLevel, secret: 'Up on a tall stack of rock, high in the fog…' },
+};
 const eelView = buildEelBoss(), eelSim = new EelSim();
 const apeView = buildApeBoss(), apeSim = new ApeSim();
 // The zones' other bosses (bosses.js): each runs on bossWorld.js, drawn by bossView.js.
@@ -229,7 +243,7 @@ const wren = new Wren();
 const body = new Body();
 
 const touchStart = matchMedia('(pointer: coarse)').matches;
-graphics.scenes = [goatView.scene, ridgeView.scene, icefallView.scene, rockslideView.scene, slopeView.scene, lakeView.scene, ...Object.values(BOSS).map((b) => b.view.scene), eelView.scene, apeView.scene, meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, rapids.scene, fogRun.scene, wispView.scene, flume.scene, ascentView.scene, oakView.scene, dwellingsView.scene, grottoView.scene, mine.scene, hoodooView.scene, stormView.scene, echoView.scene, mazeView.scene];
+graphics.scenes = [lavaView.scene, cinderView.scene, fogView.scene, goatView.scene, ridgeView.scene, icefallView.scene, rockslideView.scene, slopeView.scene, lakeView.scene, ...Object.values(BOSS).map((b) => b.view.scene), eelView.scene, apeView.scene, meadow.scene, wood.scene, cave.scene, mill.scene, vineView.scene, canopyView.scene, templeView.scene, bell.scene, ferry.scene, rapids.scene, fogRun.scene, wispView.scene, flume.scene, ascentView.scene, oakView.scene, dwellingsView.scene, grottoView.scene, mine.scene, hoodooView.scene, stormView.scene, echoView.scene, mazeView.scene];
 graphics.set(save.graphics ?? (touchStart ? 'low' : 'high'));
 setMusic(save.music);
 /** Day or night, everywhere. Wren's lantern only lights things up at night. */
@@ -256,6 +270,9 @@ function setTime(time) {
   ferry.setTime(day);
   wispView.setTime(day);
   stormView.setTime(day);
+  fogView.setTime(day);
+  lavaView.setTime(day);
+  cinderView.setTime(day);
   eelView.setTime(day);
   apeView.setTime(day);
   for (const b of Object.values(BOSS)) b.view.setTime(day);
@@ -281,10 +298,10 @@ const cam = { yaw: START.heading - Math.PI, pitch: 0.32, target: new THREE.Vecto
 const run = { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: 0, hurt: 0, got: new Set(), over: false, at: 0, yaw: 0 };
 let nearGame = null, gateHintAt = -99, signAt = -99, rippleAt = -99;
 
-const PLACES = { meadow, canyon, forest, mountain, snow: snowfield, volcano, goat: goatView, ridge: ridgeView, icefall: icefallView, rockslide: rockslideView, sled: slopeView, lake: lakeView, wood, cave, flume, mine, rapids, chase: fogRun, mill, vines: vineView, canopy: canopyView, ascent: ascentView, oak: oakView, hoodoos: hoodooView, dwellings: dwellingsView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView, echo: echoView, maze: mazeView, eel: eelView, ape: apeView, ...Object.fromEntries(Object.values(BOSS).map((b) => [b.def.id, b.view])) };
+const PLACES = { meadow, canyon, forest, mountain, snow: snowfield, volcano, goat: goatView, ridge: ridgeView, icefall: icefallView, rockslide: rockslideView, sled: slopeView, lake: lakeView, wood, cave, flume, mine, rapids, chase: fogRun, mill, vines: vineView, canopy: canopyView, ascent: ascentView, oak: oakView, hoodoos: hoodooView, dwellings: dwellingsView, grotto: grottoView, temple: templeView, fen, jungle, falls, badlands, bell, ferry, wisp: wispView, storm: stormView, fogwind: fogView, lava: lavaView, cinders: cinderView, echo: echoView, maze: mazeView, eel: eelView, ape: apeView, ...Object.fromEntries(Object.values(BOSS).map((b) => [b.def.id, b.view])) };
 const HUBS = { meadow, fen, jungle, falls, badlands, canyon, forest, mountain, snow: snowfield, volcano }; // the places Wren walks about freely, between games
 const scene = () => PLACES[place].scene;
-const world = () => (place === 'lake' ? LAKE_WORLD : place === 'bell' ? bellSim.world : place === 'temple' ? templeSim.world : place === 'grotto' ? grottoSim.world : place === 'wisp' ? wispSim.world : place === 'storm' ? stormSim.world : place === 'eel' ? eelSim.world : place === 'ape' ? apeSim.world : place === 'echo' ? echoSim.world : place === 'maze' ? mazeSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
+const world = () => (place === 'lake' ? LAKE_WORLD : place === 'bell' ? bellSim.world : place === 'temple' ? templeSim.world : place === 'grotto' ? grottoSim.world : place === 'wisp' ? wispSim.world : STORMS[place] ? STORMS[place].sim.world : place === 'eel' ? eelSim.world : place === 'ape' ? apeSim.world : place === 'echo' ? echoSim.world : place === 'maze' ? mazeSim.world : place === 'ferry' ? ferryWorld : HUBS[place]?.world ?? pc.course);
 
 /** What each game needs: its level, how many coins it has, and how to start it. */
 const PLAY = {
@@ -299,7 +316,10 @@ const PLAY = {
   eel: { go: 'Step onto the boardwalk', level: eelLevel, coins: () => 0, start: () => startEel(), boss: true },
   ape: { go: 'Climb down into the courtyard', level: apeLevel, coins: () => 0, start: () => startApe(), boss: true },
   ...Object.fromEntries(Object.values(BOSSES).map((d) => [d.id, { go: d.go, level: { id: d.id, name: d.name, blurb: d.blurb }, coins: () => 0, start: () => startBoss(d.id), boss: true }])),
-  storm: { go: 'Into the storm', level: stormLevel, coins: () => STORM_COINS.length, start: () => startStorm(), finish: ['Light the beacons, one after another', 'And the lantern past them'], none: 'Three embers wait out in the dust.' },
+  fogwind: { go: 'Into the fog', level: fogLevel, coins: () => FOGWIND.COINS.length, start: () => startStorm('fogwind'), finish: ['Light the fire bowls, one after another', 'And the lantern past them'], none: 'Three embers wait out in the fog.' },
+  lava: { go: 'Start climbing', level: lavaLevel, coins: () => lavaCourse.coins.length, start: () => startRun('lava'), finish: ['Climb to the lantern on the rim', 'And light it'], none: 'Three embers wait up the volcano.' },
+  cinders: { go: 'Start crossing', level: cinderLevel, coins: () => cinderCourse.coins.length, start: () => startRun('cinders'), finish: ['Cross the lava to the lantern on the far side', 'And light it'], none: 'Three embers wait across the lava.' },
+  storm: { go: 'Into the storm', level: stormLevel, coins: () => DUST.COINS.length, start: () => startStorm(), finish: ['Light the beacons, one after another', 'And the lantern past them'], none: 'Three embers wait out in the dust.' },
   echo: { go: 'Into the cliff', level: echoLevel, coins: () => ECHO_COINS.length, start: () => startEcho(), finish: ['Find the way through the chambers', 'And light the lantern past them'], none: 'Three embers wait in the cliff.' },
   maze: { go: 'Into the maze', level: mazeLevel, coins: () => MAZE_COINS.length, start: () => startMaze(), finish: ['Find the three old lamp stones, and light them', 'Then the lantern in the middle'], none: 'Three embers wait in the thorns.' },
   wisp: { go: 'Follow the wisp', level: wispLevel, coins: () => WISP_COINS.length, start: () => startWisp(), finish: ['Follow the wisp to the lantern', 'And light it'], none: 'Three embers wait out on the marsh.' },
@@ -336,13 +356,14 @@ function showProgress() {
   oakView.setCleared(!!save.embers.oak?.finish);
   hoodooView.setCleared(!!save.embers.hoodoos?.finish);
   dwellingsView.setCleared(!!save.embers.dwellings?.finish);
-  for (const [id, v] of Object.entries({ goat: goatView, ridge: ridgeView, icefall: icefallView, rockslide: rockslideView, sled: slopeView, lake: lakeView })) v.setCleared(!!save.embers[id]?.finish);
+  for (const [id, v] of Object.entries({ goat: goatView, ridge: ridgeView, icefall: icefallView, rockslide: rockslideView, sled: slopeView, lake: lakeView, lava: lavaView, cinders: cinderView })) v.setCleared(!!save.embers[id]?.finish);
   grottoView.setCleared(!!save.embers.grotto?.finish);
   templeView.setCleared(!!save.embers.temple?.finish);
   bell.setCleared(!!save.embers.bell?.finish);
   ferry.setCleared(!!save.embers.ferry?.finish);
   wispView.setCleared(!!save.embers.wisp?.finish);
   stormView.setCleared(!!save.embers.storm?.finish);
+  fogView.setCleared(!!save.embers.fogwind?.finish);
   echoView.setCleared(!!save.embers.echo?.finish);
   mazeView.setCleared(!!save.embers.maze?.finish);
   fen.setProgress(save);
@@ -408,6 +429,7 @@ if (save.embers.bell?.secret) bell.hideSecret();
 if (save.embers.ferry?.secret) ferry.hideSecret();
 if (save.embers.wisp?.secret) wispView.hideSecret();
 if (save.embers.storm?.secret) stormView.hideSecret();
+if (save.embers.fogwind?.secret) fogView.hideSecret();
 if (save.embers.echo?.secret) echoView.hideSecret();
 if (save.embers.maze?.secret) mazeView.hideSecret();
 if (save.embers.temple?.secret) templeView.hideSecret();
@@ -416,7 +438,7 @@ if (save.embers.oak?.secret) oakView.hideSecret();
 if (save.embers.hoodoos?.secret) hoodooView.hideSecret();
 if (save.embers.dwellings?.secret) dwellingsView.hideSecret();
 if (save.embers.grotto?.secret) grottoView.hideSecret();
-for (const [id, v] of Object.entries({ goat: goatView, ridge: ridgeView, icefall: icefallView, rockslide: rockslideView, sled: slopeView, lake: lakeView })) if (save.embers[id]?.secret) v.hideSecret();
+for (const [id, v] of Object.entries({ goat: goatView, ridge: ridgeView, icefall: icefallView, rockslide: rockslideView, sled: slopeView, lake: lakeView, lava: lavaView, cinders: cinderView })) if (save.embers[id]?.secret) v.hideSecret();
 showProgress();
 
 goTo('meadow');
@@ -425,7 +447,7 @@ placeInMeadow(START.x, START.z, START.heading);
 // --- Input -----------------------------------------------------------------
 const input = new Input($('game'), {
   active: () => (state === 'meadow' || state === 'run') && !paused,
-  steers: () => (state === 'meadow' || (state === 'run' && (place === 'bell' || place === 'wisp' || place === 'storm' || place === 'eel' || place === 'ape' || place === 'echo' || place === 'maze' || place === 'temple' || place === 'grotto' || place === 'mine' || place === 'lake' || place === 'sled'))) && !paused,
+  steers: () => (state === 'meadow' || (state === 'run' && (place === 'bell' || place === 'wisp' || !!STORMS[place] || place === 'eel' || place === 'ape' || place === 'echo' || place === 'maze' || place === 'temple' || place === 'grotto' || place === 'mine' || place === 'lake' || place === 'sled'))) && !paused,
   lanes: () => !!RUNS[place] && state === 'run',
   onLane: (dir) => { if (!paused && run.intro <= 0) rn.sim.move(dir); },
   onJump: () => (place === 'sled' && state === 'run' ? (sledJump = true) : RUNS[place] ? rn.sim.pressJump() : place === 'mine' ? mineSim.pressJump() : place === 'ferry' ? ferrySim.pressJump() && sfx.jump() : jumpOrLetGo()),
@@ -1260,7 +1282,7 @@ function stepBody(dt, wish, w, before) {
 // --- Level card ------------------------------------------------------------
 const TASK_TEXT = {
   finish: () => PLAY[game].finish,
-  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!', vines: 'Swing, Wren, swing!', canopy: 'Don’t stop on the rotten planks!', temple: 'Think ahead, then push!', bell: 'Think quickly!', wisp: 'Keep up with the wisp!', ferry: 'Pole hard, and ride the rapids!', flume: 'Ride the white water!', mine: 'Lean on, Wren!', rapids: 'Ride the white water!', chase: 'Run through the toadstool rings!', ascent: 'Keep climbing!', oak: 'Up, Wren, up!', hoodoos: 'Hop, Wren, hop!', dwellings: 'Climb, Wren, climb!', goat: 'Climb, Wren, climb!', ridge: 'Into the wind!', icefall: 'Keep climbing!', rockslide: 'Slide on the ice!', sled: 'Ride the ice!', lake: 'Think, then slide!', storm: 'Beat the wind!', echo: 'Listen well, and step quickly!', maze: 'Learn the way!', grotto: 'Think it through, then go!' }[game] ?? 'Run, Wren, run!'],
+  fast: () => [`Reach it in under ${formatTime(PLAY[game].level.parTime)}`, { cave: 'Use the boost pads!', mill: 'Up, Wren, up!', vines: 'Swing, Wren, swing!', canopy: 'Don’t stop on the rotten planks!', temple: 'Think ahead, then push!', bell: 'Think quickly!', wisp: 'Keep up with the wisp!', ferry: 'Pole hard, and ride the rapids!', flume: 'Ride the white water!', mine: 'Lean on, Wren!', rapids: 'Ride the white water!', chase: 'Run through the toadstool rings!', ascent: 'Keep climbing!', oak: 'Up, Wren, up!', hoodoos: 'Hop, Wren, hop!', dwellings: 'Climb, Wren, climb!', goat: 'Climb, Wren, climb!', ridge: 'Into the wind!', icefall: 'Keep climbing!', rockslide: 'Slide on the ice!', sled: 'Ride the ice!', lake: 'Think, then slide!', storm: 'Beat the wind!', fogwind: 'Beat the fog!', lava: 'Climb, Wren, climb!', cinders: 'Hop, Wren, hop!', echo: 'Listen well, and step quickly!', maze: 'Learn the way!', grotto: 'Think it through, then go!' }[game] ?? 'Run, Wren, run!'],
   coins: () => [`Collect all ${PLAY[game].coins()} flame coins`, 'In a single run'],
 };
 function emberList(el, got, fresh = []) {
@@ -1281,7 +1303,7 @@ function openCard(id) {
   input.reset();
   $('c-title').textContent = level.name;
   $('c-go').textContent = PLAY[id].go;
-  $('c-blurb').textContent = level.blurb + (id === 'ascent' || id === 'oak' || id === 'goat' || id === 'icefall' ? (input.touch ? ' Move left and right to run along the ledges.' : ' Left and right (A, D or the arrows) run her along the ledges.')
+  $('c-blurb').textContent = level.blurb + (id === 'ascent' || id === 'oak' || id === 'goat' || id === 'icefall' || id === 'lava' ? (input.touch ? ' Move left and right to run along the ledges.' : ' Left and right (A, D or the arrows) run her along the ledges.')
     : id === 'vines' ? (input.touch
     ? ' Move left and right to run. Tap Jump at a vine to grab it, and again to let go.'
     : ' Left and right (A, D or the arrows) to run. Space at a vine to grab it, and again to let go.')
@@ -1400,7 +1422,7 @@ function playRun(dt) {
     persist();
     view.hideSecret();
     sfx.ember();
-    toast(`<b>A secret ember!</b>${game === 'mill' ? 'Up on the weathervane, above the whole mill…' : game === 'ascent' ? 'Hidden behind a thread of falling water…' : game === 'oak' ? 'Up in the dark, round the back of a column of wood…' : game === 'hoodoos' ? 'Up on the leaning hoodoos, high over the way…' : game === 'dwellings' ? 'Up on the ledges, high above the rooftops…' : game === 'goat' ? 'Up the crag, where only the goats go…' : game === 'ridge' ? 'Up the crag, high over the cloud…' : game === 'icefall' ? 'Round the back of the ice, and up…' : 'Hidden high above the path…'}`, 4);
+    toast(`<b>A secret ember!</b>${game === 'mill' ? 'Up on the weathervane, above the whole mill…' : game === 'ascent' ? 'Hidden behind a thread of falling water…' : game === 'oak' ? 'Up in the dark, round the back of a column of wood…' : game === 'hoodoos' ? 'Up on the leaning hoodoos, high over the way…' : game === 'dwellings' ? 'Up on the ledges, high above the rooftops…' : game === 'goat' ? 'Up the crag, where only the goats go…' : game === 'ridge' ? 'Up the crag, high over the cloud…' : game === 'icefall' ? 'Round the back of the ice, and up…' : game === 'lava' ? 'Round the back of the rock, high above the lava…' : game === 'cinders' ? 'Up on the columns, high over the lava…' : 'Hidden high above the path…'}`, 4);
     hud();
   }
 
@@ -1432,7 +1454,7 @@ function playRun(dt) {
       run.rumble = (run.rumble ?? 0) - dt;
       if (run.rumble <= 0) { sfx.rumble(); run.rumble = 2.4; }
     }
-    if (sim.chaseD >= here.dist - 0.4) { sfx.thud(); flash(); return respawn(); }
+    if (ch.rise ? body.pos.y < lavaY(course, sim.chaseD) + 0.15 : sim.chaseD >= here.dist - 0.4) { (ch.rise ? sfx.splash : sfx.thud)(); flash(); return respawn(); }
   }
 
   // The finish line.
@@ -1532,7 +1554,7 @@ function finishRun() {
     setTimeout(() => { sfx.chatter(); toast('<b>The fog lifts</b>The light floods the canopy. Fog streams out of the monkeys… and they blink, shake themselves, and chatter happily. Just monkeys again!', 4.5); }, 900);
     return setTimeout(() => showResults(result), 5200);
   }
-  if (game === 'rockslide') pc.sim.freed = true; // (the slide grinds to a stop behind her)
+  if (game === 'rockslide' || game === 'lava') pc.sim.freed = true; // (the slide grinds to a stop behind her; the lava sinks back)
   if (game === 'goat') {
     // The shepherds' lantern lit: and the fog leaves the goats.
     PATHS[game].sim.free();
@@ -2352,31 +2374,34 @@ function playWisp(dt) {
 }
 
 // --- The Dust Storm (across the flats in a dust storm, lighting beacons) -------------------------
-function startStorm() {
+/** Which storm is being played: the Dust Storm, or the Volcano's Fog Wind (the same game, another place). */
+let st = null;
+function startStorm(id = 'storm') {
   $('intro').hidden = $('title').hidden = true;
-  game = 'storm';
-  if (place !== 'storm') goTo('storm');
+  game = id;
+  st = STORMS[id];
+  if (place !== id) goTo(id);
   state = 'run';
   paused = false;
   Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: -1, hurt: 0, over: false, cutscene: false });
   run.got.clear();
-  stormView.reset();
-  stormSim.reset();
+  st.view.reset();
+  st.sim.reset();
   stormRespawn();
   $('hud').hidden = false;
   $('timer').classList.remove('fast');
   $('timer').textContent = formatTime(0);
   hud();
-  toast(`<b>${stormLevel.name}</b>`, 2.5);
+  toast(`<b>${st.level.name}</b>`, 2.5);
 }
 
 /** At the start, or beside the last beacon she lit, facing on towards the next. */
 function stormRespawn() {
-  const bc = STORM_BEACONS[run.checkpoint], next = STORM_BEACONS[run.checkpoint + 1] ?? STORM_LANTERN;
-  const x = bc ? bc.x - 1.6 : STORM_START.x, z = bc ? bc.z : STORM_START.z;
-  body.place(x, stormGround(x, z) + 0.05, z);
+  const bc = st.S.BEACONS[run.checkpoint], next = st.S.BEACONS[run.checkpoint + 1] ?? st.S.LANTERN;
+  const x = bc ? bc.x - 1.6 : st.S.START.x, z = bc ? bc.z : st.S.START.z;
+  body.place(x, st.S.groundAt(x, z) + 0.05, z);
   Object.assign(body.vel, { x: 0, y: 0, z: 0 });
-  const heading = bc ? Math.atan2(next.x - x, next.z - z) : STORM_START.heading;
+  const heading = bc ? Math.atan2(next.x - x, next.z - z) : st.S.START.heading;
   wren.heading = heading;
   wren.tailReady = false;
   cam.yaw = heading - Math.PI;
@@ -2393,21 +2418,21 @@ function playStorm(dt) {
   if (run.started && !run.over) run.time += dt;
   run.hurt = Math.max(0, run.hurt - dt);
   const wish = { x: cy * m.x - sy * m.y, z: -sy * m.x - cy * m.y };
-  if (stormSim.update(dt, run.started ? body : null) === 'moan') sfx.gust();
-  stepBody(dt, wish, stormSim.world);
-  keepInStorm(body.pos, body.vel);
+  if (st.sim.update(dt, run.started ? body : null) === 'moan') sfx.gust();
+  stepBody(dt, wish, st.sim.world);
+  st.S.keepInStorm(body.pos, body.vel);
 
   // The next beacon: lit as she reaches it, and where she comes back to.
-  const bc = stormSim.beaconNear(body.pos);
+  const bc = st.sim.beaconNear(body.pos);
   if (bc && !run.over) {
-    stormSim.lit++;
+    st.sim.lit++;
     run.checkpoint = bc.i;
-    stormView.lightBeacon(bc.i);
+    st.view.lightBeacon(bc.i);
     sfx.checkpoint();
   }
 
   // Cactus: a prick, a heart, and a hop back off it.
-  const k = run.hurt <= 0 && stormSim.prickedBy(body.pos);
+  const k = run.hurt <= 0 && st.sim.prickedBy(body.pos);
   if (k) {
     sfx.hurt();
     flash();
@@ -2422,38 +2447,38 @@ function playStorm(dt) {
   }
 
   // Coins
-  STORM_COINS.forEach((c, i) => {
-    if (!run.got.has(i) && near({ x: c.x, y: stormGround(c.x, c.z) + c.y, z: c.z }, 0.95)) {
+  st.S.COINS.forEach((c, i) => {
+    if (!run.got.has(i) && near({ x: c.x, y: st.S.groundAt(c.x, c.z) + c.y, z: c.z }, 0.95)) {
       run.got.add(i);
       run.coins++;
-      stormView.coins[i].visible = false;
+      st.view.coins[i].visible = false;
       sfx.coin();
       hud();
     }
   });
 
   // The hidden ember, up on the tall stack of rock.
-  if (!save.embers.storm?.secret && near(STORM_SECRET, 1.3)) {
-    (save.embers.storm ??= {}).secret = true;
+  if (!save.embers[game]?.secret && near(st.S.SECRET, 1.3)) {
+    (save.embers[game] ??= {}).secret = true;
     persist();
-    stormView.hideSecret();
+    st.view.hideSecret();
     sfx.ember();
-    toast('<b>A secret ember!</b>Up on a tall stack of rock, out in the dust…', 4);
+    toast(`<b>A secret ember!</b>${st.secret}`, 4);
     hud();
   }
 
   // The lantern: once every beacon is lit.
-  if (!run.over && stormSim.lit === STORM_BEACONS.length && Math.hypot(body.pos.x - STORM_LANTERN.x, body.pos.z - STORM_LANTERN.z) < 2.4) return finishRun();
+  if (!run.over && st.sim.lit === st.S.BEACONS.length && Math.hypot(body.pos.x - st.S.LANTERN.x, body.pos.z - st.S.LANTERN.z) < 2.4) return finishRun();
 
   // Camera: orbits behind her, never below the ground.
   cam.target.lerp(new THREE.Vector3(body.pos.x, body.pos.y + 1.3, body.pos.z), 1 - Math.exp(-dt * 10));
   // (nearer to her if a rock is in the way, when she's tucked in behind one)
-  const cp = Math.cos(cam.pitch), inRock = (x, y, z) => stormSim.world.solids.some((r) => y < r.top + 0.4 && Math.hypot(x - r.x, z - r.z) < r.r + 0.4);
+  const cp = Math.cos(cam.pitch), inRock = (x, y, z) => st.sim.world.solids.some((r) => y < r.top + 0.4 && Math.hypot(x - r.x, z - r.z) < r.r + 0.4);
   let d = 6.2;
   const at = (k) => [cam.target.x + Math.sin(cam.yaw) * cp * k, cam.target.y + Math.sin(cam.pitch) * k, cam.target.z + Math.cos(cam.yaw) * cp * k];
   for (let k = 0.5; k <= 6.2; k += 0.25) if (inRock(...at(k))) { d = Math.max(1.2, k - 0.4); break; }
   camera.position.set(...at(d));
-  camera.position.y = Math.max(camera.position.y, stormGround(camera.position.x, camera.position.z) + 0.5);
+  camera.position.y = Math.max(camera.position.y, st.S.groundAt(camera.position.x, camera.position.z) + 0.5);
   camera.lookAt(cam.target);
 }
 
@@ -3390,7 +3415,7 @@ function frame(now) {
     stepBody(dt, { x: 0, z: 0 }, meadow.world);
   } else if (!paused) {
     if (state === 'meadow') (place === 'fen' ? playFen : place === 'jungle' ? playJungle : LANDS[place] ? playLand : playMeadow)(dt);
-    else if (state === 'run') (RUNS[place] ? playDash : { grotto: playGrotto, temple: playTemple, bell: playBell, ferry: playFerry, wisp: playWisp, storm: playStorm, eel: playEel, ape: playApe, ...Object.fromEntries(Object.keys(BOSS).map((id) => [id, playBoss])), echo: playEcho, maze: playMaze, mine: playMine, lake: playLake, sled: playSled }[place] ?? playRun)(dt);
+    else if (state === 'run') (RUNS[place] ? playDash : { grotto: playGrotto, temple: playTemple, bell: playBell, ferry: playFerry, wisp: playWisp, storm: playStorm, fogwind: playStorm, eel: playEel, ape: playApe, ...Object.fromEntries(Object.keys(BOSS).map((id) => [id, playBoss])), echo: playEcho, maze: playMaze, mine: playMine, lake: playLake, sled: playSled }[place] ?? playRun)(dt);
   }
 
   if (HUBS[place] || state === 'title' || state === 'intro') updateHub(dt);
@@ -3400,7 +3425,7 @@ function frame(now) {
   else if (place === 'sled') slopeView.update(time, dt, state === 'run' || state === 'panel' ? slopeSim : null);
   else if (place === 'grotto') grottoView.update(time, dt, grottoSim, body);
   else if (place === 'wisp') wispView.update(time, dt, wispSim, guide);
-  else if (place === 'storm') stormView.update(time, dt, stormSim, body.pos);
+  else if (STORMS[place]) STORMS[place].view.update(time, dt, STORMS[place].sim, body.pos);
   else if (place === 'eel') eelView.update(time, dt, eelSim);
   else if (place === 'ape') apeView.update(time, dt, apeSim);
   else if (BOSS[place]) BOSS[place].view.update(time, dt, BOSS[place].sim);

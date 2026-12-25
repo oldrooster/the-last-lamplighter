@@ -14,6 +14,8 @@ export const GEAR = 1.45; // a gear's radius
 export const BUCKET = 2.2; // a waterwheel bucket's size
 export const MILLSTONE = { r: 1.2, top: 0.3, arm: 0.35 }; // the stone, how high it stands, and its arm's height
 export const LOG_RADIUS = 0.45;
+/** Rising lava (a climb's chaser, `chase.rise`): how high it has come when the chase is `d` metres along the way. Below the start, it is lower still. */
+export const lavaY = (course, d) => { const sp = course.spine, i = Math.max(0, Math.min(sp.length - 1, Math.round(d / 0.5))); return sp[i].y - 0.9 + Math.min(0, d) * 0.35; };
 export const SWING = { length: 3.6, weight: 0.5, period: 3.4, amp: 0.95 };
 export const CRUMBLE = { shake: 1.0, fall: 1.6, back: 4 };
 export const LEDGE = { len: 2.2, width: 3.2 }; // a rock ledge up a cliff, along the path and across it
