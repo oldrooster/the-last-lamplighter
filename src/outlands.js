@@ -31,9 +31,9 @@ export const VOLCANO_O = { x: -215, z: -402 }, VOLCANO_R = 30, VOLCANO_BASE = 26
  */
 export const MOUNTAIN_NECK = [-213, -190.5, -153, -133];
 export const HIGH_GROUND = {
-  mountain: [-272, -178, -253, -153],
-  snow: [-279, -185, -355, -253],
-  volcano: [-262, -168, -449, -355],
+  mountain: [-292, -160, -253, -153], // (wide: from the cliff tops and the ways in, ground as far as the eye goes)
+  snow: [-300, -164, -355, -253],
+  volcano: [-284, -146, -470, -355],
 };
 export const BAD_GROUND = [-190.5, -85.5, -210.25, -118]; // (the Badlands' own, for the lands beside it to sit under)
 
