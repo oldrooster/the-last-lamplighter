@@ -10,7 +10,7 @@ import { archway, greatLantern, groundHeight } from './meadow.js';
 import { nearLine } from './jungleWorld.js';
 import { landGround, motes } from './landView.js';
 import { FOREST_O, R, BASE, PATH, STUMP, STUMP_TOP, GIANTS, HUT, GLOVE, FOREST_GAMES, ARRIVE, FOREST_COINS, stumpSolids } from './forestWorld.js';
-import { smooth } from './outlands.js';
+import { smooth, HIGH_GROUND } from './outlands.js';
 
 const tilt = (x, z, i) => ((Math.abs(Math.sin(x * 12.9898 + z * 78.233 + i * 37.719) * 43758.5453) % 1) - 0.5) * 0.1;
 const BARK = ['#3e342c', '#463a30', '#372e28', '#4a3e34'];
@@ -100,7 +100,7 @@ export function buildForest() {
     const p = nearPath(x, z);
     if (p < 1.5) c.lerp(earth, smooth(1.5, 0.6, p) * 0.7);
     return [stone, 0.4 + l * 0.4, 0.5 - l * 0.3];
-  }));
+  }, { under: [HIGH_GROUND.mountain] })); // (the Mountains' ground lies over its far corner)
 
   // --- The wall of giant trees all round, and more about the hollow ---------------------------------
   const trees = new Batch();

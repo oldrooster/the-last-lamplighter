@@ -10,14 +10,16 @@ import { softDot } from './build.js';
  * jungle's so the edges meet), at the world's ground. `paint(c, x, z, y, slope)` sets its colour
  * `c` and returns how much it is [stone, earth, leaves].
  */
-export function landGround(O, [x0, x1, z0, z1], paint) {
+export function landGround(O, [x0, x1, z0, z1], paint, { under = [] } = {}) {
   const gw = x1 - x0, gd = z1 - z0;
   const geo = setSurface(new THREE.PlaneGeometry(gw, gd, Math.round(gw / 0.75), Math.round(gd / 0.75)).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), 'turf');
   const pos = geo.attributes.position, cols = new Float32Array(pos.count * 3), surf = geo.attributes.surfA, c = new THREE.Color();
   const ground = (x, z) => groundHeight(x + O.x, z + O.z);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), y = ground(x, z);
-    pos.setY(i, y);
+    // (where another land's ground lies over the same place, this one sits just under it, so the two never flicker)
+    const wx = x + O.x, wz = z + O.z, below = under.some(([a, b, c, d]) => wx > a - 1 && wx < b + 1 && wz > c - 1 && wz < d + 1);
+    pos.setY(i, y - (below ? 0.05 : 0));
     const slope = Math.hypot(ground(x + 0.6, z) - ground(x - 0.6, z), ground(x, z + 0.6) - ground(x, z - 0.6)) / 1.2;
     const [stone, earth, leaves] = paint(c, x, z, y, slope);
     surf.setXYZW(i, 0, stone, earth, leaves);

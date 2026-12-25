@@ -9,7 +9,8 @@ import { Batch, seeded, flameCoin, glow, softDot } from './build.js';
 import { archway, greatLantern, groundHeight, buildGate } from './meadow.js';
 import { nearLine } from './jungleWorld.js';
 import { landGround, cliffRing, motes } from './landView.js';
-import { smooth } from './outlands.js';
+import { smooth, HIGH_GROUND, BAD_GROUND, MOUNTAIN_NECK, LINKS, FALLS_O, FALLS_R, BAD_O, BAD_R, CANYON_O, CANYON_R, FOREST_O, FOREST_R, MOUNTAIN_O, MOUNTAIN_R, SNOW_O, SNOW_R, VOLCANO_O, VOLCANO_R } from './outlands.js';
+const OTHER_LANDS = [[FALLS_O, FALLS_R], [BAD_O, BAD_R], [CANYON_O, CANYON_R], [FOREST_O, FOREST_R], [MOUNTAIN_O, MOUNTAIN_R], [SNOW_O, SNOW_R], [VOLCANO_O, VOLCANO_R]];
 
 const tilt = (x, z, i) => ((Math.abs(Math.sin(x * 12.9898 + z * 78.233 + i * 37.719) * 43758.5453) % 1) - 0.5) * 0.1;
 
@@ -87,7 +88,8 @@ export function buildHighland(L, { gateTo = null, freedKey = null } = {}) {
 
   // --- Ground --------------------------------------------------------------------------------------
   const [g0, g1, scree, dirt] = T.ground.map((c) => new THREE.Color(c)), steepC = new THREE.Color(T.steep), snowC = T.snow && new THREE.Color(T.snow);
-  scene.add(landGround(O, [-R - 17, R + 17, -R - 17, R + 17], (c, x, z, y, slope) => {
+  const [gx0, gx1, gz0, gz1] = HIGH_GROUND[L.id];
+  const paintGround = (c, x, z, y, slope) => {
     c.copy(g0).lerp(g1, (Math.sin(x * 0.21) * Math.cos(z * 0.19) + 1) / 2 * 0.8 + rand() * 0.08);
     const p = Math.max(0, Math.sin(x * 0.11 + 1) * Math.sin(z * 0.13 + 3));
     c.lerp(scree, p * 0.55);
@@ -101,7 +103,9 @@ export function buildHighland(L, { gateTo = null, freedKey = null } = {}) {
     // (the Volcano: glowing cracks in the warm ground)
     if (L.id === 'volcano') { const k = Math.abs(Math.sin(x * 0.35 + Math.sin(z * 0.2) * 2)) < 0.04 && pd > 2 ? 1 : 0; if (k) c.set('#ff6a2a'); }
     return [stone, 0.45, leaves];
-  }));
+  };
+  scene.add(landGround(O, [gx0 - O.x, gx1 - O.x, gz0 - O.z, gz1 - O.z], paintGround, { under: L.id === 'mountain' ? [BAD_GROUND] : [] })); // (the Mountains' reaches under the Badlands' far corner)
+  if (L.id === 'mountain') { const [a, b2, c2, d] = MOUNTAIN_NECK; scene.add(landGround(O, [a - O.x, b2 - O.x, c2 - O.z, d - O.z], paintGround)); }
 
   // --- The cliffs all round, and peaks beyond ----------------------------------------------------
   const rocks = new Batch();
@@ -113,6 +117,8 @@ export function buildHighland(L, { gateTo = null, freedKey = null } = {}) {
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + rand() * 0.2, d = R + 30 + rand() * 18, x = Math.cos(a) * d, z = Math.sin(a) * d, h = 26 + rand() * 22, r = 12 + rand() * 8;
       if (inGap((a * 180) / Math.PI, 30)) continue; // (none across the ways in and on)
+      if (OTHER_LANDS.some(([o, rr]) => (o.x !== O.x || o.z !== O.z) && Math.hypot(O.x + x - o.x, O.z + z - o.z) < rr + 14 + r)) continue; // (nor over any land next door)
+      if (Object.values(LINKS).some((l) => l.pts.some(([px, pz]) => Math.hypot(O.x + x - px, O.z + z - pz) < r + 8))) continue; // (nor over the ways between them)
       const y0 = BASE - 2 - i * 0.13; // (each a little lower, so no two bottoms lie level)
       rocks.add(new THREE.ConeGeometry(r, h, 6).translate(0, h / 2, 0).rotateY(rand() * 6), T.cliff[i % 3], x, y0, z);
       rocks.as('plain').add(new THREE.ConeGeometry(r * 0.42, h * 0.42, 6).translate(0, h * 0.79 + 0.4, 0).rotateY(rand() * 6), '#f4f7f9', x, y0, z);

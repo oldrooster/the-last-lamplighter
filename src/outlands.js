@@ -24,6 +24,18 @@ export const FOREST_O = { x: -266, z: -119 }, FOREST_R = 30, FOREST_BASE = 6;
 export const MOUNTAIN_O = { x: -225, z: -200 }, MOUNTAIN_R = 30, MOUNTAIN_BASE = 12;
 export const SNOW_O = { x: -232, z: -300 }, SNOW_R = 30, SNOW_BASE = 20;
 export const VOLCANO_O = { x: -215, z: -402 }, VOLCANO_R = 30, VOLCANO_BASE = 26;
+/**
+ * Where each northern land's ground is drawn (world x0, x1, z0, z1): edge to edge with the next, so
+ * there's no gap along the ways between them. NECK fills in the ground between the canyon's rim,
+ * the Gloomwood's and the Badlands', where the way up to the Mountains starts.
+ */
+export const MOUNTAIN_NECK = [-213, -190.5, -153, -133];
+export const HIGH_GROUND = {
+  mountain: [-272, -178, -253, -153],
+  snow: [-279, -185, -355, -253],
+  volcano: [-262, -168, -449, -355],
+};
+export const BAD_GROUND = [-190.5, -85.5, -210.25, -118]; // (the Badlands' own, for the lands beside it to sit under)
 
 /** The point `d` from the jungle's middle, in direction `deg` (world). */
 const fromJungle = (deg, d) => { const a = (deg * Math.PI) / 180; return [JUNGLE_O.x + Math.cos(a) * d, JUNGLE_O.z + Math.sin(a) * d]; };
