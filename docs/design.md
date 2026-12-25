@@ -732,8 +732,12 @@ still needs its embers in the bowl too. The Volcano has no games yet: it is wher
   the shepherds' lantern is lit, the fog leaves the goats. The secret is round the back of a column
   and up three more ledges. Drawn by `ascent.js` in its `granite` look (no water: the mountain itself
   behind).
-- **The Rockslide** (`levels/rockslide.js`): a three-lane run down a pass with the slide coming
-  down behind her (the chaser). Drawn by `trailRun.js`.
+- **The Rockslide** (`levels/rockslide.js`): seen from the side, like the Vine Swing: a run down a
+  steep pass, all downhill (drops, gaps, loose ledges, rocks to hop), with a rockslide tumbling down
+  the way behind her (`chase`: it starts a little behind each lantern, waits until she moves, and
+  comes a little slower than she runs, quickening towards the bottom). If it catches her, she's back
+  at the last lantern she lit, no heart lost. The secret is up four ledges over the way: worth the
+  time if she's quick. Drawn by `ascent.js` in its `granite` look, the slide with it.
 - **The Windy Ridge** (`levels/windyRidge.js`): a course along a knife-edge ridge between two
   peaks, gusts (`spray`) blowing across it, logs rolling down.
 

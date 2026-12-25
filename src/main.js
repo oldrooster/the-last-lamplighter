@@ -128,6 +128,7 @@ const dwellingsCourse = buildCourse(dwellingsLevel), dwellingsView = buildDwelli
 // (the Mountains' climbs, drawn like the Hoodoo Hop but in granite and snow; the Frozen Falls, like the Misty Ascent but all ice)
 const goatCourse = buildCourse(goatLevel), goatView = buildAscent(goatCourse, 'granite'), goatSim = new CourseSim(goatCourse);
 const ridgeCourse = buildCourse(ridgeLevel), ridgeView = buildHoodoos(ridgeCourse, 'granite'), ridgeSim = new CourseSim(ridgeCourse);
+const rockslideCourse = buildCourse(rockslideLevel), rockslideView = buildAscent(rockslideCourse, 'granite'), rockslideSim = new CourseSim(rockslideCourse);
 const icefallCourse = buildCourse(icefallLevel), icefallView = buildAscent(icefallCourse, 'ice'), icefallSim = new CourseSim(icefallCourse);
 const lakeView = buildLake(), lakeSim = new LakeSim();
 const lakeLevel = { id: 'lake', name: 'The Frozen Lake', blurb: 'A lake frozen hard, in three ponds one after another, rocks of ice standing up out of it. Step out on the ice and there is no stopping until something stops you. The great lantern is on the far bank.', parTime: 75 };
@@ -153,6 +154,7 @@ const PATHS = {
   dwellings: { level: dwellingsLevel, course: dwellingsCourse, view: dwellingsView, sim: dwellingsSim, cam: { up: 4.4, back: 8.2 }, start: 'Up to the top of the cliff!' },
   goat: { level: goatLevel, course: goatCourse, view: goatView, sim: goatSim, cam: { up: 3.6, back: 15 }, start: 'Up the goat path!' },
   ridge: { level: ridgeLevel, course: ridgeCourse, view: ridgeView, sim: ridgeSim, cam: { up: 4.6, back: 8.4 }, start: 'Along the ridge!' },
+  rockslide: { level: rockslideLevel, course: rockslideCourse, view: rockslideView, sim: rockslideSim, cam: { up: 2.6, back: 14 }, start: 'Down the pass, before the mountain lets go!' },
   icefall: { level: icefallLevel, course: icefallCourse, view: icefallView, sim: icefallSim, cam: { up: 3.6, back: 15 }, start: 'Up the frozen falls!' },
 };
 let pc = PATHS.wood; // the path game being played (or last played)
@@ -213,7 +215,6 @@ const flumeDash = buildDash(flumeLevel), flume = buildFlume(flumeDash), flumeSim
 const mineSim = new MineSim(mineLevel), mine = buildMineSide(mineSim.L); // (seen from the side: its own rules, not a three-lane run)
 const rapidsDash = buildDash(rapidsLevel), rapids = buildRapids(rapidsDash), rapidsSim = new DashSim(rapidsDash);
 const chaseDash = buildDash(chaseLevel), fogRun = buildFogRun(chaseDash), chaseSim = new DashSim(chaseDash);
-const rockslideDash = buildDash(rockslideLevel), rockslideView = buildTrailRun(rockslideDash, 'rockslide'), rockslideSim = new DashSim(rockslideDash);
 const slopeView = buildSlope(), slopeSim = new SlopeSim();
 const sledLevel = { id: 'sled', name: 'The Sled Run', blurb: 'Hazel’s old wooden sled, waiting at the top of the longest slope in the Snowfields. The whole mountainside is open below: firs, rocks, kickers of packed snow, cracks in the ice. Steer where you like, all the way down to the lantern at the bottom.', parTime: SLED_PAR };
 /** The three-lane runs: the cave, with a boulder behind; the Log Flume and the rapids, with nothing behind. */
@@ -222,7 +223,6 @@ const RUNS = {
   flume: { dash: flumeDash, sim: flumeSim, view: flume, level: flumeLevel, chaser: '', go: '<b>Hold on!</b>', caught: () => {}, secret: 'Up on the old timbers, high over the river…' },
   rapids: { dash: rapidsDash, sim: rapidsSim, view: rapids, level: rapidsLevel, chaser: '', go: '<b>Hold on!</b>', caught: () => {}, secret: 'Up on the old timbers, high over the river…' },
   chase: { dash: chaseDash, sim: chaseSim, view: fogRun, level: chaseLevel, chaser: 'Fog', go: '<b>Run!</b>', caught: () => sfx.gust(), secret: 'Up on a bough, high over the path…' },
-  rockslide: { dash: rockslideDash, sim: rockslideSim, view: rockslideView, level: rockslideLevel, chaser: 'Rockslide', go: '<b>Run!</b>', caught: () => sfx.rumble(), secret: 'Up the ledges of the crag, high over the pass…' },
 };
 let rn = RUNS.cave; // the run being played (or last played)
 const wren = new Wren();
@@ -310,7 +310,7 @@ const PLAY = {
   goat: { go: 'Start climbing', level: goatLevel, coins: () => goatCourse.coins.length, start: () => startRun('goat'), finish: ['Climb to the shepherds’ lantern', 'And light it'], none: 'Three embers wait up the mountainside.' },
   ridge: { go: 'Out onto the ridge', level: ridgeLevel, coins: () => ridgeCourse.coins.length, start: () => startRun('ridge'), finish: ['Cross the ridge to the lantern on the far peak', 'And light it'], none: 'Three embers wait along the ridge.' },
   icefall: { go: 'Start the climb', level: icefallLevel, coins: () => icefallCourse.coins.length, start: () => startRun('icefall'), finish: ['Climb to the lantern at the top of the frozen falls', 'And light it'], none: 'Three embers wait up the ice.' },
-  rockslide: { go: 'Start running', level: rockslideLevel, coins: () => rockslideDash.coins.length, start: () => startDash('rockslide'), finish: ['Run the pass to the lantern at the bottom', 'And light it'], none: 'Three embers wait down the pass.' },
+  rockslide: { go: 'Start running', level: rockslideLevel, coins: () => rockslideCourse.coins.length, start: () => startRun('rockslide'), finish: ['Run the pass to the lantern at the bottom', 'And light it'], none: 'Three embers wait down the pass.' },
   sled: { go: 'Climb onto the sled', level: sledLevel, coins: () => SLED_COINS.length, start: () => startSled(), finish: ['Ride the slope to the lantern at the bottom', 'And light it'], none: 'Three embers wait down the slope.' },
   lake: { go: 'Out onto the ice', level: lakeLevel, coins: () => LAKE_COINS.length, start: () => startLake(), finish: ['Slide across the ponds to the great lantern', 'And light it'], none: 'Three embers wait out on the ice.' },
   dwellings: { go: 'Start climbing', level: dwellingsLevel, coins: () => dwellingsCourse.coins.length, start: () => startRun('dwellings'), finish: ['Climb to the lantern on top of the cliff', 'And light it'], none: 'Three embers wait up in the dwellings.' },
@@ -486,7 +486,7 @@ let toastTimer = 0;
 function toast(html, seconds = 2.6, big = false) {
   const t = $('toast');
   t.innerHTML = html;
-  t.classList.toggle('big', big);
+  t.classList.toggle('big', big && t.textContent.length < 90); // (big is for a short shout: anything longer stays readable)
   t.hidden = false;
   t.style.animation = 'none';
   void t.offsetWidth;
@@ -1331,7 +1331,7 @@ function startRun(id = game) {
 }
 
 function respawn() {
-  const course = pc.course, cp = course.checkpoints[run.checkpoint];
+  const course = pc.course, cp = course.checkpoints[run.checkpoint], sim = pc.sim;
   body.place(cp.x, cp.y + 0.05, cp.z);
   wren.heading = cp.yaw + Math.PI;
   wren.tailReady = false;
@@ -1339,6 +1339,8 @@ function respawn() {
   run.ground = cp.y;
   run.at = nearestOnPath(course, cp.x, cp.z, -1, cp.y);
   run.yaw = cp.yaw;
+  // (a run with a chaser: it starts a little way behind the lantern, and waits until she moves)
+  if (pc.level.chase) { sim.chaseD = cp.dist - pc.level.chase.lead; run.chaseGo = false; }
   cam.target.set(cp.x, cp.y, cp.z);
 }
 
@@ -1417,6 +1419,20 @@ function playRun(dt) {
     if (run.hearts <= 0) return outOfHearts();
     run.hurt = 1;
     respawn();
+  }
+
+  // The chaser (the Rockslide): it comes on down the way behind her, quicker towards the bottom.
+  // If it catches her, she's back at the last lantern, the slide a little way behind again.
+  const ch = pc.level.chase;
+  if (ch && !run.over) {
+    if (m.x || body.held) run.chaseGo = true;
+    if (run.chaseGo) {
+      const k = Math.min(1, Math.max(0, sim.chaseD / course.finish.dist));
+      sim.chaseD += (ch.speed + (ch.end - ch.speed) * k) * dt;
+      run.rumble = (run.rumble ?? 0) - dt;
+      if (run.rumble <= 0) { sfx.rumble(); run.rumble = 2.4; }
+    }
+    if (sim.chaseD >= here.dist - 0.4) { sfx.thud(); flash(); return respawn(); }
   }
 
   // The finish line.
@@ -1516,6 +1532,7 @@ function finishRun() {
     setTimeout(() => { sfx.chatter(); toast('<b>The fog lifts</b>The light floods the canopy. Fog streams out of the monkeys… and they blink, shake themselves, and chatter happily. Just monkeys again!', 4.5); }, 900);
     return setTimeout(() => showResults(result), 5200);
   }
+  if (game === 'rockslide') pc.sim.freed = true; // (the slide grinds to a stop behind her)
   if (game === 'goat') {
     // The shepherds' lantern lit: and the fog leaves the goats.
     PATHS[game].sim.free();
@@ -2730,7 +2747,7 @@ function bossFreed(id) {
   sfx.ember();
   view.lightFinish();
   setTimeout(() => toast(`<b>The fog lets go</b>${def.freed}`, 5.5), 900);
-  setTimeout(() => { sfx.swish(); toast(`<b>A gift</b>${def.gift}`, 6.5, true); }, 7000);
+  setTimeout(() => { sfx.swish(); toast(`<b>A gift</b>${def.gift}`, 8); }, 7000);
   setTimeout(() => fade(() => backToMeadow()), 14500);
 }
 /** Back by the zone's great lantern, which blazes now. */

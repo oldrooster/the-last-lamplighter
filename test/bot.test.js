@@ -32,6 +32,7 @@ function botRunning(level, limit, boots) {
   const start = course.checkpoints[0];
   body.place(start.x, start.y, start.z);
   let t = 0, waiting = 0, hold = 0, target = null, at = 0, ground = start.y;
+  let chaseD = level.chase ? start.dist - level.chase.lead : null, closest = Infinity; // (a chaser: as main.js runs it)
   const steps = course.solids.filter((s) => s.kind === 'box' || s.look === 'gear');
 
   /** What to stand on near the path, d metres ahead: the solid nearest the middle there. */
@@ -64,7 +65,13 @@ function botRunning(level, limit, boots) {
     if (p.y < course.killY) return { finished: false, fell: true, dist: course.spine[at].dist, t };
     at = nearestOnPath(course, p.x, p.z, at, p.y);
     const here = course.spine[at];
-    if (here.dist >= course.finish.dist) return { finished: true, t };
+    if (here.dist >= course.finish.dist) return { finished: true, t, closest };
+    if (chaseD !== null) {
+      const ch = level.chase, k = Math.min(1, Math.max(0, chaseD / course.finish.dist));
+      chaseD += (ch.speed + (ch.end - ch.speed) * k) * DT;
+      closest = Math.min(closest, here.dist - chaseD);
+      if (chaseD >= here.dist - 0.4) return { finished: false, caught: true, dist: here.dist, t };
+    }
     if (course.lever && here.dist > course.lever.dist) sim.power();
     // In the mill, a drop of more than 4 m is a fall (onto a floor far below).
     if (body.grounded) ground = p.y;
@@ -90,7 +97,7 @@ function botRunning(level, limit, boots) {
         const s = footAt(d, p.y);
         // (A waterwheel's bucket only on its way up, and not too high yet.)
         const rising = !s?.motion?.wheel || (Math.sin(s.motion.phase + (sim.t / s.motion.wheel.period) * Math.PI * 2) > 0.15 && topOf(s) < p.y + 0.8);
-        if (s && rising && topOf(s) > p.y - 1.2 && topOf(s) <= p.y + reach - 0.3 && !s.crumble?.state?.startsWith('f')) {
+        if (s && rising && topOf(s) > p.y - (level.chase ? 2.6 : 1.2) && topOf(s) <= p.y + reach - 0.3 && !s.crumble?.state?.startsWith('f')) {
           const [cx, cz] = centre(s), [, ahead] = toLocal({ x: p.x, z: p.z, yaw }, cx, cz);
           if (Math.hypot(cx - p.x, cz - p.z) > 1 && ahead < 0) { land = s; break; } // (only things in front)
         }

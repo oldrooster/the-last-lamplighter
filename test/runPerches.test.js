@@ -24,7 +24,7 @@ function climb(d, boots, lead = 3.2) {
   return { perches: i, got };
 }
 
-for (const name of ['rumblingCave', 'logFlume', 'canyonRapids', 'fogChase', 'rockslide']) {
+for (const name of ['rumblingCave', 'logFlume', 'canyonRapids', 'fogChase']) {
   test(`${name}: the secret is up four perches, each a double jump; one jump reaches none`, async () => {
     const d = buildDash((await import(`../src/levels/${name}.js`)).default);
     assert.equal(d.perches.length, 4);

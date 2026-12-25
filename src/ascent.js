@@ -70,6 +70,7 @@ export function buildAscent(course, look = 'falls') {
   scene.add(hemi);
   const sun = sunLight(scene);
   const len = course.length, top = course.finish.y, endZ = course.finish.z;
+  const ys0 = course.spine.map((p) => p.y), hi = Math.max(...ys0), lo = Math.min(...ys0); // (a climb's top is its finish; a run down, its start)
   // Seen from the side: the cliff is always on the far side, whichever way a stretch of the zig-zag
   // runs. `beside(p, lx)` is lx across from p towards the camera (negative: towards the cliff).
   const across = { yaw: course.sideYaw ?? 0 };
@@ -117,7 +118,7 @@ export function buildAscent(course, look = 'falls') {
   // Firs on top of the cliff, against the sky, and on the rim above the finish.
   for (let i = 0; i < sp.length; i += 9) {
     const p = sp[i], [x, z] = beside(p, -course.width / 2 - 5 - rand() * 4, (rand() - 0.5) * 3);
-    if (p.y > top - 9 && rand() < 0.6) (P.frozen ? snowFir : firTree)(b, rand, x, p.y + 15 + rand() * 4, z, 1.2 + rand() * 0.5); // (on the rim, above the last stretches)
+    if (p.y > hi - 9 && rand() < 0.6) (P.frozen ? snowFir : firTree)(b, rand, x, p.y + 15 + rand() * 4, z, 1.2 + rand() * 0.5); // (on the rim, above the last stretches)
   }
   for (let k = 0; k < 6; k++) (P.frozen ? snowFir : firTree)(b, rand, -4 - rand() * 6, top, endZ - 6 - rand() * 8, 1.1 + rand() * 0.6);
 
@@ -125,9 +126,10 @@ export function buildAscent(course, look = 'falls') {
   const flows = [];
   if (P.dry) {
     // (no falls: the mountain itself behind, its face going up into the cloud, snow on its ledges)
-    b.as('stone').add(new THREE.BoxGeometry(4, top + 40, 60).translate(0, (top + 40) / 2 - 12.3, 0), ROCK[2], -23.7, 0, midZ, 0.03); // (clear of the walls either side: no faces shared)
+    const zs1 = course.spine.map((q) => q.z), long = Math.max(...zs1) - Math.min(...zs1) + 80, tall = hi - lo + 52;
+    b.as('stone').add(new THREE.BoxGeometry(4, tall, long).translate(0, tall / 2 + lo - 12.3, 0), ROCK[2], -23.7, 0, midZ, 0.03);
     b.as('plain');
-    for (let k = 0; k < 14; k++) b.add(new THREE.BoxGeometry(1.2, 0.3, 4 + rand() * 6).rotateZ(0.04), P.moss, -20.8, 2 + k * ((top + 20) / 14) + rand(), midZ - 24 + rand() * 48, (rand() - 0.5) * 0.2);
+    for (let k = 0; k < Math.round(long / 4); k++) b.add(new THREE.BoxGeometry(1.2, 0.3, 4 + rand() * 6).rotateZ(0.04), P.moss, -20.8, lo - 8 + rand() * tall, midZ - long / 2 + rand() * long, (rand() - 0.5) * 0.2);
   } else {
     const great = waterSheet(28, top + 14, -8, 3);
     great.mesh.rotation.y = Math.PI / 2;
@@ -136,7 +138,7 @@ export function buildAscent(course, look = 'falls') {
     flows.push(great);
   }
   b.as('stone');
-  for (const side of [-1, 1]) b.add(new THREE.BoxGeometry(6, top + 30, 10).translate(0, (top + 30) / 2 - 10, 0), ROCK[1], -24, 0, midZ + side * 18, side * 0.1);
+  if (!P.dry) for (const side of [-1, 1]) b.add(new THREE.BoxGeometry(6, top + 30, 10).translate(0, (top + 30) / 2 - 10, 0), ROCK[1], -24, 0, midZ + side * 18, side * 0.1);
   const sprayFx = course.sprays.map((g) => {
     const [x, z] = beside(g.f, -course.width / 2 - 0.6, -g.len / 2), y = (course.spine.find((q) => q.dist >= g.from) ?? course.spine[course.spine.length - 1]).y;
     const sheet = waterSheet(Math.min(6, g.len * 0.6), y + 16, y - 8, 0.8);
@@ -154,7 +156,8 @@ export function buildAscent(course, look = 'falls') {
   });
   // The pool at the foot, and its mist.
   const pool = new THREE.Mesh(new THREE.CircleGeometry(40, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: P.pool, roughness: 0.2, metalness: 0.1 }));
-  pool.position.set(-10, -3, 10);
+  pool.position.set(-10, Math.min(-3, lo - 10), P.dry ? midZ : 10);
+  if (P.dry) pool.scale.setScalar(Math.max(1, (Math.max(...course.spine.map((q) => -q.z)) + 40) / 40)); // (the floor of the valley, all along a long run)
   scene.add(pool);
   scene.add(b.mesh({}, 'misty ascent'));
 
@@ -248,6 +251,24 @@ export function buildAscent(course, look = 'falls') {
   const goatFog = new THREE.SpriteMaterial({ map: softDot('rgba(220,228,236,0.6)', 'rgba(220,228,236,0)'), depthWrite: false, transparent: true });
   const goats = course.monkeys.filter((m) => m.kind === 'prowl').map((m) => { const k = fogGoat(goatFur, goatEyes, goatFog); scene.add(k.g); return { m, k }; });
 
+  // --- The rockslide (a run with a chaser): a tumbling wall of boulders and dust, all across the way ---
+  const slide = new THREE.Group(), slideRocks = [];
+  if (course.chase) {
+    const rockMat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true });
+    const greys = ['#5f6267', '#6b6e72', '#55585c', '#77797c'];
+    for (let i = 0; i < 44; i++) {
+      const r = 0.45 + rand() * 1.0, m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat(greys[i % 4]));
+      m.userData = { x: -10 + rand() * 20, y: rand() * 4, z: rand() * 4, ph: rand() * 6, sp: 2 + rand() * 4, r };
+      m.castShadow = true;
+      slide.add(m); slideRocks.push(m);
+    }
+    const dust = new THREE.SpriteMaterial({ map: softDot('rgba(176,168,156,0.95)', 'rgba(176,168,156,0)'), depthWrite: false, transparent: true });
+    for (let i = 0; i < 24; i++) { const d = new THREE.Sprite(dust.clone()); d.userData = { x: -10 + rand() * 20, y: rand() * 6, z: 1 + rand() * 6, ph: rand() * 6 }; d.scale.setScalar(5 + rand() * 5); slide.add(d); slideRocks.push(d); }
+    slide.visible = false;
+    scene.add(slide);
+  }
+  const spineAt = (d) => { const sp = course.spine, i = Math.max(0, Math.min(sp.length - 1, Math.round(d / 0.5))); return sp[i]; };
+
   const view = {
     scene,
     coins,
@@ -290,6 +311,22 @@ export function buildAscent(course, look = 'falls') {
         k.wisps.forEach((w, j) => { const up = (t * 0.8 + j * 0.4) % 1.6; w.position.set(Math.sin(t * 2 + j) * 0.3, 0.9 + up * 0.8, Math.cos(t * 2 + j * 1.7) * 0.3); w.material.opacity = sim.freed ? 0 : 0.55 * (1 - up / 1.6); });
       }
       goatEyes.color.set(sim.freed ? '#3a2a1a' : '#c8a0ff');
+      if (course.chase) {
+        // (the slide: where the sim says it is along the way, tumbling, and gone once she's at the bottom)
+        slide.visible = sim.chaseD !== undefined && sim.chaseD > -50 && !sim.freed;
+        if (slide.visible) {
+          const p = spineAt(Math.max(0, sim.chaseD)), back = Math.max(0, -sim.chaseD);
+          const [bx, bz] = toWorld({ x: p.x, z: p.z, yaw: p.yaw }, 0, back);
+          slide.position.set(bx, p.y, bz);
+          slide.rotation.y = p.yaw;
+          for (const m of slideRocks) {
+            const u = m.userData, k = (t * u.sp * 0.25 + u.ph) % 1; // (each boulder bounding forwards and down, over and over)
+            m.position.set(u.x * 0.2, u.y * 0.3 + Math.abs(Math.sin(t * u.sp + u.ph)) * 0.7 + (m.isSprite ? 1.2 : u.r * 0.4) - 0.6, u.z + 2.5 - k * 2.5); // (its front edge at the slide's place, the rest piled up behind)
+            if (!m.isSprite) m.rotation.set(t * u.sp, t * u.sp * 0.7, 0);
+            else m.material.opacity = 0.7 + Math.sin(t * 2 + u.ph) * 0.2;
+          }
+        }
+      }
       for (const m of coins) if (m.visible) m.rotation.y = t * 2.4 + m.position.z;
       if (secret.visible) { secret.userData.spin(t); secret.position.y = course.secret.y + Math.sin(t * 1.5) * 0.15; }
       if (lit.visible) { lit.userData.flicker(t); finishLight.intensity = Math.min(90, finishLight.intensity + dt * 120); }

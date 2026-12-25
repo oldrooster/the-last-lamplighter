@@ -84,7 +84,7 @@ test('no z-fighting anywhere: the Meadow, the Whispering Wood, the Rumbling Cave
     for (const lv of ['windyRidge']) (await import('../src/hoodoos.js')).buildHoodoos(buildCourse((await import(`../src/levels/${lv}.js`)).default), 'granite');
     (await import('../src/ascent.js')).buildAscent(buildCourse((await import('../src/levels/goatPath.js')).default), 'granite');
     (await import('../src/ascent.js')).buildAscent(buildCourse((await import('../src/levels/frozenFalls.js')).default), 'ice');
-    (await import('../src/trailRun.js')).buildTrailRun(buildDash((await import('../src/levels/rockslide.js')).default), 'rockslide');
+    (await import('../src/ascent.js')).buildAscent(buildCourse((await import('../src/levels/rockslide.js')).default), 'granite');
     (await import('../src/slope.js')).buildSlope();
     (await import('../src/lake.js')).buildLake();
   } finally {

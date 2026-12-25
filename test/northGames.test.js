@@ -47,28 +47,17 @@ test('the Windy Ridge has gusts all along it, and the Frozen Falls snow blowing 
   assert.ok(buildCourse(icefall).sprays.length >= 3, `${buildCourse(icefall).sprays.length}`);
 });
 
-for (const lvl of [rockslide]) {
-  test(`${lvl.name}: every row is three lanes, one line of coins at most, never all blocked`, () => {
-    for (const row of lvl.rows) {
-      assert.match(row, /^[.oLTBPU]{3}$/);
-      assert.ok(row.split('o').length <= 2, row);
-      assert.ok([...row].some((c) => c !== 'T'), row);
-    }
-  });
-  test(`${lvl.name}: a careful runner gets down without a knock, and beats the target only with the boosts`, () => {
-    const r = botDash(lvl);
-    assert.ok(r.done && r.hurt + r.fell + r.caught === 0, JSON.stringify(r));
-    assert.ok(r.time <= lvl.parTime, JSON.stringify(r));
-    const slow = botDash({ ...lvl, rows: lvl.rows.map((x) => x.replaceAll('B', '.')) }, { boosts: false });
-    assert.ok(slow.done && slow.caught === 0 && slow.time > lvl.parTime, JSON.stringify(slow));
-  });
-  test(`${lvl.name}: a careful runner can collect every coin in one run`, () => {
-    const r = botDash(lvl, { boosts: false, coins: true });
-    assert.ok(r.done && r.hurt + r.fell + r.caught === 0, JSON.stringify(r));
-    assert.equal(r.coins, r.total);
-  });
-}
-test('the Rockslide is faster and longer than the Fog Chase, and the rocks do chase', () => {
-  const r = new DashSim(buildDash(rockslide)), c = new DashSim(buildDash(chase));
-  assert.ok(r.cfg.speed > c.cfg.speed && r.dash.length > c.dash.length && r.cfg.chase);
+test('the Rockslide: seen from the side, all downhill, and a careful runner keeps ahead of the slide', () => {
+  const c = buildCourse(rockslide);
+  assert.ok(c.side && !c.zig && rockslide.chase, 'side-on, with a chaser');
+  assert.ok(c.finish.y < -15, `it runs ${-c.finish.y} m down`);
+  for (let i = 1; i < c.spine.length; i++) assert.ok(c.spine[i].y <= c.spine[i - 1].y + 0.01, 'never uphill');
+  assert.ok(rockslide.chase.speed < 6.5 && rockslide.chase.end < 6.5, 'slower than she runs');
+  const r = botRun(rockslide, 200, { boots: true });
+  assert.ok(r.finished, JSON.stringify(r));
+  assert.ok(r.closest < 10.5, `the slide never comes near: ${r.closest}`);
+  assert.ok(r.t < rockslide.parTime, `bot took ${r.t.toFixed(1)} s, target is ${rockslide.parTime} s`);
+  // Standing still for a few seconds lets it catch her.
+  const lead = rockslide.chase.lead;
+  assert.ok(lead / rockslide.chase.speed < 3, 'it catches her if she waits');
 });

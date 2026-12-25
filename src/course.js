@@ -344,6 +344,7 @@ export function buildCourse(level) {
   c.killY = level.killY ?? lowest - 7; // below this she has fallen (into the mist, or the water)
   plantTrees(c, W, level.side);
   c.side = !!level.side;
+  c.chase = level.chase ?? null; // (a run with something coming after her: the Rockslide)
   c.floor = T;
   c.sideYaw = 0; // (seen from the side, the camera stays on this side of the course, whichever way a stretch runs)
   return c;
