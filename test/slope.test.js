@@ -81,3 +81,12 @@ test('every coin can be got: on the snow, or along the flight off a kicker', () 
   }
   assert.ok(COINS.length >= 40);
 });
+
+test('the coins make one line down the slope: never two side by side, so all of them can be had', async () => {
+  const { COINS } = await import('../src/slopeWorld.js');
+  const cs = [...COINS].sort((a, b) => a.s - b.s);
+  for (let i = 1; i < cs.length; i++) {
+    const a = cs[i - 1], b = cs[i], ds = b.s - a.s, dx = Math.abs(b.x - a.x);
+    assert.ok(dx <= ds * 0.6 + 1.2, `coins at ${a.s.toFixed(1)} and ${b.s.toFixed(1)} are ${dx.toFixed(1)} m apart across the slope`);
+  }
+});

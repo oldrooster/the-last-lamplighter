@@ -140,16 +140,18 @@ export const COINS = [];
   const add = (x, s, y) => COINS.push({ id: COINS.length, x, s, y });
   // A line down the middle of the push off, and lines down the open slope.
   for (let i = 0; i < 5; i++) add(cx(24 + i * 4), 24 + i * 4, base(24 + i * 4) + 0.9);
-  for (const [s, off] of [[60, -8], [100, 9], [190, -6], [312, 0], [500, 6], [540, -7], [565, 2]]) for (let i = 0; i < 3; i++) {
+  for (const [s, off] of [[60, -8], [100, 9], [190, -6], [312, 0], [500, 6], [540, -7], [565, -3]]) for (let i = 0; i < 3; i++) {
     const ss = s + i * 4, x = cx(ss) + off;
     if (TREES.every((t) => Math.hypot(t.x - x, t.s - ss) > 2.2)) add(x, ss, base(ss) + lift(x, ss) + 0.9);
   }
   // Over each bridge: the slow way gets coins too.
   for (const c of CREVASSES) for (let i = 0; i < 3; i++) { const ss = c.s + 1 + i * (c.len - 2) / 2; add(cx(c.s) + c.bridge.off, ss, base(ss) + 0.9); }
-  // In the air off three of the kickers, where she flies at a good speed.
-  for (const k of [KICKERS[1], KICKERS[2], KICKERS[4]]) {
+  // In the air off three of the kickers, where she flies at a good speed. (Not the ones by the
+  // crevasses: their bridges have coins, and she can't take both ways.)
+  for (const k of [KICKERS[1], KICKERS[3], KICKERS[6]]) {
     // (her height off the lip, in the air, with no jump)
-    const v = 13, s0 = k.s + k.len, y0 = base(s0) + k.h, vy = v * (k.h / k.len) - v * gradeAt(s0);
+    // (slower off the shelf, where it's nearly flat)
+    const v = gradeAt(k.s) < 0.1 ? 9.5 : 13, s0 = k.s + k.len, y0 = base(s0) + k.h, vy = v * (k.h / k.len) - v * gradeAt(s0);
     for (const t of [0.12, 0.28, 0.44]) add(cx(k.s) + k.off, s0 + v * t, y0 + vy * t - (G / 2) * t * t + 0.5);
   }
   // On the shelf's bumps.
