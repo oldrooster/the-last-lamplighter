@@ -15,6 +15,8 @@ export const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) /
 export const FALLS_O = { x: -108, z: 2 }, FALLS_R = 27, FALLS_BASE = 11;
 export const BAD_O = { x: -130, z: -152 }, BAD_R = 30, BAD_BASE = 3;
 export const PATH_HALF = 1.35;
+/** How far past a land's edge its gates on stand: back in the gap in its ring of cliffs (or trees), not out in the open in front of it. */
+export const GATE_BACK = 2.6;
 // And on from the Badlands, through a gate on its edge, down into the Echoing Canyon; and on from
 // the canyon, through another, up into the Gloomwood: a dark forest.
 export const CANYON_O = { x: -181, z: -88 }, CANYON_R = 30, CANYON_BASE = 0;
@@ -49,11 +51,12 @@ function exit(id, deg, pts, to) {
   const all = [fromJungle(deg, JUNGLE_R - 2), ...pts], from = jungleGround(...all[0]);
   let total = 0;
   for (let i = 1; i < all.length; i++) total += Math.hypot(all[i][0] - all[i - 1][0], all[i][1] - all[i - 1][1]);
-  // The gate: the point along the path where it is JUNGLE_R - 0.5 from the jungle's middle.
+  // The gate: the point along the path where it is JUNGLE_R + GATE_BACK from the jungle's middle:
+  // set back into the gap in the trees, so there's no walking round behind it.
   let gate;
   for (let s = 0; s <= total && !gate; s += 0.05) {
     const [x, z] = along(all, s);
-    if (Math.hypot(x - JUNGLE_O.x, z - JUNGLE_O.z) >= JUNGLE_R - 0.5) gate = { x, z, yaw: Math.atan2(JUNGLE_O.x - x, JUNGLE_O.z - z) };
+    if (Math.hypot(x - JUNGLE_O.x, z - JUNGLE_O.z) >= JUNGLE_R + GATE_BACK) gate = { x, z, yaw: Math.atan2(JUNGLE_O.x - x, JUNGLE_O.z - z) };
   }
   return { id, pts: all, from, to, half: PATH_HALF, gate, length: total, top: (t) => from + (to - from) * (0.35 * t + 0.65 * smooth(0, 1, t)) };
 }
@@ -79,7 +82,7 @@ function link(id, o, r, base, deg, pts, to) {
   let gate;
   for (let s = 0; s <= total && !gate; s += 0.05) {
     const [x, z] = along(all, s);
-    if (Math.hypot(x - o.x, z - o.z) >= r - 0.5) gate = { x, z, yaw: Math.atan2(o.x - x, o.z - z) };
+    if (Math.hypot(x - o.x, z - o.z) >= r + GATE_BACK) gate = { x, z, yaw: Math.atan2(o.x - x, o.z - z) };
   }
   return { id, pts: all, from: base, to, half: PATH_HALF, gate, length: total, deg, top: (t) => base + (to - base) * (0.35 * t + 0.65 * smooth(0, 1, t)) };
 }

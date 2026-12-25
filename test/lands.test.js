@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Body, MOVE, floorBelow } from '../src/physics.js';
 import { R as JR, keepInJungle } from '../src/jungleWorld.js';
-import { EXITS, OUT, along, fromJungleMiddle } from '../src/outlands.js';
+import { GATE_BACK, EXITS, OUT, along, fromJungleMiddle } from '../src/outlands.js';
 import { FALLS_O, R as FR, ARRIVE as F_ARRIVE, FALLS_COINS, STONES, ISLAND, POOL, WATER, DEEP, keepInFalls } from '../src/fallsWorld.js';
 import { BAD_O, R as BR, ARRIVE as B_ARRIVE, BAD_COINS, MESA, MESA_TOP, HOODOOS, keepInBadlands } from '../src/badlandsWorld.js';
 
@@ -156,7 +156,7 @@ test('the stair winds up the mesa to its top, and the low hoodoos can be jumped 
 
 test('the paths out leave the jungle on its edge, through their gates', () => {
   for (const e of Object.values(EXITS)) {
-    assert.ok(Math.abs(fromJungleMiddle(e.gate.x, e.gate.z) - (JR - 0.5)) < 0.1);
+    assert.ok(Math.abs(fromJungleMiddle(e.gate.x, e.gate.z) - (JR + GATE_BACK)) < 0.1, 'set back in the gap in the trees');
     assert.ok(fromJungleMiddle(...e.pts[0]) < JR - 1.5);
     const [ex, ez] = e.pts.at(-1);
     const land = e.id === 'falls' ? LANDS.falls : LANDS.badlands;
