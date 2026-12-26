@@ -163,7 +163,7 @@ export const sfx = {
 };
 
 // --- Ambience -------------------------------------------------------------
-const MOODS = {
+export const MOODS = {
   meadow: { root: 55, notes: [0, 3, 7, 10, 12, 15], wind: 0.06, bells: 2.8 },
   wood: { root: 49, notes: [0, 1, 5, 7, 8, 12], wind: 0.09, bells: 3.6 },
   intro: { root: 55, notes: [0, 3, 7, 12, 15, 19], wind: 0.05, bells: 2.2 },
@@ -211,7 +211,13 @@ const MOODS = {
   sled: { root: 48, notes: [0, 2, 4, 7, 9, 12], wind: 0.22, bells: 2.0 },
   lake: { root: 47, notes: [0, 4, 7, 11, 14, 16], wind: 0.12, bells: 5.0 },
   icefall: { root: 46, notes: [0, 2, 7, 9, 11, 14], wind: 0.18, bells: 3.6 },
+  lava: { root: 37, notes: [0, 1, 5, 6, 8, 12], wind: 0.12, bells: 1.7 },
+  cinders: { root: 39, notes: [0, 3, 5, 6, 10, 12], wind: 0.16, bells: 2.2 },
+  fogwind: { root: 38, notes: [0, 2, 3, 7, 8, 14], wind: 0.4, bells: 3.0 },
+  heart: { root: 35, notes: [0, 2, 3, 7, 10, 14], wind: 0.22, bells: 2.4 },
 };
+/** The music for a place (any place without its own has the Meadow's, rather than none at all). */
+const moodOf = (name) => MOODS[name] ?? MOODS.meadow;
 
 /** Change the background sound: 'meadow', 'wood', 'cave', 'mill', 'intro', or null for quiet. */
 export function setMood(name) {
@@ -221,7 +227,7 @@ export function setMood(name) {
   for (const n of moodNodes) { n.gain.gain.setTargetAtTime(0, t, 0.8); setTimeout(() => n.stop(), 4000); }
   moodNodes = [];
   if (!name) return;
-  const m = MOODS[name];
+  const m = moodOf(name);
 
   // Wind: filtered noise that rises and falls.
   const wind = noiseSource(), wf = ctx.createBiquadFilter(), wg = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
@@ -254,7 +260,7 @@ export function tickAudio(dt) {
   if (!ctx || !mood) return;
   bellTimer -= dt;
   if (bellTimer > 0) return;
-  const m = MOODS[mood];
+  const m = moodOf(mood);
   bellTimer = m.bells * (0.6 + Math.random() * 0.9);
   const note = m.notes[Math.floor(Math.random() * m.notes.length)], f = m.root * 8 * 2 ** (note / 12);
   const g = tone({ freq: f, dur: 3.5, type: 'sine', vol: 0.05, out: music, attack: 0.02 });
