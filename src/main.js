@@ -101,6 +101,9 @@ const persist = () => writeSave(storage, save);
 
 // --- Scene -----------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: true, powerPreference: 'high-performance' });
+// (a picture this device's graphics can't draw: say so, rather than showing nothing)
+renderer.debug.onShaderError = (gl, program, vs, fs) => { const log = (gl.getShaderInfoLog(fs) || gl.getShaderInfoLog(vs) || gl.getProgramInfoLog(program) || '').trim(); setTimeout(() => oops(`The graphics couldn't draw this place. ${log.slice(0, 100)}`), 0); };
+$('game').addEventListener('webglcontextlost', () => setTimeout(() => oops('The graphics stopped (this device ran out of graphics memory). Reload the page to carry on.'), 0));
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 900);
 const graphics = new Graphics(renderer, camera);
 const meadow = buildMeadow();
@@ -520,8 +523,21 @@ function toast(html, seconds = 2.6, big = false) {
 
 function fade(fn) {
   $('fade').classList.add('on');
-  setTimeout(() => { fn(); setTimeout(() => $('fade').classList.remove('on'), 60); }, 650);
+  setTimeout(() => {
+    // (if starting something goes wrong, never leave the screen black: say what happened)
+    try { fn(); } catch (e) { oops(e); if (HUBS[place]) state = 'meadow'; } // (and she can walk on)
+    setTimeout(() => $('fade').classList.remove('on'), 60);
+  }, 650);
 }
+/** Something went wrong: show it, small, so it can be reported, rather than a black screen. */
+function oops(e) {
+  console.error(e);
+  const msg = String(e?.message ?? e).slice(0, 160).replace(/</g, '&lt;');
+  $('hud').hidden = false;
+  toast(`<b>Oops, something went wrong</b>${msg}`, 12);
+}
+addEventListener('error', (e) => oops(e.error ?? e.message));
+addEventListener('unhandledrejection', (e) => oops(e.reason));
 
 function flash() {
   const f = $('fade');

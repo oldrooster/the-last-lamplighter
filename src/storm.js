@@ -54,7 +54,7 @@ const LOOKS = {
     night: { fog: '#3a2a26', gust: '#24180f', density: 0.06, hemi: ['#8a7a96', '#22160e', 0.75], sun: ['#b0a8d8', 0.4], exposure: 1.15 } },
   fog: { sand: ['#3a3436', '#4a4244', '#5a3a2c'], walls: ['#2e292b', '#373133', '#29242a', '#3a3335', '#322c2e'], rocks: ['#3a3234', '#302a2c', '#443a3a', '#2a2426'], drift: '#5a5456', mote: ['rgba(226,230,236,0.95)', 'rgba(220,226,232,0)'], vents: true,
     day: { fog: '#9a9498', gust: '#e4e8ee', density: 0.045, hemi: ['#ffe4d4', '#4a2018', 1.2], sun: ['#ffd0a8', 1.1], exposure: 1.05 },
-    night: { fog: '#2a2022', gust: '#6a6e78', density: 0.055, hemi: ['#b07068', '#200808', 0.8], sun: ['#ff9a6a', 0.45], exposure: 1.2 } },
+    night: { fog: '#4a3e44', gust: '#7a7e88', density: 0.04, hemi: ['#c08a80', '#3a2018', 1.25], sun: ['#ffb08a', 0.75], exposure: 1.35 } }, // (dark, but never so dark she can't see the way)
 };
 
 export function buildStorm(S = DUST, look = 'dust') {
