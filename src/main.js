@@ -1475,7 +1475,13 @@ function playRun(dt) {
       run.rumble = (run.rumble ?? 0) - dt;
       if (run.rumble <= 0) { sfx.rumble(); run.rumble = 2.4; }
     }
-    if (ch.rise ? body.pos.y < lavaY(course, sim.chaseD) + 0.15 : sim.chaseD >= here.dist - 0.4) { (ch.rise ? sfx.splash : sfx.thud)(); flash(); return respawn(); }
+    if (ch.rise ? body.pos.y < lavaY(course, sim.chaseD) + 0.15 : sim.chaseD >= here.dist - 0.4) {
+      (ch.rise ? sfx.splash : sfx.thud)();
+      flash();
+      // (the lava burns: a heart, and back to the last lantern; the rockslide only sends her back)
+      if (ch.rise) { run.hearts--; hud(); if (run.hearts <= 0) return outOfHearts(); run.hurt = 1; }
+      return respawn();
+    }
   }
 
   // The finish line.

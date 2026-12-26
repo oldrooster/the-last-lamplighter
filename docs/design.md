@@ -775,7 +775,8 @@ finish each course and run.
 - **The Rising Lava** (`levels/risingLava.js`): seen from the side, a zig-zag climb up the inside
   of the volcano, with the lava rising behind her (`chase` with `rise`: `lavaY` in `course.js` is
   its height at each point). Cinder crusts crumble under her, cinder bombs roll down. If the lava
-  reaches her, back to the last lantern, no heart lost. Drawn by `ascent.js` in its `basalt` look.
+  reaches her, it costs a heart and she's back at the last lantern (out of hearts, the whole climb
+  again). It rises a little quicker the higher she gets. Drawn by `ascent.js` in its `basalt` look.
 - **The Cinder Crossing** (`levels/cinderCrossing.js`): a course across black spires over the lava
   (the Hoodoo Hop's pieces): stones, falling rock, rolling logs, steam. Drawn by `hoodoos.js` in its
   `basalt` look.

@@ -6,7 +6,7 @@
 //   chase: { rise: true, ... }   the lava: it comes up the way behind her, `lead` metres back along
 //                                it at each lantern, a little slower than she climbs, quicker near
 //                                the top. It waits until she moves. If it reaches her feet, she's back
-//                                at the last lantern she lit (no heart lost), and so is the lava.
+//                                at the last lantern she lit (and a heart lost), and so is the lava.
 //   { ...moss: true }            (here, crusts of cinder: they crumble soon after she lands)
 //   { path: 9, logs: {...} }     (here, cinder bombs, bouncing down the ledge at her: jump them)
 //
@@ -20,7 +20,7 @@ export default {
   side: true,
   floor: 0.8,
   parTime: 65,
-  chase: { rise: true, speed: 2.2, lead: 12, end: 2.6 },
+  chase: { rise: true, speed: 3.2, lead: 12, end: 4.2 },
   pieces: [
     // 1. The lower flank: good rock, the first steps.
     { start: 8 },
