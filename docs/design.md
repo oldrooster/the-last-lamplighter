@@ -645,6 +645,8 @@ Devil (Badlands), the Stone Colossus (canyon) and the Hollow Stag (Gloomwood).
   The secret's stair rises above the walls: if she goes over them, she's straight back on the last
   ledge she stood on (no heart lost) before she can fall outside.
 - `src/ferryWorld.js` is the Ferry Race's channel and raft; `src/ferry.js` draws it.
+  The secret ember hangs high over the water near the left bank (held out on a stone lip from a
+  pillar on the bank): steer the raft right under it and double jump, with the Boots.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.
 - `src/wood.js` and `src/mill.js` draw the path games; `src/flicker.js` is Flicker.
 - `src/runner.js` is the cave run's rules (lanes, jumps, boosts, the boulder); `src/cave.js` draws it.

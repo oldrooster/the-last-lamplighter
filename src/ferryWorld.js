@@ -14,7 +14,9 @@
 //   rapids: true                        fast water: the current rushes the raft along
 //   loop: { side: -1, out: 14, coins: 6 }  a side channel round an island, leaving at the start of
 //                                       the stretch and coming back at the end (side -1 is left)
-//   secret: [-9, 20]                    the hidden ember, on a rock pillar beside the channel
+//   secret: [-3, 20]                    the hidden ember, high over the water near the bank (the raft can
+//                                       get right under it: a double jump, with the Boots), held out on a
+//                                       stone lip from a rock pillar on the bank
 //   start / finish: true                the dock where she starts, and the landing at the end
 //
 // The raft steers like a boat: push forwards with the pole, turn left and right. The current
@@ -49,7 +51,7 @@ export const FERRY = {
     { go: 46, loop: { side: 1, out: 13, coins: 5 }, snags: [[-2.6, 10, 'log', 3.6], [1.6, 24, 'stump'], [0, 38, 'rock']] },
     { bend: -40, r: 30 },
     { go: 30, rapids: true, coins: 4 },
-    { bend: 45, r: 30, secret: [-9.5, 18] },
+    { bend: 45, r: 30, secret: [-3, 18] },
     { go: 26, width: 16, finish: true },
   ],
 };
@@ -95,7 +97,10 @@ export function buildRiver(level = FERRY) {
     const len = d1 - d0;
     if (p.start) start = { ...spot(d0 + 7, 0), yaw: at(d0 + 7).yaw };
     if (p.finish) finish = { ...spot(d1 - 9, 0), yaw: at(d1 - 9).yaw, dist: d1 - 12 };
-    if (p.secret) secret = { ...spot(d0 + p.secret[1], p.secret[0]), y: 6.2 };
+    if (p.secret) {
+      const side = Math.sign(p.secret[0]) || -1, w = (p.width ?? WIDTH) / 2;
+      secret = { ...spot(d0 + p.secret[1], p.secret[0]), y: 6.2, pillar: spot(d0 + p.secret[1], side * (w + 1.0)) };
+    }
     for (const [across, along, kind, size] of p.snags ?? []) {
       const s = at(d0 + along), c = spot(d0 + along, across);
       if (kind === 'log') {

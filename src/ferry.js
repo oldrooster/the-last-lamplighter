@@ -72,7 +72,7 @@ export function buildFerry(river) {
     const s = all[Math.floor(rand() * all.length)], side = rand() < 0.5 ? -1 : 1;
     const [x, z] = toWorld(s, side * (s.w / 2 + 3 + rand() * 14), 0);
     const m = channelAt(river, x, z).margin;
-    if (m < 3 || Math.hypot(x - river.secret.x, z - river.secret.z) < 4) continue;
+    if (m < 3 || Math.hypot(x - river.secret.pillar.x, z - river.secret.pillar.z) < 4) continue;
     spookyTree(b, rand, x, ferryGround(river, x, z) - 0.2, z, 0.7 + rand() * 0.5, dull);
     made++;
   }
@@ -127,7 +127,10 @@ export function buildFerry(river) {
 
   // --- The secret ember, on a rock pillar beside the channel ----------------------------------------
   const sp = river.secret;
-  b.as('stone').add(new THREE.CylinderGeometry(0.8, 1.2, sp.y - 1 - BED, 7), '#5d5f58', sp.x, (sp.y - 1 + BED) / 2, sp.z, 0.4);
+  // (the pillar on the bank, and a stone lip from its top reaching out over the water to the ember)
+  const pl = sp.pillar, reach = Math.hypot(sp.x - pl.x, sp.z - pl.z), ang = Math.atan2(sp.x - pl.x, sp.z - pl.z);
+  b.as('stone').add(new THREE.CylinderGeometry(0.8, 1.2, sp.y - 0.4 - BED, 7), '#5d5f58', pl.x, (sp.y - 0.4 + BED) / 2, pl.z, 0.4);
+  b.add(new THREE.BoxGeometry(1.1, 0.4, reach + 0.6).translate(0, 0, (reach + 0.6) / 2 - 0.3), '#66685f', pl.x, sp.y - 0.67, pl.z, ang);
   const secret = emberMesh('#ff5a3a');
   secret.position.set(sp.x, sp.y, sp.z);
   scene.add(secret);

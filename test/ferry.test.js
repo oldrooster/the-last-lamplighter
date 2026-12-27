@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { jumpHeight, toLocal, turn } from '../src/physics.js';
+import { jumpHeight, toLocal, turn, MOVE } from '../src/physics.js';
 import { buildRiver, channelAt, FerrySim, FERRY, RAFT } from '../src/ferryWorld.js';
 
 const river = buildRiver();
@@ -62,6 +62,31 @@ test('coins are on the water, the high ones need a jump, and the secret is out o
     }
   }
   assert.ok(river.secret.y - top > 1.5);
+});
+
+test('the secret is over the water: the raft can get right under it, and a double jump (Boots) reaches it', () => {
+  const s = river.secret;
+  assert.ok(channelAt(river, s.x, s.z).margin < -RAFT.r, 'the raft fits under it');
+  for (const sn of river.snags) assert.ok(Math.hypot(s.x - sn.x, s.z - sn.z) > sn.r + (sn.len ?? 0) / 2 + RAFT.r + 0.5, 'no snag under it');
+  // (main.js: within 1.5 across, and |feet + 0.9 - y| < 1.2)
+  const highest = (boots) => {
+    const keep = MOVE.airJumps;
+    MOVE.airJumps = boots ? 1 : 0;
+    const sim = new FerrySim(river);
+    let top = 0, twice = false;
+    sim.pressJump();
+    for (let t = 0; t < 2.5; t += 1 / 120) {
+      if (boots && !twice && sim.vy < 2) { sim.pressJump(); twice = true; }
+      sim.update(1 / 120, 0, 0);
+      top = Math.max(top, sim.feet);
+    }
+    MOVE.airJumps = keep;
+    return top;
+  };
+  const one = highest(false), two = highest(true);
+  assert.ok(s.y - (one + 0.9) > 1.2, `one jump falls short: ${one.toFixed(2)}`);
+  assert.ok(s.y - (two + 0.9) < 0.9, `a double jump reaches it: ${two.toFixed(2)}`);
+  assert.ok(channelAt(river, s.pillar.x, s.pillar.z).margin > 0, 'its pillar is on the bank');
 });
 
 /** A simple pilot: aims down the channel ahead, to whichever side of the next snag has more room. */
