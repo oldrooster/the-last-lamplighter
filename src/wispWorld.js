@@ -86,7 +86,7 @@ export const STANDING = [
 const on = (x, z, top) => ({ x, y: top + 1, z });
 const logMid = (l, t) => on(l.a[0] + (l.b[0] - l.a[0]) * t, l.a[1] + (l.b[1] - l.a[1]) * t, LOG.top);
 export const COINS = [
-  on(2.2, -3.4, 0.5),
+  on(-1.5, 1, 0.5), // (in the open, just ahead of where she starts: not behind the stones or the wisp)
   ...TUSSOCKS.slice(0, 4).map((t) => on(t.x, t.z, t.top)),
   logMid(LOGS[0], 0.5), on(TUSSOCKS[4].x, TUSSOCKS[4].z, 0.35), logMid(LOGS[1], 0.5),
   on(STONES[1].x, STONES[1].z, STONE.top), on(STONES[3].x, STONES[3].z, STONE.top),
