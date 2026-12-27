@@ -642,6 +642,8 @@ Devil (Badlands), the Stone Colossus (canyon) and the Hollow Stag (Gloomwood).
 - `src/bridges.js` is the Canopy Walk's rope bridges; `src/canopyBridges.js` draws them.
 - `src/templeWorld.js` is the Lost Temple's map and its sliding stones; `src/temple.js` draws it.
 - `src/bellWorld.js` is the Bell Tower's layout, water and bells; `src/bellTower.js` draws it.
+  The secret's stair rises above the walls: if she goes over them, she's straight back on the last
+  ledge she stood on (no heart lost) before she can fall outside.
 - `src/ferryWorld.js` is the Ferry Race's channel and raft; `src/ferry.js` draws it.
 - `src/zone.js` decides where Wren can go in the Meadow, and how far the fog has rolled back.
 - `src/wood.js` and `src/mill.js` draw the path games; `src/flicker.js` is Flicker.

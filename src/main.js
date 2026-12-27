@@ -1759,7 +1759,7 @@ function startBell() {
   if (place !== 'bell') goTo('bell');
   state = 'run';
   paused = false;
-  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: -1, hurt: 0, over: false, cutscene: false, rope: -1, peak: 0, swim: false, rung: 0 });
+  Object.assign(run, { time: 0, started: false, coins: 0, hearts: maxHearts(save), checkpoint: -1, hurt: 0, over: false, cutscene: false, rope: -1, peak: 0, swim: false, rung: 0, lastLedge: null });
   run.got.clear();
   bell.reset();
   bellSim.reset(-1.5);
@@ -1774,6 +1774,8 @@ function startBell() {
 }
 
 /** Back at the doorway, or at the last bell she rang, with the water at its mark. */
+/** Out past the tower's walls (only possible from up above them). */
+const outsideTower = (p) => Math.max(Math.abs(p.x), Math.abs(p.z)) > TOWER.half + 0.3;
 function bellRespawn() {
   const b = BELLS[run.checkpoint], [x, z] = b ? b.spot : [BELL_START.x, BELL_START.z], y = b ? b.ledge : BELL_START.y;
   if (b) bellSim.reset(b.level);
@@ -1821,6 +1823,17 @@ function playBell(dt) {
   if (swim && !run.swim && run.peak - body.pos.y > 0.4) { sfx.splash(); bell.splash(body.pos.x, body.pos.z); }
   if (swim && Math.hypot(body.vel.x, body.vel.z) > 0.6 && time - rippleAt > 0.4) { rippleAt = time; bell.splash(body.pos.x, body.pos.z); }
   run.swim = swim;
+  // Over the top of the walls (off the secret's stair, up above them): she's straight back on the
+  // last ledge she stood on, before she falls outside the tower.
+  if (body.grounded && body.on && Math.max(Math.abs(body.pos.x), Math.abs(body.pos.z)) < TOWER.half + 0.2) run.lastLedge = { x: body.pos.x, y: body.pos.y, z: body.pos.z };
+  if (outsideTower(body.pos) && run.lastLedge && body.pos.y < run.lastLedge.y - 1.2) {
+    sfx.fall();
+    body.place(run.lastLedge.x, run.lastLedge.y + 0.05, run.lastLedge.z);
+    body.vel.x = body.vel.z = body.vel.y = 0;
+    run.peak = body.pos.y;
+    cam.target.set(body.pos.x, body.pos.y + 1.3, body.pos.z);
+    return;
+  }
   // A long drop onto stone (not into the water) costs a heart.
   if (body.grounded) {
     if (body.on && run.peak - body.pos.y > FALL_HURT) {
