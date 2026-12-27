@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Batch, seeded, glow, softDot, flameCoin, emberMesh, firTree } from './build.js';
 import { toWorld } from './physics.js';
-import { LOG_RADIUS, lavaY } from './course.js';
+import { LOG_RADIUS, lavaY, DROP } from './course.js';
 import { greatLantern, sunLight } from './meadow.js';
 import { stoneLantern } from './wood.js';
 import { waterSheet } from './landView.js';
@@ -105,6 +105,12 @@ export function buildAscent(course, look = 'falls') {
         b.as(P.frozen ? 'plain' : 'leaves');
         for (let k = 0; k < Math.floor(d / 1.2); k++) b.add(P.frozen ? new THREE.DodecahedronGeometry(0.2, 0).scale(1.2, 0.5, 1) : new THREE.ConeGeometry(0.12, 0.45, 4).translate(0, 0.22, 0), P.grass[k % 3], x - w / 2 + 0.3, y + lift, z - d / 2 + 0.6 + k * 1.2, rand() * 3);
       }
+    } else if (s.look === 'stone') {
+      // A boulder wedged in the pass, flat-topped, to hop across: its top just where it's solid, the
+      // rock below it narrowing down into the drop.
+      b.as('stone').add(new THREE.BoxGeometry(w, 0.7, d).translate(0, -0.35, 0), ROCK[(nth + 2) % 4], x, y + lift, z, s.yaw);
+      b.add(new THREE.DodecahedronGeometry(Math.min(w, d) * 0.45, 0).scale(1, 1.5, 1).translate(0, -1.6, 0), ROCK[(nth + 1) % 4], x, y + lift, z, rand() * 6);
+      b.add(new THREE.ConeGeometry(Math.min(w, d) * 0.4, 3, 6).rotateX(Math.PI).translate(0, -3.6, 0), ROCK[nth % 4], x, y + lift, z, rand() * 6);
     } else if (s.look === 'ledge') {
       b.as('stone').add(new THREE.BoxGeometry(w, 0.35, d).translate(0, -0.175, 0), ROCK[2], x, y, z, s.yaw);
       b.add(new THREE.ConeGeometry(w * 0.4, 1.4, 5).rotateX(Math.PI).translate(0, -1.0, 0), ROCK[1], x, y, z, rand() * 6);
@@ -284,6 +290,20 @@ export function buildAscent(course, look = 'falls') {
     slide.visible = false;
     scene.add(slide);
   }
+  // --- Rocks dropping from above (the Rockslide): a boulder, and its shadow on the way below -------
+  const drops = [];
+  if (course.drops) {
+    const dropMat = new THREE.MeshStandardMaterial({ color: '#66696d', roughness: 1, flatShading: true });
+    const shade = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.6, depthWrite: false });
+    const dust = new THREE.SpriteMaterial({ map: softDot('rgba(180,172,160,0.9)', 'rgba(180,172,160,0)'), depthWrite: false, transparent: true });
+    for (let i = 0; i < 8; i++) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(DROP.r * 0.85, 0), dropMat), sh = new THREE.Mesh(new THREE.CircleGeometry(DROP.r, 16).rotateX(-Math.PI / 2), shade.clone()), puff = new THREE.Sprite(dust.clone());
+      rock.castShadow = true;
+      rock.visible = sh.visible = puff.visible = false;
+      scene.add(rock, sh, puff);
+      drops.push({ rock, sh, puff });
+    }
+  }
   const spineAt = (d) => { const sp = course.spine, i = Math.max(0, Math.min(sp.length - 1, Math.round(d / 0.5))); return sp[i]; };
 
   const view = {
@@ -351,6 +371,23 @@ export function buildAscent(course, look = 'falls') {
             else m.material.opacity = 0.7 + Math.sin(t * 2 + u.ph) * 0.2;
           }
         }
+      }
+      if (drops.length) {
+        const rocks = sim.drops?.rocks ?? [];
+        drops.forEach((d, i) => {
+          const r = rocks[i];
+          d.rock.visible = d.sh.visible = d.puff.visible = !!r && !sim.freed;
+          if (!d.rock.visible) return;
+          const k = r.landed ? 1 : r.t / sim.drops.o.warn;
+          d.sh.position.set(r.x, r.ground + 0.03, r.z);
+          d.sh.scale.setScalar(0.35 + 0.65 * Math.min(1, k));
+          d.sh.material.opacity = r.landed ? 0.55 * (1 - r.t / 0.6) : 0.3 + 0.4 * k;
+          d.rock.visible = !r.landed || r.t < 0.25; // (it breaks up as it lands)
+          d.rock.position.set(r.x, r.ground + DROP.r * 0.8 + sim.drops.heightOf(r), r.z);
+          d.rock.rotation.set(r.spin + t * 3, r.spin * 2 + t * 2, 0);
+          d.puff.visible = r.landed;
+          if (r.landed) { d.puff.position.set(r.x, r.ground + 0.6 + r.t, r.z); d.puff.scale.setScalar(1.5 + r.t * 5); d.puff.material.opacity = 0.8 * (1 - r.t / 0.6); }
+        });
       }
       for (const m of coins) if (m.visible) m.rotation.y = t * 2.4 + m.position.z;
       if (secret.visible) { secret.userData.spin(t); secret.position.y = course.secret.y + Math.sin(t * 1.5) * 0.15; }

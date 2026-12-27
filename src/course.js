@@ -4,7 +4,7 @@
 // The path starts at the origin heading towards -z, and bends as the pieces say.
 // Each piece is built in its own frame (see physics.js): -z forwards, +x to the right.
 
-import { MOVE, toWorld, toLocal, turn } from './physics.js';
+import { MOVE, toWorld, toLocal, turn, floorBelow } from './physics.js';
 import { BRIDGE, ROT, GUST, plankSpots, bridgeShape, gustAt, toppled } from './bridges.js';
 export { gustAt };
 import { VINE, MONKEY, BALL, vinePoint, feetAt, swingStep, stillVine, reachFor, grabSpin, flingOff, prowlAt, ballAt } from './vines.js';
@@ -15,6 +15,17 @@ export const BUCKET = 2.2; // a waterwheel bucket's size
 export const MILLSTONE = { r: 1.2, top: 0.3, arm: 0.35 }; // the stone, how high it stands, and its arm's height
 export const LOG_RADIUS = 0.45;
 /** Rising lava (a climb's chaser, `chase.rise`): how high it has come when the chase is `d` metres along the way. Below the start, it is lower still. */
+/**
+ * How fast a chaser comes on (m/s), `chaseD` along the way, with her `herD` along it: quicker towards
+ * the bottom, and with `surge`, rushing up whenever it's more than `close` metres behind her, so it's
+ * always right on her heels (it never just falls away behind).
+ */
+export function chaseSpeed(ch, chaseD, herD, finishD) {
+  const k = Math.min(1, Math.max(0, chaseD / finishD));
+  let v = ch.speed + (ch.end - ch.speed) * k;
+  if (ch.surge) v += Math.max(0, herD - chaseD - (ch.close ?? 7)) * ch.surge;
+  return v;
+}
 export const lavaY = (course, d) => { const sp = course.spine, i = Math.max(0, Math.min(sp.length - 1, Math.round(d / 0.5))); return sp[i].y - 0.9 + Math.min(0, d) * 0.35; };
 export const SWING = { length: 3.6, weight: 0.5, period: 3.4, amp: 0.95 };
 export const CRUMBLE = { shake: 1.0, fall: 1.6, back: 4 };
@@ -58,6 +69,7 @@ export function buildCourse(level) {
   const spray = (f, len, o, low = y) => c.sprays.push({ f, len, every: o.every ?? 3.5, phase: o.phase ?? c.sprays.length * 1.3, from: dist, to: dist + len, low, high: y });
 
   for (const p of level.pieces) {
+    (c.marks ??= []).push({ kind: Object.keys(p)[0], d: dist }); // (where each piece starts along the way: for checks)
     const f = frame();
     if ('start' in p) {
       box(f, -W / 2, W / 2, y, 0, -p.start, { look: 'path' });
@@ -343,13 +355,45 @@ export function buildCourse(level) {
     }
   }
   c.length = dist;
+  safeCheckpoints(c);
   c.killY = level.killY ?? lowest - 7; // below this she has fallen (into the mist, or the water)
   plantTrees(c, W, level.side);
   c.side = !!level.side;
   c.chase = level.chase ?? null; // (a run with something coming after her: the Rockslide)
+  c.drops = level.drops ?? null; // (rocks falling straight down onto the way ahead of her)
   c.floor = T;
   c.sideYaw = 0; // (seen from the side, the camera stays on this side of the course, whichever way a stretch runs)
   return c;
+}
+
+/**
+ * A lantern (a checkpoint) must stand on firm ground: never over a gap, on a crust that crumbles,
+ * or on something that moves, or she'd drop straight off when she comes back to it. One that isn't
+ * steps back along the way until it is.
+ */
+export function checkpointGround(c, cp) {
+  const world = { solids: c.solids };
+  let y = -Infinity;
+  for (const [lx, lz] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.7], [0, -0.7]]) {
+    const [x, z] = toWorld(cp, lx, lz), { y: fy, on } = floorBelow(world, x, z, cp.y + 0.3, 0.05);
+    if (!on || cp.y - fy > 0.3 || on.crumble || on.motion || on.swing || on.hidden) return null;
+    y = Math.max(y, fy);
+  }
+  return y;
+}
+function safeCheckpoints(c) {
+  for (const cp of c.checkpoints) {
+    if (checkpointGround(c, cp) !== null) continue;
+    let from = c.spine.length - 1;
+    while (from > 0 && c.spine[from].dist > cp.dist) from--; // (the points along the way aren't evenly spaced over stepping stones)
+    for (let i = from; i >= 0; i--) {
+      const sp = c.spine[i], at = { x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, dist: sp.dist };
+      const y = checkpointGround(c, at);
+      if (y === null) continue;
+      Object.assign(cp, at, { y });
+      break;
+    }
+  }
 }
 
 function platform(f, y, z, motion) {
@@ -395,6 +439,46 @@ export function nearestOnPath(c, x, z, hint = -1, y = null) {
 }
 
 /** Runs everything on a course that moves, and says when Wren touches a hazard. */
+/**
+ * Rocks breaking off the mountain above and dropping straight down onto the way ahead of her: each
+ * one's shadow shows where it will land (growing as it comes), it falls for `warn` seconds, and if
+ * she's under it when it lands, it's a heart. Only ever onto firm ground on the way, `ahead` metres
+ * on from her: run on past, or wait for it.
+ *   drops: { every, ahead: [near, far], warn, from }
+ */
+export const DROP = { r: 0.95, height: 10 };
+export class Drops {
+  constructor(course, opts, seed = 7) {
+    Object.assign(this, { course, o: opts, rocks: [], t: opts.every * 0.6, n: seed });
+  }
+  rand() { this.n = (this.n * 16807) % 2147483647; return (this.n - 1) / 2147483646; }
+  /** Moves the rocks on; returns the rock that hit her, if one did. `herD` is how far along she is. */
+  update(dt, herD, pos) {
+    const { o, course } = this;
+    this.t -= dt;
+    if (this.t <= 0 && herD < course.finish.dist - (o.ahead[1] + 4)) {
+      this.t = o.every * (0.8 + this.rand() * 0.4);
+      const d = herD + o.ahead[0] + this.rand() * (o.ahead[1] - o.ahead[0]);
+      const sp = course.spine[Math.max(0, Math.min(course.spine.length - 1, course.spine.findIndex((q) => q.dist >= d)))];
+      const g = floorBelow(course, sp.x, sp.z, sp.y + 0.5, 0.3);
+      if (g.on && !g.on.crumble && !g.on.motion && sp.y - g.y < 0.5) this.rocks.push({ x: sp.x, z: sp.z, ground: g.y, t: 0, landed: false, spin: this.rand() * 6 });
+    }
+    let hit = null;
+    for (const r of this.rocks) {
+      r.t += dt;
+      if (!r.landed && r.t >= o.warn) {
+        r.landed = true;
+        r.t = 0;
+        if (Math.hypot(pos.x - r.x, pos.z - r.z) < DROP.r + 0.3 && pos.y < r.ground + 1.7 && pos.y > r.ground - 1) hit = r;
+      }
+    }
+    this.rocks = this.rocks.filter((r) => !r.landed || r.t < 0.6);
+    return hit;
+  }
+  /** How high above where it lands a rock is now (0 once it's down). */
+  heightOf(r) { return r.landed ? 0 : DROP.height * (1 - (r.t / this.o.warn) ** 2); }
+}
+
 export class CourseSim {
   constructor(course) {
     this.course = course;

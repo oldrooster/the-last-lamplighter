@@ -38,7 +38,7 @@ export function buildDwellings(course) {
     let n = Math.floor((top - FLOOR) / BAND);
     if (top - (FLOOR + n * BAND) < 0.15) n--;
     for (let y1 = top; n >= 0; n--) {
-      const y0 = FLOOR + n * BAND, wob = 1 + (((n * 7) % 5) - 2) * 0.035;
+      const y0 = FLOOR + n * BAND, wob = 0.985 - ((n * 7) % 5) * 0.035; // (never wider than the top: no lip that looks like a step)
       b.add(new THREE.BoxGeometry(w * wob, y1 - y0, d * wob).translate(0, (y1 + y0) / 2, 0), CANYON_BANDS[n % CANYON_BANDS.length], x, 0, z, yaw);
       y1 = y0;
     }
@@ -52,7 +52,7 @@ export function buildDwellings(course) {
       // (every slice of a bend the same, so where they overlap their faces match and never flicker)
       b.as('blocks').add(new THREE.BoxGeometry(w, 0.3, d).translate(0, -0.15, 0), '#d6a274', x, top, z, s.yaw);
       b.as('blocks').add(new THREE.BoxGeometry(w - 0.3, 2.6, d).translate(0, -1.6, 0), MUD[0], x, top, z, s.yaw);
-      column(x, z, top - 2.9, w + 0.4, d, s.yaw);
+      column(x, z, top - 2.9, w - 0.3, d, s.yaw);
       if (d >= 5) {
         // Doorways and windows, dark, on the outer wall; beams poking out under the roof.
         const out = (w - 0.3) / 2;
@@ -136,6 +136,9 @@ export function buildDwellings(course) {
         const band = Math.floor((y1 - FLOOR) / BAND + 1000);
         pb.add(new THREE.BoxGeometry(w * 0.7, y1 - y0, d * 0.7).translate(0, (y1 + y0) / 2, 0), CANYON_BANDS[band % CANYON_BANDS.length], x, 0, z, f.s.yaw + 0.4);
       }
+      // A broken, jagged top (not solid, so not flat: nothing that looks like somewhere to land).
+      pb.add(new THREE.ConeGeometry(Math.min(w, d) * 0.5, 1.1, 5).translate(0, top - 2.4 + 0.5, 0), CANYON_BANDS[1], x, 0, z, f.s.yaw);
+      pb.add(new THREE.ConeGeometry(Math.min(w, d) * 0.22, 0.9, 4).translate(w * 0.18, top - 2.4 + 0.9, d * 0.1), CANYON_BANDS[2], x, 0, z, f.s.yaw + 0.7);
     }
     scene.add(pb.mesh({}, 'dwelling stumps'));
   }

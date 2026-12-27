@@ -33,7 +33,7 @@ export default {
     { stones: 4, gap: 1.6, zig: 1.0, rise: 0.5, size: 2, coins: 4 },
     { path: 10, right: 40, spray: { every: 3.4, phase: 1 }, coins: 3 },
     { path: 4 },
-    { secret: { ledge: [2.8, 2.7, 2.8, 2.7], side: -1 } },
+    { secret: { ledge: [2.8, 2.7, 2.8, 2.7], side: -1, out: 3.6 } },
     { path: 6, coins: 2 },
     { checkpoint: true },
     // The middle of the lake: down, and up again.

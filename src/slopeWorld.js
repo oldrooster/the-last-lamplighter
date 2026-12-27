@@ -134,28 +134,35 @@ export function support(x, s, y) {
   return g;
 }
 
-/** Coins: lines down the open snow, round the firs, over the bridges, and in the air off the kickers. */
+/**
+ * Coins: twelve, in four lines of three straight down the snow, each on an easy stretch (the push
+ * off, the open slope, the shelf, the run out) and well clear of firs, rocks, kickers, crevasses and
+ * the steps, so all of them can be had riding steadily. Each line sits where there's most room.
+ */
+export const COIN_SETS = [26, 110, 250, 596];
 export const COINS = [];
 {
   const add = (x, s, y) => COINS.push({ id: COINS.length, x, s, y });
-  // A line down the middle of the push off, and lines down the open slope.
-  for (let i = 0; i < 5; i++) add(cx(24 + i * 4), 24 + i * 4, base(24 + i * 4) + 0.9);
-  for (const [s, off] of [[60, -8], [100, 9], [190, -6], [312, 0], [500, 6], [540, -7], [565, -3]]) for (let i = 0; i < 3; i++) {
-    const ss = s + i * 4, x = cx(ss) + off;
-    if (TREES.every((t) => Math.hypot(t.x - x, t.s - ss) > 2.2)) add(x, ss, base(ss) + lift(x, ss) + 0.9);
+  const room = (x, s) => {
+    let r = Infinity;
+    for (const q of [...TREES, ...ROCKS]) r = Math.min(r, Math.hypot(q.x - x, q.s - s) - q.r);
+    for (const k of KICKERS) if (s > k.s - 10 && s < k.s + k.len + 15) r = Math.min(r, Math.abs(x - (cx(k.s) + k.off)) - k.w / 2 - 3);
+    for (const c of CREVASSES) if (s > c.s - 15 && s < c.s + c.len + 10) r = -1;
+    for (const t of STEPS) if (s > t.s0 - 10 && s < t.s1 + 5) r = Math.min(r, t.x0 - x);
+    for (const b of BUMPS) if (s > b.s0 - 4 && s < b.s1 + 4) r = Math.min(r, x - (cx(s) - 2) );
+    const [l, e] = edges(s);
+    return Math.min(r, x - l - 2, e - x - 2);
+  };
+  for (const s0 of COIN_SETS) {
+    let best = 0, bestRoom = -Infinity;
+    for (let off = -8; off <= 8; off += 0.5) {
+      let r = Infinity;
+      for (let i = 0; i < 3; i++) r = Math.min(r, room(cx(s0 + i * 5) + off, s0 + i * 5));
+      r -= Math.abs(off) * 0.02; // (nearer the middle, all else equal)
+      if (r > bestRoom) { bestRoom = r; best = off; }
+    }
+    for (let i = 0; i < 3; i++) { const ss = s0 + i * 5, x = cx(ss) + best; add(x, ss, base(ss) + lift(x, ss) + 0.9); }
   }
-  // Over each bridge: the slow way gets coins too.
-  for (const c of CREVASSES) for (let i = 0; i < 3; i++) { const ss = c.s + 1 + i * (c.len - 2) / 2; add(cx(c.s) + c.bridge.off, ss, base(ss) + 0.9); }
-  // In the air off three of the kickers, where she flies at a good speed. (Not the ones by the
-  // crevasses: their bridges have coins, and she can't take both ways.)
-  for (const k of [KICKERS[1], KICKERS[3], KICKERS[6]]) {
-    // (her height off the lip, in the air, with no jump)
-    // (slower off the shelf, where it's nearly flat)
-    const v = gradeAt(k.s) < 0.1 ? 9.5 : 13, s0 = k.s + k.len, y0 = base(s0) + k.h, vy = v * (k.h / k.len) - v * gradeAt(s0);
-    for (const t of [0.12, 0.28, 0.44]) add(cx(k.s) + k.off, s0 + v * t, y0 + vy * t - (G / 2) * t * t + 0.5);
-  }
-  // On the shelf's bumps.
-  for (let i = 0; i < 4; i++) { const ss = 262 + i * 6, x = cx(ss) - 8; add(x, ss, base(ss) + lift(x, ss) + 1.1); }
 }
 
 // --- Riding it ------------------------------------------------------------------------------------

@@ -78,7 +78,13 @@ until it's found.
   hollows: one glows for each secret ember found, and with three it sinks into the floor. Walking in, it flies up over her head and
   into her: from then on she has 5 hearts in every game. The tests climb every ledge with the
   real physics, and check one jump is never enough.
-- After a fall she reappears at the last lantern checkpoint she reached.
+- After a fall she reappears at the last lantern checkpoint she reached. Every checkpoint stands on
+  firm ground (not over a gap, a crumbling cap or anything moving): `buildCourse` steps any that
+  isn't back along the way until it is, and `test/ground.test.js` checks every course.
+- Nothing is drawn as somewhere to stand that isn't solid, and nothing solid is left undrawn:
+  rock bands under a top are never wider than it, the stumps left by crumbling caps have broken,
+  pointed tops, and a secret ledge's pillar goes straight down under it, on the side away from the
+  way (a ledge hung over the way gets only a short neck, so nothing stands in the path).
 - If all hearts run out, the run starts again from the beginning with full hearts and the
   clock back at zero. There is no message, just a quick fade.
 
@@ -737,10 +743,14 @@ The gates between zones sit back in the gaps in the cliffs and trees (`GATE_BACK
   behind).
 - **The Rockslide** (`levels/rockslide.js`): seen from the side, like the Vine Swing: a run down a
   steep pass, all downhill (drops, gaps, loose ledges, rocks to hop), with a rockslide tumbling down
-  the way behind her (`chase`: it starts a little behind each lantern, waits until she moves, and
-  comes a little slower than she runs, quickening towards the bottom). If it catches her, she's back
-  at the last lantern she lit, no heart lost. The secret is up four ledges over the way: worth the
-  time if she's quick. Drawn by `ascent.js` in its `granite` look, the slide with it.
+  the way behind her (`chase`: it starts a little behind each lantern, waits until she moves, comes
+  a little slower than she runs, quickening towards the bottom, and `surge`s up whenever it's more
+  than `close` m behind, so it's always right on her heels: `chaseSpeed` in `course.js`, shared with
+  the test bot). If it catches her, it's the whole run again from the top. Rocks break off above
+  and drop straight down onto the way 5 to 12 m ahead of her (`drops`, `Drops` in `course.js`):
+  each one's shadow grows where it will land, and it's a heart if she's under it. The secret is up
+  four ledges over the way: worth the time if she's quick. Drawn by `ascent.js` in its `granite`
+  look, the slide, the stepping stones and the falling rocks with it.
 - **The Windy Ridge** (`levels/windyRidge.js`): a course along a knife-edge ridge between two
   peaks, gusts (`spray`) blowing across it, logs rolling down.
 
@@ -749,14 +759,16 @@ The gates between zones sit back in the gaps in the cliffs and trees (`GATE_BACK
 - **The Sled Run** (`slopeWorld.js`, `slope.js`): not a three-lane run but a whole open
   mountainside, ridden freely on Hazel's old sled. Steer left and right (the sled carves round, it
   doesn't step sideways), push forward to tuck and go faster, pull back to brake, Jump to hop.
-  Kickers of packed snow throw her into the air (coins hang along their flights); three crevasses
+  Kickers of packed snow throw her into the air; three crevasses
   cut right across the slope: jump them (from about 8 m/s), fly them off their kicker (alone from
   about 14 m/s, or with a jump off the lip from slow), or creep over the narrow snow bridge. Groves
   of firs to weave through and rocks to jump; a fir or a rock is a heart, a crevasse a heart and
   back to the last lantern post. Halfway down, a level shelf with four great steps of ice along
   it, each 2.7 m above the last: the secret is on the top one, Boots only. `test/slope.test.js`
   has a rider (`test/slopeBot.js`) that gets down by the kickers, by the bridges and with no
-  jumps, and checks the crevasse speeds, the steps and every coin.
+  jumps, and checks the crevasse speeds, the steps and every coin. Just twelve coins: four lines
+  of three straight down easy snow (the push off, the open slope, the shelf, the run out), each
+  placed where there's most room, well clear of firs, rocks, kickers and crevasses.
 - **The Frozen Lake** (`lakeWorld.js`, `lake.js`): a puzzle seen from straight above, the camera
   fixed and centred on her as in the Thorn Maze. On snow she walks; on ice she slides and can't
   stop or turn until a rock or a bank of snow stops her. Open water costs a heart and sends her

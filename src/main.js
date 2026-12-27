@@ -19,7 +19,7 @@ import rapidsLevel from './levels/canyonRapids.js';
 import { buildRapids } from './rapids.js';
 import chaseLevel from './levels/fogChase.js';
 import { buildFogRun } from './fogRun.js';
-import { buildCourse, CourseSim, nearestOnPath, lavaY } from './course.js';
+import { buildCourse, CourseSim, nearestOnPath, lavaY, chaseSpeed, Drops } from './course.js';
 import { buildWood } from './wood.js';
 import { buildMill } from './mill.js';
 import { Follower, FLICKER_SIZE } from './flicker.js';
@@ -1384,6 +1384,7 @@ function respawn() {
   run.yaw = cp.yaw;
   // (a run with a chaser: it starts a little way behind the lantern, and waits until she moves)
   if (pc.level.chase) { sim.chaseD = cp.dist - pc.level.chase.lead; run.chaseGo = false; }
+  sim.drops = pc.level.drops ? new Drops(course, pc.level.drops, 7 + run.checkpoint) : null;
   cam.target.set(cp.x, cp.y, cp.z);
 }
 
@@ -1470,18 +1471,25 @@ function playRun(dt) {
   if (ch && !run.over) {
     if (m.x || body.held) run.chaseGo = true;
     if (run.chaseGo) {
-      const k = Math.min(1, Math.max(0, sim.chaseD / course.finish.dist));
-      sim.chaseD += (ch.speed + (ch.end - ch.speed) * k) * dt;
+      sim.chaseD += chaseSpeed(ch, sim.chaseD, here.dist, course.finish.dist) * dt;
       run.rumble = (run.rumble ?? 0) - dt;
       if (run.rumble <= 0) { sfx.rumble(); run.rumble = 2.4; }
     }
     if (ch.rise ? body.pos.y < lavaY(course, sim.chaseD) + 0.15 : sim.chaseD >= here.dist - 0.4) {
       (ch.rise ? sfx.splash : sfx.thud)();
       flash();
-      // (the lava burns: a heart, and back to the last lantern; the rockslide only sends her back)
-      if (ch.rise) { run.hearts--; hud(); if (run.hearts <= 0) return outOfHearts(); run.hurt = 1; }
+      // (the lava burns: a heart, and back to the last lantern; the rockslide sweeps her away, and
+      // it's the whole run again from the top)
+      if (!ch.rise) { run.over = true; toast('<b>Caught by the rockslide!</b>Back to the top of the pass…', 1.6); return outOfHearts(); }
+      run.hearts--; hud(); if (run.hearts <= 0) return outOfHearts(); run.hurt = 1;
       return respawn();
     }
+  }
+  // Rocks dropping straight down onto the way ahead (the Rockslide), once the slide is coming.
+  if (sim.drops && run.chaseGo && !run.over) {
+    const n = sim.drops.rocks.filter((r) => r.landed).length, hit = sim.drops.update(dt, here.dist, body.pos);
+    if (sim.drops.rocks.filter((r) => r.landed).length > n) sfx.thud();
+    if (hit && !run.hurt) { const [dx, dz] = turn(here.yaw, 0, 1); hurt({ dx, dz }); if (state !== 'run') return; }
   }
 
   // The finish line.
@@ -3686,4 +3694,4 @@ showTitle();
 requestAnimationFrame(frame);
 
 // Handy for testing from the browser console.
-window.lamplighter = { backToMeadow, get game() { return game; }, startFinale, openHazel, endCard, get finale() { return finale; }, BOSS, sledSnap: () => syncSled(true), slopeSim, slopeView, lakeSim, lakeView, bossSims: Object.fromEntries(Object.entries(BOSS).map(([k, v]) => [k, v.sim])), get place() { return place; }, wren, renderer, PLAY, eelSim, eelView, apeSim, apeView, startApe, mazeSim, mazeView, fogRun, oakView, echoSim, echoView, rapids, dwellingsView, falls, badlands, canyon, forest, mountain, snowfield, volcano, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, startMine, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };
+window.lamplighter = { THREE, floorBelow, PATHS, backToMeadow, get game() { return game; }, startFinale, openHazel, endCard, get finale() { return finale; }, BOSS, sledSnap: () => syncSled(true), slopeSim, slopeView, lakeSim, lakeView, bossSims: Object.fromEntries(Object.entries(BOSS).map(([k, v]) => [k, v.sim])), get place() { return place; }, wren, renderer, PLAY, eelSim, eelView, apeSim, apeView, startApe, mazeSim, mazeView, fogRun, oakView, echoSim, echoView, rapids, dwellingsView, falls, badlands, canyon, forest, mountain, snowfield, volcano, enterLand, LANDS, temple, templeSim, templeView, startTemple, canopyView, canopySim, canopyCourse, jungle, enterJungle, setTime, vineView, vineSim, vineCourse, startRun, get run() { return run; }, bellEel, wispView, wispSim, guide, startWisp, stormView, stormSim, startStorm, fenToWorld, body, save, bell, bellSim, startBell, ferry, ferrySim, river, startFerry, course, sim, mill, fen, enterFen, showNote, millCourse, millSim, flicker, get pc() { return pc; }, dash, dashSim, cave, flume, flumeSim, mine, mineSim, startMine, ascentView, ascentSim, ascentCourse, hoodooView, hoodooSim, hoodooCourse, grotto, grottoSim, grottoView, startGrotto, finishRun, get rn() { return rn; }, cam, camera, graphics, meadow, get state() { return state; }, startRun, startDash, startMeadow, toast, openCard, run, respawn };

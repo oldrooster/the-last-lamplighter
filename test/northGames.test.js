@@ -61,3 +61,35 @@ test('the Rockslide: seen from the side, all downhill, and a careful runner keep
   const lead = rockslide.chase.lead;
   assert.ok(lead / rockslide.chase.speed < 3, 'it catches her if she waits');
 });
+
+test('the Rockslide: the slide keeps right on her heels, and rocks drop onto the way with warning', async () => {
+  const { chaseSpeed, Drops, DROP } = await import('../src/course.js');
+  const c = buildCourse(rockslide), ch = rockslide.chase;
+  // Far behind her, it rushes up; close behind, it comes on at its own pace.
+  assert.ok(chaseSpeed(ch, 0, 30, c.finish.dist) > 10 && chaseSpeed(ch, 0, 5, c.finish.dist) === ch.speed);
+  // Stand still: a rock lands near her soon enough; every rock lands on firm ground on the way,
+  // ahead of her, with its shadow showing for at least a second first.
+  const drops = new Drops(c, rockslide.drops), landed = [];
+  let herD = 20;
+  const pos = { x: 0, y: -999, z: 0 };
+  for (let t = 0; t < 60; t += 1 / 60) {
+    herD = Math.min(c.finish.dist - 30, herD + 3.2 / 60);
+    const before = drops.rocks.filter((r) => !r.landed);
+    drops.update(1 / 60, herD, pos);
+    for (const r of before) if (r.landed) landed.push(r);
+  }
+  assert.ok(landed.length >= 15, `${landed.length} rocks`);
+  assert.ok(rockslide.drops.warn >= 1.1 && DROP.height >= 10);
+  for (const r of landed) {
+    const near = c.solids.find((s) => !s.crumble && Math.abs((s.kind === 'cyl' ? s.top : s.max[1]) - r.ground) < 0.01);
+    assert.ok(near, 'on firm ground');
+  }
+  // Under one when it lands: a hit.
+  const d2 = new Drops(c, rockslide.drops);
+  let hit = null;
+  for (let t = 0; t < 10 && !hit; t += 1 / 60) {
+    const r = d2.rocks.find((q) => !q.landed);
+    hit = d2.update(1 / 60, 20, r ? { x: r.x, y: r.ground, z: r.z } : pos);
+  }
+  assert.ok(hit, 'a rock landing on her hits her');
+});

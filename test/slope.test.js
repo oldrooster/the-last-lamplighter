@@ -79,7 +79,16 @@ test('every coin can be got: on the snow, or along the flight off a kicker', () 
     assert.ok(air.has(c.id) || (g !== null && c.y - g < SINGLE + 0.5), `coin ${c.id} at ${c.s.toFixed(1)}`);
     for (const q of TREES) assert.ok(Math.hypot(q.x - c.x, q.s - c.s) > q.r + 0.6, `coin ${c.id} in a fir`);
   }
-  assert.ok(COINS.length >= 40);
+  assert.equal(COINS.length, 12);
+});
+
+test('the twelve coins are four lines of three on easy snow: well clear of firs, rocks, kickers and crevasses', () => {
+  for (const c of COINS) {
+    for (const q of [...TREES, ...ROCKS]) assert.ok(Math.hypot(q.x - c.x, q.s - c.s) - q.r > 5, `coin ${c.id} near a fir or rock`);
+    for (const k of KICKERS) assert.ok(c.s < k.s - 10 || c.s > k.s + k.len + 15 || Math.abs(c.x - (cx(k.s) + k.off)) > k.w / 2 + 3, `coin ${c.id} by a kicker`);
+    for (const v of CREVASSES) assert.ok(c.s < v.s - 15 || c.s > v.s + v.len + 10, `coin ${c.id} by a crevasse`);
+  }
+  for (let i = 0; i < 12; i += 3) assert.ok(Math.abs(COINS[i].x - COINS[i + 2].x) < 3 && COINS[i + 2].s - COINS[i].s <= 12, `line ${i / 3}`);
 });
 
 test('the coins make one line down the slope: never two side by side, so all of them can be had', async () => {

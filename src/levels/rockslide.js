@@ -1,12 +1,14 @@
 // The Mountains' second game: The Rockslide. Seen from the side, like the Vine Swing: down a steep
 // pass between the peaks, ledge by ledge, with a rockslide thundering down the mountain after her.
 // Left and right run her along the way; it's all downhill, drops and gaps and loose rock, and the
-// slide never stops. If it catches her, she's back at the last lantern she lit (with the slide a
-// little way behind her again), but no heart lost. The pieces are the Whispering Wood's (see
-// whisperingWood.js); a negative rise is a drop. Plus:
+// slide never stops. If it catches her, it's the whole run again from the top. And rocks break
+// off above and drop straight down onto the way ahead: watch for their shadows (a heart, if one lands
+// on her). The pieces are the Whispering Wood's (see whisperingWood.js); a negative rise is a drop. Plus:
 //
-//   chase: { speed, lead, end }   the slide: how fast it comes (m/s; she runs at 6.5), how far behind
-//                                 each lantern it starts, and how fast it comes by the bottom
+//   chase: { speed, lead, end, surge, close }   the slide: how fast it comes (m/s; she runs at 6.5),
+//                                 how far behind each lantern it starts, how fast by the bottom, and
+//                                 how hard it rushes up whenever it's more than `close` m behind her
+//   drops: { every, ahead, warn }  the falling rocks (see Drops in course.js)
 //
 // Stopping is what it punishes: run, and it falls behind; dither at a gap, and it's on her. The
 // secret is up four ledges hung over the way: worth the time, if she's quick about it.
@@ -18,7 +20,8 @@ export default {
   width: 4.2,
   side: true,
   parTime: 52,
-  chase: { speed: 4.6, lead: 10, end: 5.2 },
+  chase: { speed: 4.8, lead: 10, end: 5.2, surge: 0.4, close: 11 },
+  drops: { every: 2.4, ahead: [5, 12], warn: 1.3 },
   pieces: [
     // 1. The top of the pass: steps down, and the first gaps.
     { start: 10 },

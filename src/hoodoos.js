@@ -45,20 +45,24 @@ export function buildHoodoos(course, look = 'hoodoos') {
    * band is set by its height, not its column, so where two columns overlap (the slices of a
    * bend) their faces match colour and never flicker; each band is a little narrower or wider.
    */
+  let cols = 0;
   const column = (x, z, top, w, d, yaw) => {
     b.as('stone');
     let n = Math.floor((top - FLOOR) / BAND);
     if (top - (FLOOR + n * BAND) < 0.15) n--; // (no thin slivers at the top)
+    const sink = (cols++ % 5) * 0.013; // (their feet, down in the wash, never quite level with each other)
     for (let y1 = top; n >= 0; n--) {
-      const y0 = FLOOR + n * BAND, wob = 1 + (((n * 7) % 5) - 2) * 0.035;
+      const y0 = FLOOR + n * BAND - (n ? 0 : sink), wob = 0.985 - ((n * 7) % 5) * 0.035; // (never wider than the top: no lip that looks like a step)
       b.add(new THREE.BoxGeometry(w * wob, y1 - y0, d * wob).translate(0, (y1 + y0) / 2, 0), BANDS[n % BANDS.length], x, 0, z, yaw);
       y1 = y0;
     }
   };
 
   // --- The fins and hoodoo tops: caprock on top, banded rock all the way down --------------------
+  const r2 = seeded(97); // (its own dice for the crag ledges and the secret's: so the scenery after is laid out just as it was)
   course.solids.forEach((s, si) => {
     if (s.crumble || s.motion) return;
+    const rnd = s.look === 'ledgeRock' || s.look === 'ledge' ? r2 : rand;
     const { x, z, w, d } = boxAt(s), top = boxAt(s).top + (si % 3) * 0.012; // (tops that touch never quite level with each other)
     if (s.look === 'path') {
       b.as('stone').add(new THREE.BoxGeometry(w, 0.6, d).translate(0, -0.3, 0), CAP[0], x, top, z, s.yaw);
@@ -69,18 +73,21 @@ export function buildHoodoos(course, look = 'hoodoos') {
         const [px, pz] = toWorld(frameOf(s), (rand() > 0.5 ? 1 : -1) * (w / 2 - 0.3), s.min[2] + rand() * d);
         b.add(new THREE.ConeGeometry(0.1, 0.4, 4).translate(0, 0.2, 0), K.tuft[k % 3], px, top, pz, rand() * 3);
       }
-    } else if (s.look === 'stone') {
-      // A hoodoo: a wide cap of dark rock, a narrow neck under it, then the pillar.
-      b.as('stone').add(new THREE.BoxGeometry(w + 0.3, 0.55, d + 0.3).translate(0, -0.275, 0), CAP[1], x, top, z, s.yaw);
-      b.add(new THREE.CylinderGeometry(w * 0.42, w * 0.3, 1.2, 7).translate(0, -1.15, 0), REDS[1], x, top, z, rand() * 6);
-      b.add(new THREE.CylinderGeometry(w * 0.3, w * 0.55, 1.6, 7).translate(0, -2.5, 0), REDS[2], x, top, z, rand() * 6);
+    } else if (s.look === 'stone' || s.look === 'ledgeRock') {
+      // A hoodoo (or a ledge up the crag, drawn the same): a wide cap of dark rock, a narrow neck under it, then the pillar.
+      b.as('stone').add(new THREE.BoxGeometry(w + 0.1, 0.55, d + 0.1).translate(0, -0.275, 0), CAP[1], x, top, z, s.yaw);
+      b.add(new THREE.CylinderGeometry(w * 0.42, w * 0.3, 1.2, 7).translate(0, -1.15, 0), REDS[1], x, top, z, rnd() * 6);
+      b.add(new THREE.CylinderGeometry(w * 0.3, w * 0.55, 1.6, 7).translate(0, -2.5, 0), REDS[2], x, top, z, rnd() * 6);
       column(x, z, top - 3.3, w * 1.05, d * 1.05, s.yaw + 0.3);
     } else if (s.look === 'ledge') {
-      // The secret's hoodoo tops: a slab of caprock leaning out over the way from a tall pillar beside it.
-      b.as('stone').add(new THREE.BoxGeometry(w + 0.2, 0.5, d + 0.2).translate(0, -0.25, 0), CAP[2], x, top, z, s.yaw);
-      const [px, pz] = toWorld(frameOf(s), (s.max[0] + 1.6), (s.min[2] + s.max[2]) / 2);
-      b.add(new THREE.BoxGeometry(2.4, 0.9, d * 0.8).translate(-1.0, -0.55, 0), CAP[0], px, top, pz, s.yaw);
-      column(px, pz, top - 1.0, 1.8, 2.0, s.yaw + 0.2);
+      // The secret's hoodoo tops. Everything drawn is under the ledge itself, which is all that's
+      // solid: nothing that looks like somewhere to stand where she'd fall through, and nothing out
+      // over the way. Off to one side of the way, a pillar straight down under it; up over the way,
+      // just a cap with a short neck hanging under it (a pillar would stand in the path).
+      b.as('stone').add(new THREE.BoxGeometry(w, 0.5, d).translate(0, -0.25, 0), CAP[2], x, top, z, s.yaw);
+      const offSide = Math.min(Math.abs(s.min[0]), Math.abs(s.max[0])) > course.width / 2 && Math.sign(s.min[0]) === Math.sign(s.max[0]);
+      if (offSide) column(x, z, top - 0.5, w * 0.6, d * 0.6, s.yaw + 0.2);
+      else b.add(new THREE.CylinderGeometry(w * 0.3, w * 0.12, 1.4, 7).translate(0, -1.2, 0), REDS[1], x, top, z, rnd() * 6);
     }
   });
 
@@ -153,6 +160,10 @@ export function buildHoodoos(course, look = 'hoodoos') {
         const band = Math.floor((y1 - FLOOR) / BAND + 1000);
         pb.add(new THREE.BoxGeometry(w * 0.7, y1 - y0, d * 0.7).translate(0, (y1 + y0) / 2, 0), BANDS[band % BANDS.length], x, 0, z, f.s.yaw + 0.4);
       }
+      // Its broken top: jagged points, not a flat top (it isn't solid, so it mustn't look like
+      // somewhere to land).
+      pb.add(new THREE.ConeGeometry(Math.min(w, d) * 0.5, 1.1, 5).translate(0, top - 2.4 + 0.5, 0), BANDS[1], x, 0, z, f.s.yaw);
+      pb.add(new THREE.ConeGeometry(Math.min(w, d) * 0.22, 0.9, 4).translate(w * 0.18, top - 2.4 + 0.9, d * 0.1), BANDS[2], x, 0, z, f.s.yaw + 0.7);
     }
     scene.add(pb.mesh({}, 'hoodoo stumps'));
   }
