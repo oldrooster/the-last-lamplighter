@@ -15,6 +15,7 @@ export const DASH = {
   caught: 2, // the boulder catches her this close, and the run starts again
   safe: 1.5, // seconds she can't be hurt again after a knock
   chase: true, // false: nothing chases her (the river is challenge enough), only hearts end the run
+  tall: 2.8, // how high a tall rock (T) stands: jump clear over it (a double jump, mostly) and it can't touch her
 };
 /** The secret's perches: little platforms over a lane, one after another, each higher (`ledges`: how much). */
 export const PERCH = { len: 7, gap: 2.4, half: 0.85, thick: 0.35 };
@@ -41,7 +42,9 @@ export function buildDash(level) {
   const perches = [];
   if (s.ledges) {
     let top = 0, near = at(s.row);
-    for (const rise of s.ledges) { top += rise; perches.push({ lane: s.lane, x: LANES[s.lane], near, far: near - PERCH.len, top }); near -= PERCH.len + PERCH.gap; }
+    // (longer on the faster runs, so there's room to land and take off again at speed)
+    const len = PERCH.len * Math.max(1, (level.dash?.speed ?? DASH.speed) / DASH.speed);
+    for (const rise of s.ledges) { top += rise; perches.push({ lane: s.lane, x: LANES[s.lane], near, far: near - len, top }); near -= len + PERCH.gap; }
   }
   const last = perches.at(-1);
   const secret = last ? { x: last.x, y: last.top + 1, z: (last.near + last.far) / 2 } : { x: LANES[s.lane], y: s.height, z: at(s.row) };
@@ -137,7 +140,7 @@ export class DashSim {
       if (this.y > 2.6 && this.perchUnder(this.x, this.z, this.y) > 0) continue; // (up on the secret's perches, over it all)
       if (t.kind === 'B') {
         if (this.grounded && this.boost < this.cfg.boostTime - 0.2) { this.boost = this.cfg.boostTime; e.boost = true; }
-      } else if (!this.hit.has(t) && (t.kind === 'T' || (t.kind === 'U' ? this.y > DUCK : this.y < LOW - 0.1)) && this.safe <= 0) {
+      } else if (!this.hit.has(t) && ((t.kind === 'T' && this.y < this.cfg.tall - 0.1) || (t.kind === 'U' ? this.y > DUCK : this.y < LOW - 0.1)) && this.safe <= 0) {
         this.hit.add(t);
         e.hurt = true;
         this.knock();

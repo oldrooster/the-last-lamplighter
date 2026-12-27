@@ -16,7 +16,7 @@ export default {
   spacing: 8,
   lead: 26,
   tail: 22,
-  dash: { speed: 9, boost: 13.5, gap: 9 },
+  dash: { speed: 9, boost: 13.5, gap: 9, tall: 3.2 },
   secret: { row: 50, lane: 2, ledges: [2.8, 2.7, 2.8, 2.7] }, // up four boughs over the path, each a double jump
   rows: [
     // Into the trees.

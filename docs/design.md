@@ -132,7 +132,7 @@ until it's found.
 4. **Game 2: The Rumbling Cave**, a three-lane run through a mine tunnel with a boulder
    rolling after Wren, about a minute long:
    - left and right step one lane (keys, the stick, or a swipe), and jump (hold for higher)
-   - low logs to jump, tall rocks to dodge, holes in the floor to jump or go round
+   - low logs to jump, tall rocks to dodge (or clear with a double jump: a tall thing only hits her if her feet are below its top, `dash.tall`: 2.8 m in the cave, 3.2 in the fog, 1.6 for the river rocks, which a single jump clears), holes in the floor to jump or go round
    - glowing **boost pads** make her run faster for a few seconds: the fast ember needs them
    - a knock costs a heart and slows her, so the boulder closes in (a meter shows how close).
      If it reaches her, or her hearts run out, the run simply starts again.

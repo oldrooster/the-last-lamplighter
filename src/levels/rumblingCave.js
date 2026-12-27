@@ -5,7 +5,7 @@
 // lanes left-to-right. Easy to change together:
 //   .  nothing          o  a line of three coins (only one per row, so all can be collected)
 //   L  a low log: jump it
-//   T  a tall rock: go round it (at least one lane in a row must be free of T)
+//   T  a tall rock: go round it, or jump clear over it (a double jump, with the Boots) (at least one lane in a row must be free of T)
 //   B  a boost pad: run faster for a few seconds
 //   P  a hole in the floor: jump it, or go round it
 export default {
